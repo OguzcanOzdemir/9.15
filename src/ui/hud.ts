@@ -2,7 +2,6 @@ import { LIVES, type Game, type Phase, type ShotResult } from '../core/game';
 import { BALLS, levelOf, missionOf, type MissionSpec } from '../core/progress';
 import { FIRE, kmh, multFor } from '../core/scoring';
 import type { Saved } from '../core/storage';
-import type { Point } from '../input/stroke';
 import { SHOTS_PER_GAME, type Setup } from '../physics/setup';
 import { advice, BONUS, dec, int, missCall, twistBadge } from './text';
 
@@ -174,12 +173,6 @@ export class Hud {
     c.hidden = !l;
     c.classList.toggle('bend', l === 'bend');
     $('coachText').textContent = text;
-  }
-
-  ink(pts: Point[]): void {
-    const d = pts.length > 1 ? `M${pts.map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('L')}` : '';
-    $('inkLine').setAttribute('d', d);
-    $('inkGlow').setAttribute('d', d);
   }
 
   /** Top rafı; portrait her topun küçük resmini verir */

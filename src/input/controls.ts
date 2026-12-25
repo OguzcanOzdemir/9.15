@@ -8,8 +8,6 @@ export interface ControlHooks {
   /** Tarayıcının ses için beklediği ilk kullanıcı hareketi */
   gesture: () => void;
   blocked: () => boolean;
-  /** Ekranda bırakılan parmak izi; boş dizi izi siler */
-  ink: (pts: Point[]) => void;
 }
 
 /** Topun bu kadar yakınına basılırsa çizgi parmağın altından, uzağına basılırsa toptan başlar. */
@@ -39,7 +37,6 @@ export function bindControls(game: Game, world: World, on: ControlHooks): (dt: n
     if (draw?.id === e.pointerId) {
       const all = e.getCoalescedEvents?.() ?? [];
       draw.pts.push(...(all.length ? all : [e]).map(point));
-      on.ink(draw.pts);
     } else if (hold?.id === e.pointerId) {
       const reach = Math.min(innerWidth, innerHeight) * 0.2;
       hold.dx = clamp((e.clientX - hold.x) / reach, -1, 1);
@@ -51,7 +48,6 @@ export function bindControls(game: Game, world: World, on: ControlHooks): (dt: n
       if (e.type === 'pointerup') draw.pts.push(point(e));
       const s = e.type === 'pointerup' ? stroke(e.timeStamp) : null;
       draw = null;
-      on.ink([]);
       if (!s || !game.shoot(s)) game.draw(null);
     } else if (hold?.id === e.pointerId) {
       if (e.type === 'pointerup' && e.timeStamp - hold.at < 260) game.skip();
@@ -95,7 +91,6 @@ export function bindControls(game: Game, world: World, on: ControlHooks): (dt: n
     keys.clear();
     draw = hold = null;
     charge = -1;
-    on.ink([]);
     game.bend(false);
     game.draw(null);
   };

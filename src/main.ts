@@ -157,7 +157,7 @@ async function boot(): Promise<void> {
   const boxes = ['pauseBox', 'helpBox', 'ballsBox'].map((id) => $<HTMLDialogElement>(id));
   const [pauseBox, helpBox, ballsBox] = boxes as [HTMLDialogElement, HTMLDialogElement, HTMLDialogElement];
   const blocked = () => boxes.some((b) => b.open);
-  const controls = bindControls(game, world, { gesture: () => sound.unlock(), blocked, ink: (p) => hud.ink(p) });
+  const controls = bindControls(game, world, { gesture: () => sound.unlock(), blocked });
 
   /** Biten görevlerin yerine yenileri gelir. */
   const renew = () => {
