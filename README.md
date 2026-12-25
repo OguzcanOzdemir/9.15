@@ -1,8 +1,8 @@
 # 9.15
 
-Telefonda ve bilgisayarda, tarayıcıdan oynanan gerçekçi 3D frikik oyunu.
+Telefonda ve bilgisayarda, tarayıcıdan oynanan 3D frikik oyunu. Vuruşunu parmağınla çizersin, top havadayken zamanı yavaşlatıp onu bükersin.
 
-Adını, frikikte barajın topa olması gereken en az mesafeden alır: **9,15 metre**. 2000'lerin tarayıcı frikik oyunlarından esinlenir: topu sürüklemezsin, neresine ve ne sertlikte vuracağını seçersin.
+Adını, frikikte barajın topa olması gereken en az mesafeden alır: **9,15 metre**.
 
 **[Oyna](https://oguzcanozdemir.github.io/9.15/)**
 
@@ -22,71 +22,59 @@ npm run preview    # derlenmiş sürümü yerelde açar
 
 Aynı ağdaki telefondan denemek için `npm run dev -- --host` ile açılan adresi kullan.
 
-## Kapsam
-
-| İlk sürümde var | Sonraya bırakıldı |
-| --- | --- |
-| Tek kişilik mod | Karşılıklı online mod |
-| Skor ve cihazda saklanan rekor | Üyelik ve sıralama tablosu |
-| Mobil ve masaüstü tarayıcı | App Store ve Google Play paketleri |
-| Gerçekçi saha, ışık ve top fiziği | Tribün, karakter ve takım seçimi |
-
 ## Oynanış
 
-Bir oyun 10 frikikten oluşur. Her atışta topun yeri, barajın dizilişi ve kalecinin konumu değişir.
+1. **Çiz:** Topa bas, kaleye doğru çiz ve bırak. Top çizginin bittiği yere gider.
+2. **Kavis ver:** Çizgiyi yana açarsan top da aynı yolu izler, barajın etrafından dolanır.
+3. **Hızlan:** Çizginin süresi güçtür. Hızlı çizilen sert gider, oyalanan yumuşar.
+4. **Zamanı bük:** Top havadayken ekrana basılı tut. Zaman dörtte bire iner, parmağını kaydırdığın yöne top bükülür. Kaleci atlayacağı yere topun o anki yoluna bakarak karar verir; sonradan bükülen topa yetişemez. Göstergeyi goller doldurur.
 
-Vuruş tek parmak hareketidir:
+Çizerken topun yolu görünür: sarı kaleyi bulur, turuncu dışarı gider, kırmızı baraja takılır. Kılavuz kaleciyi hesaba katmaz, zorlaştıkça kısalır. Kale çizgisinin önüne çizilen top yerden gider ve sıçrayan barajın altından geçebilir.
 
-1. **Bas (temas noktası):** Büyük topta vuracağın yere bas ve basılı tut.
-2. **Kaydır (yön):** Parmağını kaldırmadan sağa sola kaydır.
-3. **Bırak (güç):** Gösterge yeşil bölgedeyken bırak.
+### Modlar
 
-Nişan alırken noktalar topun yolunu gösterir: beyaz kaleyi bulur, turuncu dışarı gider, kırmızı baraja takılır. Topun çevresindeki yeşil bölge kaleyi bulan güçtür. Kılavuz kaleciyi hesaba katmaz; köşeye göndermek yine oyuncunun işidir. İlk üç atışta yolun tamamı görünür, sonra kısalır. Kaleci de ilk atışlarda daha yavaştır, sona doğru ustalaşır.
-
-| Temas noktası | Sonuç |
+| Mod | Kural |
 | --- | --- |
-| Alt | Top yükselir, barajı aşar |
-| Üst | Top alçaktan gider |
-| Sol | Top sağa falso alır |
-| Sağ | Top sola falso alır |
-| Orta | Düz ve sert şut |
+| Oyna | Üç can, bitene kadar. Art arda beş gol bir can geri verir |
+| On atış | On frikikte en yüksek puan |
+| Günün maçı | O gün herkese aynı on frikik |
+
+Üçüncü atıştan sonra sürprizler gelir: rüzgâr, gezen hedef, altın top, altı kişilik baraj. Her beşinci atışta usta kaleci çıkar.
 
 ### Kontroller
 
 | İşlem | Telefon | Bilgisayar |
 | --- | --- | --- |
-| Yön | Basılı tutarken veya sahada kaydır | Fareyle sürükle veya ← → |
-| Temas noktası | Topun o yerine bas | Topun o yerine bas veya W A S D |
-| Güç | Basılı tut, bırak | Topa ya da Boşluk tuşuna basılı tut, bırak |
+| Vuruş | Toptan kaleye çiz | Fareyle çiz veya oklar (nişan), A D (falso), Boşluk (güç) |
+| Havada bükme | Basılı tut ve kaydır | Fareyle basılı tut ve sürükle veya oklar |
 | Tekrarı geç | Ekrana dokun | Tıkla veya Boşluk |
 | Duraklat | Sağ üstteki düğme | Sağ üstteki düğme veya Esc |
 
 ### Puanlama
 
-Gol olmayan atış 0 puandır. Golün puanı zorluğuna göre artar:
+Gol 100 puandır, üstüne bonuslar eklenir ve toplam seri çarpanıyla çarpılır. Değerler `src/core/scoring.ts` içindedir.
 
-- **Mesafe:** Kaleden uzaklaştıkça
-- **Açı:** Kaleyi gören açı daraldıkça
-- **İsabet:** Top köşelere, özellikle doksana yaklaştıkça
-- **Hedef:** Kaledeki kırmızı beyaz hedeften geçince
-- **Seri:** Üst üste gol attıkça
-
-| Bileşen | Puan |
+| Bonus | Puan |
 | --- | --- |
-| Gol | 100 |
-| Mesafe | 17 metreden sonra her metre için 9, en fazla 120 |
-| Açı | Kaleyi gören açı 23 derecenin altına indikçe her derece için 9, en fazla 100 |
-| İsabet | Doksanda 150, alt köşede en fazla 105, köşeden uzaklaştıkça 0 |
-| Hedef | 100 |
-| Seri | Üst üste her golde çarpan 0,2 artar, en fazla 2 kat |
+| Hedef | 150, gezen hedef 250 |
+| Doksan | 200 |
+| Köşe | En fazla 70 |
+| Barajın altından | 250 |
+| Direkten içeri | 150 |
+| Havada bükme | 100 |
+| Falso, 115 km/s üstü | 75'er |
+| Uzaklık, dar açı | En fazla 100 ve 80 |
+| Seri | Üst üste her golde çarpan 0,5 artar, en fazla 5 kat; üçüncü golde top alev alır |
+| Altın top | 2 kat |
 
-Bileşenler 5'e yuvarlanır. Değerler `src/core/scoring.ts` içindedir.
+Puanlar deneyime dönüşür. Seviye atladıkça yeni toplar açılır, üç görev hep açıktır (`src/core/progress.ts`). Rekorlar, seviye ve görevler yalnızca o cihazda saklanır.
 
 ## Teknoloji
 
 | Alan | Seçim | Neden |
 | --- | --- | --- |
 | 3D | [Three.js](https://threejs.org), WebGL 2 | Tek kodla telefon ve bilgisayarda çalışır |
+| Görüntü işleme | [postprocessing](https://github.com/pmndrs/postprocessing) | Parlama, ton eşleme ve oyuna özel mercek az geçişte birleşir |
 | Dil | TypeScript | Fizik ve oyun durumunda hataları erken yakalar |
 | Geliştirme | [Vite](https://vite.dev) | Hızlı geliştirme sunucusu ve statik çıktı |
 | Fizik | Oyuna özel top simülasyonu | Falsoyu doğrudan ayarlayabilmek için |
@@ -103,7 +91,7 @@ Uçuş sırasında topa üç kuvvet etki eder:
 - **Hava direnci:** Hızın karesiyle artar ve topu yavaşlatır
 - **Magnus kuvveti:** Dönen topu yana veya aşağı büker, yani falsoyu oluşturur
 
-Simülasyon sabit zaman adımıyla çalışır. Böylece aynı vuruş 60 Hz ve 120 Hz ekranda aynı sonucu verir. Direk, baraj, kaleci, zemin ve file çarpışmaları ayrıca hesaplanır.
+Simülasyon sabit zaman adımıyla çalışır. Böylece aynı vuruş 60 Hz ve 120 Hz ekranda aynı sonucu verir. Direk, baraj, kaleci, zemin ve file çarpışmaları ayrıca hesaplanır. Çizilen noktaya giden yön ve çıkış açısı Newton yöntemiyle bulunur (`src/physics/shot.ts`). Uçuş oyun sırasında adım adım ilerler, havada verilen falso bu adımlara eklenir (`src/physics/simulate.ts`).
 
 ### Saha ölçüleri
 
@@ -119,14 +107,16 @@ Sahnede 1 birim 1 metredir.
 
 ## Gerçekçi görüntü
 
-- Fiziksel tabanlı malzemeler (PBR) ve HDR ortam ışığı
-- Güneşli gündüz maçı: mavi gökyüzü, bulutlar ve yumuşak gölgeler
-- Dolu tribünler, dalgalanan bayraklar ve canlı skor tabelası
+- Fiziksel tabanlı malzemeler (PBR), HDR işleme hattı, parlama ve ACES ton eşleme
+- Projektörlü gece maçı: ışık huzmeleri, birden çok gölge, şehir ışıkları
+- Hız bulanıklığı, renk saçılması ve zaman bükülünce soğuyan renkler
+- Telefon flaşları yanan tribünler, kayan LED panolar ve canlı skor tabelası
+- Top izi, alev, kıvılcım, çim ve konfeti parçacıkları
 - Biçme şeritli, yakında tek tek görünen çimler
 - Topun çarpmasıyla dalgalanan file
 - Hareket yakalama animasyonlu oyuncu, baraj ve kaleci
-- Golden sonra ağır çekim tekrar
-- Vuruş, direk, file ve seyirci sesleri
+- Güzel gollerden sonra ağır çekim tekrar
+- Vuruş, direk, file ve seyirci sesleri; seriyle hızlanan tribün davulu
 
 ### Performans hedefleri
 
@@ -137,7 +127,7 @@ Sahnede 1 birim 1 metredir.
 
 Çim, seyirci ve gölge ayrıntısı açılışta cihazın gücüne göre seçilir; çözünürlük oyun sırasında kare hızına göre ayarlanır. Adrese `?kalite=dusuk`, `?kalite=orta` veya `?kalite=yuksek` eklenerek elle seçilebilir. Modeller glTF, dokular KTX2 biçiminde sıkıştırılır. Ekran hem dikey hem yatay kullanımı destekler.
 
-Derlenen oyunun tamamı yaklaşık 5,5 MB'dir, yani ilk yükleme iki hedefin de altındadır. Kare hızı hedefleri gerçek cihazlarda henüz ölçülmedi.
+Derlenen oyunun tamamı yaklaşık 5,7 MB'dir, yani ilk yükleme iki hedefin de altındadır. Kare hızı hedefleri gerçek cihazlarda henüz ölçülmedi.
 
 ## Yol haritası
 
@@ -146,7 +136,8 @@ Derlenen oyunun tamamı yaklaşık 5,5 MB'dir, yani ilk yükleme iki hedefin de 
 - [x] **3. Rakip:** Baraj, kaleci ve çarpışmalar
 - [x] **4. Oyun döngüsü:** 10 atış, puanlama, rekor, sonuç ekranı
 - [x] **5. Görsellik:** Modeller, animasyonlar, ışık, çim, file, ses
-- [ ] **6. Yayın:** Mobil performans, gerçek cihaz testleri, web yayını
+- [x] **6. Oynanış:** Çizerek vuruş, zaman bükme, sonsuz mod, günlük maç, görevler, gece maçı
+- [ ] **7. Yayın:** Mobil performans, gerçek cihaz testleri, web yayını
 - [ ] **Sonra:** Mağaza paketleri (Capacitor)
 - [ ] **Sonra:** Karşılıklı online mod
 

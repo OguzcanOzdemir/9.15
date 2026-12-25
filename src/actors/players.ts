@@ -1,4 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
+import { RUNUP } from '../core/game';
 import { JUMP_TIME, TAKEOFF, jumpHeight } from '../physics/bodies';
 import { HIP_READY, keeperPose, type KeeperPlan } from '../physics/keeper';
 import { makeRng, range } from '../physics/rng';
@@ -31,8 +32,6 @@ function lookAt(rig: Rig, target: Vector3, w = 0.8): void {
 
 /** Frikiği kullanan oyuncu */
 export class Kicker {
-  /** Koşunun başlangıcından temasa kadar geçen süre */
-  static readonly RUNUP = 0.55;
   private readonly from: number;
   private readonly contact: number;
   private readonly rate: number;
@@ -40,7 +39,7 @@ export class Kicker {
   constructor(readonly c: Character) {
     this.contact = c.clips.info.kick!.contact!;
     this.from = this.contact - 52;
-    this.rate = (this.contact - this.from) / FPS / Kicker.RUNUP;
+    this.rate = (this.contact - this.from) / FPS / RUNUP;
   }
 
   place(setup: Setup, yaw: number): void {
@@ -70,7 +69,7 @@ export class Kicker {
     const last = clips.info.kick!.frames - 1;
     if (f <= last) {
       clips.sample('kick', f, rig);
-      const w = 1 - smooth(-Kicker.RUNUP, -Kicker.RUNUP + 0.16, t);
+      const w = 1 - smooth(-RUNUP, -RUNUP + 0.12, t);
       if (w > 0) {
         const root = rig.root.clone();
         clips.sample('idle2', clock * FPS, temp, true);
@@ -122,9 +121,11 @@ export class WallMan {
     this.c.place(s.x, s.z, Math.atan2(setup.ball.x - s.x, setup.ball.z - s.z));
   }
 
-  update(t: number, clock: number, ball: Vector3): void {
+  /** eye: kamera; topu kovalarken barajın içinden geçerse önünü kapatan oyuncu gizlenir */
+  update(t: number, clock: number, ball: Vector3, eye: Vector3): void {
     const s = this.spec;
     if (!s) return;
+    this.c.group.visible = t < 0 || Math.hypot(eye.x - s.x, eye.z - s.z) > 2.3;
     const { rig, temp, clips, group } = this.c;
     clips.sample(this.slot % 2 ? 'idle' : 'idle2', clock * FPS * 0.8 + this.phase, rig, true);
     rig.straighten(0.6);

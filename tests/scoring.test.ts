@@ -1,16 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { cornerness, hitsTarget, isTopCorner, scoreGoal } from '../src/core/scoring';
-import { makeSetup, viewAngle } from '../src/physics/setup';
+import { cornerness, hitsTarget, isTopCorner, multFor, scoreGoal, type BonusId } from '../src/core/scoring';
+import { makeSetup, targetAt, viewAngle, type Setup } from '../src/physics/setup';
+import type { Flight } from '../src/physics/simulate';
 
-const at = (x: number, z: number) => ({ ...makeSetup(1, 0), ball: { x, z }, distance: Math.hypot(x, z), view: viewAngle(x, z) });
-const mid = { x: 0, y: 1.2, t: 1 };
+const at = (x: number, z: number): Setup => ({ ...makeSetup(1, 0), ball: { x, z }, distance: Math.hypot(x, z), view: viewAngle(x, z) });
+const goal = (o: Partial<Flight> = {}): Flight =>
+  ({ setup: at(0, 18), crossing: { x: 0, y: 1.2, t: 1 }, events: [], decided: 1, under: false, bent: 0, age: 0, launchSpeed: 25, shot: { curve: 0 }, ...o }) as Flight;
+const ids = (f: Flight): BonusId[] => scoreGoal(f, 1).bonuses.map((b) => b.id);
 
 describe('puanlama', () => {
-  it('uzak frikik daha çok puan getirir', () => {
-    expect(scoreGoal({ setup: at(0, 28), crossing: mid }, 1).total).toBeGreaterThan(scoreGoal({ setup: at(0, 19), crossing: mid }, 1).total);
-  });
-  it('dar açı daha çok puan getirir', () => {
-    expect(scoreGoal({ setup: at(16, 17), crossing: mid }, 1).angle).toBeGreaterThan(scoreGoal({ setup: at(0, 23.3), crossing: mid }, 1).angle);
+  it('düz gol 100 puandır', () => expect(scoreGoal(goal(), 1).total).toBe(100));
+  it('uzaklık ve dar açı daha çok puan getirir', () => {
+    expect(scoreGoal(goal({ setup: at(0, 28) }), 1).total).toBeGreaterThan(scoreGoal(goal({ setup: at(0, 22) }), 1).total);
+    expect(ids(goal({ setup: at(16, 17) }))).toContain('aci');
   });
   it('doksan > alt köşe > orta', () => {
     expect(cornerness(3.4, 2.2)).toBeGreaterThan(cornerness(3.4, 0.15));
@@ -18,16 +20,21 @@ describe('puanlama', () => {
     expect(isTopCorner(-3.4, 2.2)).toBe(true);
     expect(isTopCorner(0, 2.2)).toBe(false);
   });
-  it('seri çarpanı artar ve 2 katta durur', () => {
-    const t = (n: number) => scoreGoal({ setup: at(4, 22), crossing: mid }, n);
-    expect(t(1).streak).toBe(1);
-    expect(t(3).total).toBeGreaterThan(t(2).total);
-    expect(t(10).streak).toBe(2);
+  it('özel goller ek puan alır', () => {
+    expect(ids(goal({ under: true, bent: 5, launchSpeed: 34 }))).toEqual(expect.arrayContaining(['alt', 'bukme', 'fuze']));
+    const post = { t: 0.9, type: 'post' as const, speed: 9, p: { x: 0, y: 0, z: 0 } };
+    expect(ids(goal({ events: [post] }))).toContain('direk');
+    expect(ids(goal({ events: [{ ...post, t: 1.4 }] }))).not.toContain('direk');
   });
-  it('hedeften geçen gol 100 puan ekler', () => {
-    const setup = makeSetup(3, 4);
-    const { x, y, r } = setup.target;
-    expect(scoreGoal({ setup, crossing: { x, y, t: 1 } }, 1).target).toBe(100);
-    expect(hitsTarget({ setup, crossing: { x: x + r + 0.2, y, t: 1 } })).toBe(false);
+  it('seri çarpanı artar ve 5 katta durur, altın top ikiye katlar', () => {
+    expect([1, 2, 3, 9, 50].map(multFor)).toEqual([1, 1.5, 2, 5, 5]);
+    expect(scoreGoal(goal({ setup: { ...at(0, 18), twist: 'gold' } }), 1).total).toBe(200);
+  });
+  it('gezen hedefte topun geçtiği andaki yer sayılır', () => {
+    let setup = makeSetup(3, 4);
+    setup = { ...setup, target: { ...setup.target, x: 0, sway: 2.8, pace: 2 } };
+    const g = targetAt(setup, 3);
+    expect(hitsTarget({ setup, age: 2, crossing: { x: g.x, y: g.y, t: 1 } })).toBe(true);
+    expect(hitsTarget({ setup, age: 2.8, crossing: { x: g.x, y: g.y, t: 1 } })).toBe(false);
   });
 });

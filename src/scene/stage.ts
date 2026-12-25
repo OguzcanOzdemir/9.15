@@ -1,107 +1,110 @@
+import { BloomEffect, EffectComposer, EffectPass, RenderPass, SMAAEffect, ToneMappingEffect, ToneMappingMode } from 'postprocessing';
 import {
-  BackSide, BoxGeometry, Color, DirectionalLight, Fog, HalfFloatType, HemisphereLight, Mesh, MeshBasicMaterial, NeutralToneMapping, PCFShadowMap,
-  PerspectiveCamera, PMREMGenerator, Scene, SphereGeometry, ShaderMaterial, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget,
+  BackSide, BoxGeometry, Color, DirectionalLight, Fog, HalfFloatType, HemisphereLight, Mesh, MeshBasicMaterial, NoToneMapping, PCFShadowMap,
+  PerspectiveCamera, PMREMGenerator, Scene, SphereGeometry, ShaderMaterial, Vector3, WebGLRenderer,
 } from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { LensEffect } from './lens';
 import type { Quality } from './quality';
 
-/** Güneşin yönü: vuranın sol arkasından, kaleyi ve kale arkasını önden aydınlatır. */
-const SUN = new Vector3(-30, 42, 38);
+/** Projektör kuleleri; ilki ana ışıktır ve en koyu gölgeyi verir. */
+const LAMPS = [
+  { at: new Vector3(-34, 56, 34), power: 3.9, color: 0xfff4e2 },
+  { at: new Vector3(42, 46, 22), power: 1.25, color: 0xdfeaff },
+  { at: new Vector3(-16, 40, -42), power: 1.3, color: 0xcfe2ff },
+];
 
-/** Çizici, ışıklar ve cihaz hızına uyum */
+/** Çizici, ışıklar, görüntü işleme hattı ve cihaz hızına uyum */
 export class Stage {
   readonly renderer: WebGLRenderer;
   readonly scene = new Scene();
   readonly camera = new PerspectiveCamera(40, 1, 0.1, 400);
-  private composer: EffectComposer | null = null;
-  private bloom: UnrealBloomPass | null = null;
-  private readonly sun: DirectionalLight;
+  readonly lens = new LensEffect();
+  private readonly composer: EffectComposer;
+  private readonly lights: DirectionalLight[] = [];
   private dpr: number;
   private slow = 0;
   private fast = 0;
   private avg = 16;
 
   constructor(canvas: HTMLCanvasElement, readonly q: Quality) {
-    this.renderer = new WebGLRenderer({ canvas, antialias: q.msaa && !q.bloom, powerPreference: 'high-performance' });
+    this.renderer = new WebGLRenderer({ canvas, antialias: false, stencil: false, depth: false, powerPreference: 'high-performance' });
     const r = this.renderer;
-    r.toneMapping = NeutralToneMapping;
-    r.toneMappingExposure = 1;
+    // Ton eşleme işleme hattının sonunda yapılır; sahne HDR kalır
+    r.toneMapping = NoToneMapping;
     r.shadowMap.enabled = true;
     r.shadowMap.type = PCFShadowMap;
     this.dpr = Math.min(devicePixelRatio || 1, q.maxDpr);
 
-    // Güneşli bir ikindi: ılık güneş, mavi gökyüzünden dolgu ışığı
-    this.scene.background = new Color(0x9fd0ee);
-    this.scene.fog = new Fog(0xcfe6f2, 90, 420);
+    this.scene.background = new Color(0x050a18);
+    this.scene.fog = new Fog(0x0b1a33, 60, 300);
     this.scene.add(sky());
     this.scene.environment = this.environment();
-    this.scene.environmentIntensity = 0.8;
-    this.scene.add(new HemisphereLight(0xcfe8ff, 0x7fa35a, 1.35));
-    this.sun = new DirectionalLight(0xfff1d6, 3.3);
-    this.sun.position.copy(SUN);
-    this.scene.add(this.sun, this.sun.target);
-    if (q.shadowLights > 0) {
-      this.sun.castShadow = true;
-      this.sun.shadow.mapSize.set(q.shadow, q.shadow);
-      this.sun.shadow.bias = -0.0004;
-      this.sun.shadow.normalBias = 0.02;
-      this.sun.shadow.radius = 2.2;
-    }
-    if (q.bloom) {
-      const target = new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: 4 });
-      this.composer = new EffectComposer(r, target);
-      this.composer.addPass(new RenderPass(this.scene, this.camera));
-      this.bloom = new UnrealBloomPass(new Vector2(4, 4), 0.12, 0.5, 1.0);
-      this.composer.addPass(this.bloom);
-      this.composer.addPass(new OutputPass());
-    }
+    this.scene.environmentIntensity = 0.42;
+    this.scene.add(new HemisphereLight(0x8fb0ff, 0x1c4a2a, 0.32));
+    LAMPS.forEach((l, i) => {
+      const d = new DirectionalLight(l.color, l.power);
+      d.position.copy(l.at);
+      this.scene.add(d, d.target);
+      this.lights.push(d);
+      if (i >= q.shadowLights) return;
+      d.castShadow = true;
+      d.shadow.mapSize.setScalar(i ? q.shadow / 2 : q.shadow);
+      d.shadow.bias = -0.0004;
+      d.shadow.normalBias = 0.02;
+      d.shadow.radius = 2.4;
+      d.shadow.intensity = i ? 0.75 : 0.9;
+    });
+
+    this.composer = new EffectComposer(r, { frameBufferType: HalfFloatType, multisampling: q.samples });
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    const bloom = new BloomEffect({ mipmapBlur: true, intensity: 1.05, luminanceThreshold: 0.9, luminanceSmoothing: 0.25, radius: 0.72, levels: q.name === 'low' ? 5 : 7 });
+    const tone = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC });
+    this.composer.addPass(new EffectPass(this.camera, this.lens));
+    // Çok örnekli tamponu olmayan cihazda kenarları SMAA yumuşatır
+    this.composer.addPass(new EffectPass(this.camera, ...(q.samples ? [bloom, tone] : [new SMAAEffect(), bloom, tone])));
     this.resize();
   }
 
-  /** Gölge haritasını topla kale arasındaki bölgeye odaklar. */
+  /** Gölge haritalarını topla kale arasındaki bölgeye odaklar. */
   focus(ball: { x: number; z: number }): void {
     const c = new Vector3(ball.x * 0.5, 0, ball.z * 0.5);
-    const half = Math.hypot(ball.x, ball.z) / 2 + 4.5;
-    const l = this.sun;
-    l.target.position.copy(c);
-    l.position.copy(c).addScaledVector(SUN, 60 / SUN.length());
-    const s = l.shadow.camera;
-    s.left = s.bottom = -half;
-    s.right = s.top = half;
-    s.near = 20;
-    s.far = 100;
-    s.updateProjectionMatrix();
+    const half = Math.hypot(ball.x, ball.z) / 2 + 5;
+    this.lights.forEach((l, i) => {
+      l.target.position.copy(c);
+      l.position.copy(c).addScaledVector(LAMPS[i]!.at, 60 / LAMPS[i]!.at.length());
+      const s = l.shadow.camera;
+      s.left = s.bottom = -half;
+      s.right = s.top = half;
+      s.near = 15;
+      s.far = 105;
+      s.updateProjectionMatrix();
+    });
   }
 
+  /** Yansımalar: karanlık gök, dört projektör ve ışıklı tribünler */
   private environment() {
     const gen = new PMREMGenerator(this.renderer);
     const s = new Scene();
     const box = (w: number, h: number, d: number, p: [number, number, number], c: Color) => {
       const m = new Mesh(new BoxGeometry(w, h, d), new MeshBasicMaterial({ color: c }));
       m.position.set(...p);
+      m.lookAt(0, 0, 0);
       s.add(m);
     };
-    s.add(new Mesh(new SphereGeometry(60, 16, 12), new MeshBasicMaterial({ color: new Color(0.42, 0.68, 1), side: BackSide })));
-    box(120, 0.5, 120, [0, -3, 0], new Color(0.12, 0.26, 0.07));
-    box(10, 10, 1, [-24, 34, 30], new Color(30, 27, 21));
-    for (const x of [-1, 1]) box(1, 9, 70, [x * 34, 2, 0], new Color(0.62, 0.72, 0.74));
-    for (const z of [-1, 1]) box(70, 9, 1, [0, 2, z * 34], new Color(0.62, 0.72, 0.74));
-    const t = gen.fromScene(s, 0.02).texture;
+    s.add(new Mesh(new SphereGeometry(60, 16, 12), new MeshBasicMaterial({ color: new Color(0.035, 0.06, 0.15), side: BackSide })));
+    box(120, 120, 0.5, [0, -4, 0.01], new Color(0.04, 0.16, 0.05));
+    for (const x of [-1, 1]) for (const z of [-1, 1]) box(13, 7, 1, [x * 34, 26, z * 30], new Color(26, 27, 30));
+    for (const x of [-1, 1]) box(80, 9, 1, [x * 38, 5, 0], new Color(0.34, 0.42, 0.62));
+    for (const z of [-1, 1]) box(80, 9, 1, [0, 5, z * 38], new Color(0.34, 0.42, 0.62));
+    const t = gen.fromScene(s, 0.015).texture;
     gen.dispose();
     return t;
   }
 
   resize(): void {
-    const w = innerWidth;
-    const h = innerHeight;
     this.renderer.setPixelRatio(this.dpr);
-    this.renderer.setSize(w, h, false);
-    this.composer?.setPixelRatio(this.dpr);
-    this.composer?.setSize(w, h);
-    this.camera.aspect = w / h;
+    this.composer.setSize(innerWidth, innerHeight, false);
+    this.camera.aspect = innerWidth / innerHeight;
     this.camera.updateProjectionMatrix();
   }
 
@@ -119,9 +122,10 @@ export class Stage {
       this.slow = 0;
       this.fast = -900;
       this.resize();
-    } else if (this.slow > 90 && this.sun.castShadow) {
-      // Çözünürlük yetmedi: gölgeyi kapat
-      this.sun.castShadow = false;
+    } else if (this.slow > 90) {
+      // Çözünürlük yetmedi: gölgeler sondan başlayarak kapanır
+      const l = [...this.lights].reverse().find((x) => x.castShadow);
+      if (l) l.castShadow = false;
       this.slow = 0;
     } else if (this.fast > 600 && this.dpr < max) {
       this.dpr = Math.min(max, this.dpr * 1.12);
@@ -130,33 +134,33 @@ export class Stage {
     }
   }
 
-  render(): void {
-    if (this.composer) this.composer.render();
-    else this.renderer.render(this.scene, this.camera);
+  render(dt = 1 / 60): void {
+    this.composer.render(dt);
   }
 }
 
+/** Gece göğü: ufukta şehir ve stat ışığı, üstte yıldızlar */
 function sky(): Mesh {
   const m = new ShaderMaterial({
     side: BackSide,
     depthWrite: false,
+    fog: false,
     vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: /* glsl */ `varying vec3 vP;
       float h2(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
         return mix(mix(h2(i), h2(i+vec2(1,0)), f.x), mix(h2(i+vec2(0,1)), h2(i+vec2(1,1)), f.x), f.y); }
-      float fbm(vec2 p){ float s = 0., a = .5; for (int i = 0; i < 5; i++){ s += a * n2(p); p = p * 2.03 + 7.1; a *= .5; } return s; }
+      float fbm(vec2 p){ float s = 0., a = .5; for (int i = 0; i < 4; i++){ s += a * n2(p); p = p * 2.03 + 7.1; a *= .5; } return s; }
       void main(){ vec3 d = normalize(vP); float h = max(d.y, 0.);
-        vec3 c = mix(vec3(.50,.76,.95), vec3(.06,.27,.72), pow(smoothstep(0., .75, h), .62));
-        // Öbek öbek yaz bulutları
-        vec2 q = d.xz / (h + .16) * 1.5;
-        float f = fbm(q + 3.7);
-        float k = smoothstep(.55, .72, f) * smoothstep(.02, .14, h);
-        float lit = smoothstep(-.06, .10, f - fbm(q + 3.7 + vec2(.10, -.12)));
-        c = mix(c, mix(vec3(.74,.82,.90), vec3(1.), lit), k * .93);
+        vec3 c = mix(vec3(.030,.075,.20), vec3(.004,.010,.034), pow(smoothstep(0., .6, h), .6));
+        c += vec3(.10,.12,.20) * exp(-h * 9.);
+        vec2 q = d.xz / (h + .2) * 1.3;
+        float k = smoothstep(.42, .8, fbm(q + 3.7)) * smoothstep(.03, .2, h);
+        c = mix(c, vec3(.060,.085,.16) + vec3(.07,.07,.09) * exp(-h * 4.), k * .7);
+        vec2 g = d.xz / (h + .35) * 90.; vec2 id = floor(g);
+        float star = step(.985, h2(id)) * smoothstep(.45, .05, length(fract(g) - .5)) * smoothstep(.12, .4, h) * (1. - k);
+        c += star * vec3(.8, .9, 1.) * (.3 + h2(id + 7.));
         gl_FragColor = vec4(c, 1.);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
       }`,
   });
   const s = new Mesh(new SphereGeometry(300, 24, 12), m);

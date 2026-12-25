@@ -58,7 +58,7 @@ export function makePitch(grass: Texture, normal: Texture, tufts: number): Pitch
   const group = new Group();
   const uniforms = { uFoam: { value: new Vector4() }, uSpot: { value: new Vector4() }, uTime: { value: 0 }, uPatch: { value: new Vector4() } };
 
-  const mat = new MeshStandardMaterial({ map: grass, normalMap: normal, roughness: 0.92, envMapIntensity: 0.35 });
+  const mat = new MeshStandardMaterial({ map: grass, normalMap: normal, roughness: 0.92, envMapIntensity: 0.4 });
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPitch;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPitch = (modelMatrix * vec4(position,1.)).xz;');
@@ -73,7 +73,7 @@ export function makePitch(grass: Texture, normal: Texture, tufts: number): Pitch
         vec3 tex = mix(near, far, smoothstep(3., 22., dist) * .75);
         float lum = dot(tex, vec3(.3, .59, .11));
         // Dokunun ayrıntısı korunur, rengi maç çimine çekilir
-        vec3 turf = mix(vec3(.052, .185, .026), vec3(.086, .270, .038), mow(vPitch));
+        vec3 turf = mix(vec3(.034, .100, .034), vec3(.060, .160, .048), mow(vPitch));
         turf *= mix(1., lum / .115, .85);
         float patchy = vnoise(vPitch * .22) * .5 + vnoise(vPitch * .9) * .3 + vnoise(vPitch * 3.1) * .2;
         turf *= .78 + .44 * patchy;
@@ -81,10 +81,12 @@ export function makePitch(grass: Texture, normal: Texture, tufts: number): Pitch
         // Kale ağzında aşınma
         float worn = smoothstep(3.4, .3, length(vec2(vPitch.x * .75, vPitch.y - .9)));
         turf = mix(turf, vec3(.20, .19, .08) * (.6 + lum * 3.), worn * .42 * vnoise(vPitch * 5.));
+        // Işık havuzu: projektörler ceza sahasını parlatır, kenarlar karanlıkta kalır
+        turf *= mix(.42, 1.12, smoothstep(40., 8., length((vPitch - vec2(0., 12.)) * vec2(1.15, 1.))));
         float aa = clamp(fwidth(vPitch.y) + fwidth(vPitch.x), .002, .3) * .6;
         float ln = paint(vPitch, aa);
         float out_ = step(${(PITCH_W / 2 + 4).toFixed(1)}, abs(vPitch.x)) + step(vPitch.y, -5.2);
-        turf = mix(turf, vec3(.36, .105, .055) * (.8 + .25 * lum * 4.), clamp(out_, 0., 1.));
+        turf = mix(turf, vec3(.030, .040, .070) * (.8 + .25 * lum * 4.), clamp(out_, 0., 1.));
         diffuseColor.rgb = mix(turf, vec3(.92, .95, .9), ln * .92);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.95), foam(vPitch, aa));`,
       )
@@ -92,7 +94,7 @@ export function makePitch(grass: Texture, normal: Texture, tufts: number): Pitch
         vec3 nm = texture2D(normalMap, vPitch / 1.7).xyz * 2. - 1.;
         float nk = .9 * (1. - smoothstep(4., 26., dist));
         normal = normalize(normal + (viewMatrix * vec4(nm.x * nk, 0., -nm.y * nk, 0.)).xyz);`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(.95, .82, mow(vPitch));');
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(.95, .8, mow(vPitch));');
   };
   const plane = new Mesh(new PlaneGeometry(190, 190).rotateX(-Math.PI / 2), mat);
   plane.position.z = 45;
@@ -194,7 +196,7 @@ function makeBlades(count: number, uniforms: Record<string, { value: unknown }>)
       .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
       .replace('#include <common>', `#include <common>\nvarying vec2 vPitch; varying float vTip; varying float vRnd;\n${COMMON}`)
       .replace('#include <map_fragment>', /* glsl */ `
-        vec3 turf = mix(vec3(.062, .215, .030), vec3(.100, .310, .045), mow(vPitch));
+        vec3 turf = mix(vec3(.038, .115, .037), vec3(.066, .180, .052), mow(vPitch));
         turf *= mix(.45, 1.45, vTip) * (.75 + .5 * vRnd);
         turf = mix(turf, vec3(.12, .14, .04), step(.93, vRnd) * .5);
         diffuseColor.rgb = mix(turf, vec3(.92, .95, .9), paint(vPitch, .004) * .85 * vTip);

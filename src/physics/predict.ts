@@ -7,6 +7,8 @@ import type { Vec3 } from './vec';
 
 const DT = 1 / 120;
 const HEAD = 1.84;
+/** Sıçrayan oyuncunun ayak altı */
+export const FEET = 0.02;
 
 export interface Preview {
   /** Topun geçeceği noktalar, vuruştan kale çizgisine ya da baraja kadar */
@@ -14,17 +16,20 @@ export interface Preview {
   end: 'goal' | 'wall' | 'miss';
 }
 
-/** Kaleciyi hesaba katmayan hızlı tahmin: nişan çizgisi ve güç kılavuzu bunu kullanır. */
+/** Kaleciyi hesaba katmayan hızlı tahmin; rüzgâr dahildir. */
 export function predict(setup: Setup, shot: ShotInput): Preview {
   const b = launch(setup.ball, shot);
   const path = [b.p];
-  for (let i = 1; i < 2.4 / DT; i++) {
+  for (let i = 1; i < 2.8 / DT; i++) {
     const prev = b.p;
-    flyStep(b, DT);
+    flyStep(b, DT, setup.wind);
     ground(b, DT);
     path.push({ ...b.p });
-    for (const w of setup.wall)
-      if (Math.hypot(b.p.x - w.x, b.p.z - w.z) < 0.24 + BALL_R && b.p.y < HEAD + BALL_R + jumpHeight(w, i * DT)) return { path, end: 'wall' };
+    for (const w of setup.wall) {
+      if (Math.hypot(b.p.x - w.x, b.p.z - w.z) > 0.24 + BALL_R) continue;
+      const h = jumpHeight(w, i * DT);
+      if (b.p.y < HEAD + BALL_R + h && b.p.y + BALL_R > h + FEET) return { path, end: 'wall' };
+    }
     if (b.p.z <= 0) {
       const k = prev.z / (prev.z - b.p.z);
       const x = prev.x + (b.p.x - prev.x) * k;
@@ -34,36 +39,4 @@ export function predict(setup: Setup, shot: ShotInput): Preview {
     if (b.v.z > -2) break;
   }
   return { path, end: 'miss' };
-}
-
-export interface PowerZone {
-  from: number;
-  to: number;
-}
-
-const FIRST = 0.25;
-const STEPS = 30;
-
-/** Bu yön ve temas noktasıyla topu kaleye gönderen en geniş güç aralığı */
-export function powerZone(setup: Setup, aim: Omit<ShotInput, 'power'>): PowerZone | null {
-  const at = (i: number) => FIRST + ((1 - FIRST) * i) / STEPS;
-  let best: PowerZone | null = null;
-  let start = -1;
-  for (let i = 0; i <= STEPS + 1; i++) {
-    if (i <= STEPS && predict(setup, { ...aim, power: at(i) }).end === 'goal') {
-      if (start < 0) start = i;
-    } else if (start >= 0) {
-      const z = { from: at(start), to: at(i - 1) };
-      if (z.to > z.from && (!best || z.to - z.from > best.to - best.from)) best = z;
-      start = -1;
-    }
-  }
-  return best;
-}
-
-/** Yeni atışta nişan, barajın kapatmadığı yarıya bakar. */
-export function openYaw(setup: Setup): number {
-  const { x, z } = setup.ball;
-  const tx = -setup.wallSide * 2.5;
-  return Math.atan2(tx - x, z) - Math.atan2(-x, z);
 }

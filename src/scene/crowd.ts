@@ -5,7 +5,7 @@ import { makeRng } from '../physics/rng';
 
 export interface Seat {
   p: Vector3;
-  /** 0 gölgede, 1 güneşte */
+  /** Projektör ışığı 0..1 */
   sun: number;
   side: 'home' | 'away';
 }
@@ -118,7 +118,7 @@ function atlas(): CanvasTexture {
   return t;
 }
 
-const HOME = ['#16b9b0', '#0fa39d', '#35d0c6', '#ffffff', '#f4f8f6', '#e8f25a'];
+const HOME = ['#1796b8', '#12708f', '#3fc4e6', '#ffffff', '#eef4f8', '#d8ff3e'];
 const AWAY = ['#ff6a3d', '#f2502b', '#ff8a5c', '#ffffff', '#fbeee6', '#3a3f4a'];
 const PLAIN = ['#5b8fd6', '#f2c14b', '#e8eef2', '#d8637a', '#7fb069', '#38507a', '#f7a072', '#b9c6d3', '#ffffff', '#8d6cab'];
 
@@ -153,9 +153,9 @@ export function makeCrowd(seats: Seat[]): Mesh {
     vertexShader: /* glsl */ `
       attribute vec4 seat; attribute vec3 tint; attribute vec2 rnd;
       uniform float uTime, uHype;
-      varying vec2 vUv; varying vec3 vTint; varying vec2 vRnd; varying float vSun; varying float vY;
+      varying vec2 vUv, vCell; varying vec3 vTint; varying vec2 vRnd; varying float vSun; varying float vY;
       #include <fog_pars_vertex>
-      void main(){
+      void main(){ vCell = uv;
         vTint = tint; vRnd = rnd; vSun = seat.w; vY = uv.y;
         float up = step(rnd.y, uHype * 1.05 - .02); // coşku arttıkça daha çok kişi ayağa kalkar
         float hop = abs(sin(uTime * (5. + rnd.x * 2.5) + rnd.y * 40.));
@@ -171,7 +171,7 @@ export function makeCrowd(seats: Seat[]): Mesh {
         #include <fog_vertex>
       }`,
     fragmentShader: /* glsl */ `
-      uniform sampler2D uMap; varying vec2 vUv; varying vec3 vTint; varying vec2 vRnd; varying float vSun; varying float vY;
+      uniform sampler2D uMap; uniform float uTime, uHype; varying vec2 vCell; varying vec2 vUv; varying vec3 vTint; varying vec2 vRnd; varying float vSun; varying float vY;
       #include <common>
       #include <fog_pars_fragment>
       void main(){
@@ -183,9 +183,15 @@ export function makeCrowd(seats: Seat[]): Mesh {
         vec3 skin = mix(vec3(.24,.12,.07), vec3(.86,.55,.40), smoothstep(.05, .5, tone));
         vec3 hair = mix(vec3(.025,.02,.018), vec3(.30,.17,.07), pow(fract(vRnd.y * 5.3), 2.5));
         vec3 c = vTint * m.r + skin * m.g + hair * m.b;
-        // Güneş ya da çatı gölgesi; alt taraf öndeki sıranın gölgesinde kalır
-        vec3 light = mix(vec3(.46,.54,.66), vec3(1.16,1.08,.94), vSun);
-        c *= light * (.55 + .45 * smoothstep(.12, .6, vY));
+        // Projektör ışığı aşağıda güçlü, yukarıda sönük; alt taraf öndeki sıranın gölgesinde kalır
+        vec3 light = mix(vec3(.018,.030,.075), vec3(.27,.31,.42), vSun * vSun);
+        c *= light * (.45 + .55 * smoothstep(.12, .6, vY));
+        // Telefon flaşları: coşkuyla çoğalır
+        float beat = floor(uTime * 7. + vRnd.x * 91.);
+        float pop = step(1. - .0012 - .012 * uHype, fract(sin(beat * 12.9 + vRnd.y * 4711.) * 43758.5));
+        c += vec3(5.5, 6., 7.) * pop * smoothstep(.22, .0, length(vCell - vec2(.5, .62)));
+        // Bazıları maç boyunca telefon ışığını açık tutar
+        c += vec3(1.6, 1.8, 2.2) * step(.965, fract(vRnd.y * 91.7)) * smoothstep(.09, .0, length(vCell - vec2(.62, .5)));
         gl_FragColor = vec4(c, a);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

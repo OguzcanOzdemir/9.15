@@ -10,6 +10,7 @@ Oyunda gerçek kulüp, sponsor, futbolcu veya spiker adı, logosu ve sesi yoktur
 | `grass.ktx2`, `grass-normal.ktx2` | [ambientCG, Grass 004](https://ambientcg.com/view?id=Grass004) | CC0 1.0 | KTX2'ye çevrildi |
 | `src/fonts/*.woff2` | [Sofia Sans ve Sofia Sans Extra Condensed](https://github.com/lettersoup/Sofia-Sans), Copyright 2019 The Sofia Sans Project Authors | [SIL OFL 1.1](../licenses/sofia-sans-OFL.txt) | Yok (Fontsource alt kümeleri) |
 | Oyun kodundaki 3D kitaplığı | [Three.js](https://threejs.org) | [MIT](../licenses/three-MIT.txt) | Yok |
+| Görüntü işleme kitaplığı | [postprocessing](https://github.com/pmndrs/postprocessing) | [Zlib](../licenses/postprocessing-zlib.txt) | Yok |
 | `public/basis/*` | [Basis Universal](https://github.com/BinomialLLC/basis_universal) çözücüsü, Three.js paketinden | Apache 2.0 | Yok |
 
 Kullanılan hareket kayıtları: `10_05` (vuruş), `16_01` (sıçrama), `40_10` (bekleme), `102_28` (kaleci duruşu), `143_06` (sevinç).

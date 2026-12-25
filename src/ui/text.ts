@@ -1,17 +1,19 @@
+import type { BonusId } from '../core/scoring';
+import type { Setup } from '../physics/setup';
 import type { Outcome } from '../physics/simulate';
 
 const nf = new Intl.NumberFormat('tr-TR');
-const nf1 = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const nf1 = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 });
 export const int = (x: number): string => nf.format(x);
 export const dec = (x: number): string => nf1.format(x);
 
-export const CALLS: Record<Exclude<Outcome, 'goal'>, string> = {
-  saved: 'Kaleci kurtardı',
-  wall: 'Baraja takıldı',
+const CALLS: Record<Exclude<Outcome, 'goal'>, string> = {
+  saved: 'Kurtardı',
+  wall: 'Baraj',
   post: 'Direk!',
   over: 'Üstten aut',
   wide: 'Yandan aut',
-  short: 'Kaleye ulaşmadı',
+  short: 'Kısa kaldı',
 };
 
 /** Az farkla kaçan topa özel söz */
@@ -20,13 +22,34 @@ export function missCall(o: Exclude<Outcome, 'goal'>, c: { x: number; y: number 
   return CALLS[o];
 }
 
-/** Tek kelimelik sonuç: maç sonu listesi için */
-export const SHORT: Record<Outcome, string> = { goal: 'gol', saved: 'kaleci', wall: 'baraj', post: 'direk', over: 'üst', wide: 'yan', short: 'kısa' };
+/** Kaçan atışın ardından bir sonrakini iyileştiren kısa öğüt */
+export function advice(o: Exclude<Outcome, 'goal'>, bent: boolean, low: boolean): string {
+  if (o === 'saved') return bent ? 'Kaleci atladıktan sonra bük' : 'Havada basılı tut, topu ondan kaçır';
+  if (o === 'wall') return low ? 'Baraj sıçrarken daha sert vur' : 'Daha yükseğe çiz ya da kavis ver';
+  if (o === 'short') return 'Daha hızlı çiz';
+  return '';
+}
 
-/** Seçilen temas noktasının topa ne yapacağını anlatır. */
-export function describeContact(x: number, y: number): string {
-  const side = Math.abs(x) < 0.16 ? '' : `${x < 0 ? 'sağa' : 'sola'} ${Math.abs(x) > 0.55 ? 'sert falso' : 'falso'}`;
-  const height = y < -0.62 ? 'çok yüksek' : y < -0.18 ? 'yüksek' : y > 0.25 ? 'yerden' : 'düz';
-  const s = side ? `${height}, ${side}` : height === 'düz' ? 'düz ve sert' : height;
-  return s[0]!.toLocaleUpperCase('tr') + s.slice(1);
+export const BONUS: Record<BonusId, string> = {
+  hedef: 'Tam hedef', doksan: 'Doksan', kose: 'Köşe', alt: 'Baraj altı', direk: 'Direkten içeri', bukme: 'Havada büktü', fuze: 'Füze', falso: 'Falso', uzak: 'Uzak', aci: 'Dar açı',
+};
+
+const ICON = {
+  wind: '<path d="M3 9h11a3 3 0 1 0-3-3M3 14h15a3 3 0 1 1-3 3"/>',
+  moving: '<path d="M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4"/>',
+  gold: '<circle cx="12" cy="12" r="8"/><path d="M12 8v8"/>',
+  boss: '<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/>',
+  mega: '<path d="M5 20V9M10 20V9M15 20V9M20 20V9"/>',
+};
+
+/** Atışın sürprizini anlatan rozet */
+export function twistBadge(s: Setup): { icon: string; text: string; color: string } | null {
+  switch (s.twist) {
+    case 'wind': return { icon: ICON.wind, text: `Rüzgâr ${s.wind > 0 ? 'sağa' : 'sola'} esiyor, ${dec(Math.abs(s.wind))} m/s`, color: '#29d3ff' };
+    case 'moving': return { icon: ICON.moving, text: 'Gezen hedef, 250 puan', color: '#29d3ff' };
+    case 'gold': return { icon: ICON.gold, text: 'Altın top, puan iki kat', color: '#ffd166' };
+    case 'boss': return { icon: ICON.boss, text: 'Usta kaleci', color: '#ff5a2a' };
+    case 'mega': return { icon: ICON.mega, text: 'Altı kişilik baraj', color: '#ff5a2a' };
+    default: return null;
+  }
 }

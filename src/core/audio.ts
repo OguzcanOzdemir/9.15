@@ -7,6 +7,10 @@ export class Sound {
   private noise!: AudioBuffer;
   private crowd!: GainNode;
   private roar!: GainNode;
+  /** Zaman bükülünce bütün sesi boğan süzgeç */
+  private muffle!: BiquadFilterNode;
+  private beat = 0;
+  private step = 0;
   constructor(public muted: boolean) {}
 
   /** Tarayıcılar sesi ancak kullanıcı dokunuşundan sonra açar. */
@@ -24,7 +28,11 @@ export class Sound {
     this.master = c.createGain();
     this.master.gain.value = this.muted ? 0 : 0.8;
     const comp = c.createDynamicsCompressor();
-    this.master.connect(comp).connect(c.destination);
+    this.muffle = c.createBiquadFilter();
+    this.muffle.type = 'lowpass';
+    this.muffle.frequency.value = 20000;
+    this.muffle.Q.value = 0.8;
+    this.master.connect(this.muffle).connect(comp).connect(c.destination);
     this.noise = c.createBuffer(1, c.sampleRate * 4, c.sampleRate);
     const d = this.noise.getChannelData(0);
     let low = 0;
@@ -80,6 +88,46 @@ export class Sound {
     void (hidden ? this.ctx.suspend() : this.ctx.resume());
   }
 
+  /** Zaman bükme: dünya boğuklaşır, derin bir uğultu iner; bitince geri açılır. */
+  slow(on: boolean): void {
+    if (!this.ctx) return;
+    this.muffle.frequency.setTargetAtTime(on ? 480 : 20000, this.ctx.currentTime, on ? 0.04 : 0.09);
+    if (this.ctx.state !== 'running') return;
+    if (on) this.tone('sine', 150, 38, 0.5, this.env(0.5, 0.01, 0.55));
+    else this.tone('sine', 60, 210, 0.16, this.env(0.16, 0.01, 0.2));
+  }
+
+  /** Tribün davulu: seri uzadıkça hızlanır ve dolar. Her karede çağrılır. */
+  drums(streak: number, playing: boolean): void {
+    const c = this.ctx;
+    if (!c || c.state !== 'running' || !playing || streak < 1) {
+      this.beat = 0;
+      return;
+    }
+    const gap = 60 / Math.min(148, 96 + streak * 9) / 2;
+    if (!this.beat || this.beat < c.currentTime - 0.2) this.beat = c.currentTime;
+    if (c.currentTime < this.beat) return;
+    this.beat += gap;
+    const s = this.step++ % 8;
+    const g = Math.min(1, 0.45 + streak * 0.12);
+    if ([1, 0, 0, 1, 1, 0, 0, 0][s]) this.tone('sine', 118, 52, 0.12, this.env(0.24 * g, 0.004, 0.2));
+    if (streak > 1 && (s === 2 || s === 6)) this.burst('bandpass', 1700, 0.13 * g, 0.002, 0.07);
+    if (streak >= 3 && s % 2) this.burst('highpass', 6000, 0.035 * g, 0.001, 0.03);
+  }
+
+  /** Bonus sesi; her bonus bir öncekinden tiz */
+  chime(i: number): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    const f = 523 * 2 ** ([0, 4, 7, 12, 16, 19, 24][Math.min(6, i)]! / 12);
+    this.tone('triangle', f, f, 0.2, this.env(0.12, 0.004, 0.26));
+    this.tone('sine', f * 2, f * 2, 0.12, this.env(0.05, 0.004, 0.16));
+  }
+
+  /** Görev ya da seviye */
+  fanfare(): void {
+    [0, 2, 4, 6].forEach((n, i) => setTimeout(() => this.chime(n), i * 85));
+  }
+
   private env(peak: number, attack: number, decay: number): GainNode {
     const c = this.ctx!;
     const g = c.createGain();
@@ -121,6 +169,7 @@ export class Sound {
       case 'kick':
         this.tone('sine', 170, 48, 0.13, this.env(0.5 + 0.5 * k, 0.003, 0.16));
         this.burst('bandpass', 1500, 0.35 * k + 0.1, 0.001, 0.05);
+        this.burst('bandpass', 900 + 900 * k, 0.2 * k, 0.05, 0.4);
         break;
       case 'post':
         for (const [f, g] of [[398, 0.3], [1064, 0.24], [1790, 0.16], [2710, 0.1]] as const) this.tone('sine', f, f * 0.997, 0.9, this.env(g * (0.4 + k), 0.002, 0.85));

@@ -1,5 +1,5 @@
 import {
-  BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, ClampToEdgeWrapping, Color, CylinderGeometry, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry,
+  AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, ClampToEdgeWrapping, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry,
   Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, RepeatWrapping, ShaderMaterial, SRGBColorSpace, Vector3, type Material,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -10,6 +10,8 @@ export interface Stadium {
   group: Group;
   update: (time: number, excitement: number) => void;
   board: (big: string, small: string) => void;
+  /** Panolarda dönen kutlama ışığı, 0..1 */
+  party: (level: number, color: string) => void;
 }
 
 interface Bank {
@@ -56,14 +58,14 @@ function seatTexture(color: string, dark: string): CanvasTexture {
   const W = 1024;
   const H = 64;
   const [c, g] = canvas(W, H);
-  g.fillStyle = '#b9c2c4';
+  g.fillStyle = '#3a465c';
   g.fillRect(0, 0, W, H);
-  g.fillStyle = '#8f9a9d';
+  g.fillStyle = '#232c3e';
   g.fillRect(0, H - 9, W, 9);
   const m = W / BLOCK;
-  g.fillStyle = '#c3cccc';
+  g.fillStyle = '#5a6880';
   g.fillRect(4, 0, AISLE * m - 8, H);
-  g.fillStyle = '#929d9f';
+  g.fillStyle = '#2d384c';
   g.fillRect(4, H / 2 - 4, AISLE * m - 8, 6);
   g.fillRect(4, H - 7, AISLE * m - 8, 7);
   const w = ((BLOCK - AISLE) * m) / SEATS;
@@ -108,14 +110,14 @@ export function makeStadium(crowd: number): Stadium {
     { a: v(X - 1, 114), b: v(-X + 1, 114), out: v(0, 1), rows: 18, roof: true, side: 'home', near: false },
   ];
 
-  const wall = new MeshStandardMaterial({ color: 0xe9eeec, roughness: 0.85, side: DoubleSide });
-  const band = new MeshStandardMaterial({ color: 0x14a39d, roughness: 0.7, side: DoubleSide });
+  const wall = new MeshStandardMaterial({ color: 0x27324a, roughness: 0.8, side: DoubleSide });
+  const band = new MeshStandardMaterial({ color: 0x101a2e, roughness: 0.7, side: DoubleSide, emissive: 0x0f6f9c, emissiveIntensity: 0.5 });
   const seatMat = {
-    home: new MeshStandardMaterial({ map: seatTexture('#1fc0b7', '#0c7a77'), roughness: 0.75, side: DoubleSide }),
-    away: new MeshStandardMaterial({ map: seatTexture('#ff7a4d', '#b8421f'), roughness: 0.75, side: DoubleSide }),
+    home: new MeshStandardMaterial({ map: seatTexture('#1c6f8f', '#0c3346'), roughness: 0.75, side: DoubleSide }),
+    away: new MeshStandardMaterial({ map: seatTexture('#a8412c', '#5a1d12'), roughness: 0.75, side: DoubleSide }),
   };
-  const canopy = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, side: DoubleSide, emissive: 0xbfd6e2, emissiveIntensity: 0.28 });
-  const steel = new MeshStandardMaterial({ color: 0xf2f5f4, roughness: 0.5 });
+  const canopy = new MeshStandardMaterial({ color: 0x1a2438, roughness: 0.6, side: DoubleSide, emissive: 0x14233f, emissiveIntensity: 0.6 });
+  const steel = new MeshStandardMaterial({ color: 0x5a6880, roughness: 0.5 });
 
   const seats: { seat: Seat; near: boolean }[] = [];
   const r = makeRng(90);
@@ -160,8 +162,8 @@ export function makeStadium(crowd: number): Stadium {
           const x = s + AISLE + ((i + 0.5) * (BLOCK - AISLE)) / SEATS;
           if (x > L - 0.3 || r() < 0.05) continue;
           const p = at(x, (row + 0.45) * RUN, FRONT_H + row * RISE + 0.08);
-          // Güneş +z ve -x yönünden gelir; çatı üst sıraları gölgeler
-          const sun = !k.roof ? 1 : k.out.x > 0 ? (row < k.rows * 0.62 ? 1 : 0.12) : 0.12;
+          // Projektörler alt sıraları aydınlatır, üst sıralar karanlıkta kalır
+          const sun = (k.roof ? 0.5 : 1) * (1 - (0.75 * row) / k.rows);
           seats.push({ seat: { p, sun, side: k.side }, near: k.near });
         }
   }
@@ -171,7 +173,8 @@ export function makeStadium(crowd: number): Stadium {
   const keep = Math.max(0, crowd - near.length) / far.length;
   const crowdMesh = makeCrowd([...near, ...far.filter(() => r() < keep)].map((s) => s.seat));
   solid.add(makeMasts());
-  group.add(bake(solid), crowdMesh, makeBoards(), makeBackdrop());
+  const boards = makeBoards();
+  group.add(bake(solid), crowdMesh, boards.group, makeBackdrop(), makeBeams());
   const flags = makeFlags();
   group.add(flags);
   const screen = makeScreen();
@@ -187,60 +190,118 @@ export function makeStadium(crowd: number): Stadium {
       mat.uniforms.uHype!.value = excitement;
       wave.uniforms.uTime!.value = time;
       wave.uniforms.uHype!.value = excitement;
-      if (boardTexture) boardTexture.offset.x = Math.floor(time / 6) * 0.25;
+      boards.uniforms.uTime.value = time;
+    },
+    party(level, color) {
+      boards.uniforms.uParty.value = level;
+      boards.uniforms.uTint.value.set(color);
     },
   };
 }
 
-let boardTexture: CanvasTexture | null = null;
-
-/** Kale arkası ve kenarlardaki panolar. Yazılar oyuna özgüdür, sponsor adı yoktur. */
-function makeBoards(): Group {
+/** Saha kenarındaki LED panolar: kayan yazı, golde ışık dalgası. Yazılar oyuna özgüdür, sponsor adı yoktur. */
+function makeBoards() {
   const W = 2048;
   const H = 64;
   const [c, g] = canvas(W, H);
   const items: [string, string, string][] = [
-    ['9.15', '#e6f24b', '#0c3b3d'],
-    ['ON FRİKİK · TEK REKOR', '#12a5a0', '#ffffff'],
-    ['BARAJ 9,15 METRE', '#ffffff', '#0c3b3d'],
-    ['DOKSANA VUR', '#ff6a3d', '#ffffff'],
+    ['9.15', '#d8ff3e', '#0a0f1a'],
+    ['ÇİZ · BÜK · DOKSANA AS', '#0a1326', '#6fe3ff'],
+    ['BARAJ 9,15 METRE', '#0a0f1a', '#ffffff'],
+    ['ZAMANI YAVAŞLAT', '#ff4d2e', '#ffffff'],
   ];
   items.forEach(([t, bg, fg], i) => {
     const x = (i * W) / 4;
     g.fillStyle = bg;
     g.fillRect(x, 0, W / 4, H);
     g.fillStyle = fg;
-    g.font = `800 50px ${TALL}`;
+    g.font = `850 48px ${TALL}`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillText(t, x + W / 8, H / 2 + 3);
   });
-  const t = texture(c);
-  boardTexture = t;
-  const front = new MeshBasicMaterial({ map: t, color: new Color(0.95, 0.95, 0.95) });
+  const uniforms = { uMap: { value: texture(c) }, uTime: { value: 0 }, uParty: { value: 0 }, uTint: { value: new Color('#d8ff3e') } };
+  const mat = new ShaderMaterial({
+    uniforms,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uMap; uniform float uTime, uParty; uniform vec3 uTint; varying vec2 vUv;
+      void main(){
+        vec3 c = texture2D(uMap, vec2(vUv.x + uTime * .018, vUv.y)).rgb;
+        float wave = smoothstep(.35, 1., sin(vUv.x * 26. - uTime * 15.) * .5 + .5);
+        c = mix(c, uTint * (.08 + 1.5 * wave), uParty);
+        // LED noktaları yakından seçilir
+        vec2 px = fract(vec2(vUv.x * 1600., vUv.y * 44.)) - .5;
+        float fw = fwidth(vUv.y * 44.);
+        c *= mix(.62 + .5 * smoothstep(.5, .2, length(px)), .86, smoothstep(.25, .8, fw));
+        gl_FragColor = vec4(c * .95, 1.);
+      }`,
+  });
+  const steel = new MeshStandardMaterial({ color: 0x0c111c, roughness: 0.6 });
   const group = new Group();
   const add = (len: number, x: number, z: number, ry: number) => {
     const p = new PlaneGeometry(len, 0.9);
     const uv = p.getAttribute('uv');
     for (let i = 0; i < uv.count; i++) uv.setX(i, (uv.getX(i) * len) / 32);
-    const m = new Mesh(p, front);
-    m.position.set(x, 0.5, z);
+    const m = new Mesh(p, mat);
+    m.position.set(x, 0.52, z);
     m.rotation.y = ry;
-    group.add(m);
+    const f = new Mesh(new BoxGeometry(len, 1, 0.12), steel);
+    f.position.set(x - Math.sin(ry) * 0.08, 0.5, z - Math.cos(ry) * 0.08);
+    f.rotation.y = ry;
+    group.add(m, f);
   };
   add(72, 0, -6.2, 0);
   add(110, -39, 49, Math.PI / 2);
   add(110, 39, 49, -Math.PI / 2);
+  return { group, uniforms };
+}
+
+const MASTS = [[-50, -20], [50, -20], [-54, 114], [54, 114]] as const;
+const MAST_Y = 27;
+
+/** Projektörlerden sahaya inen, tozda görünen ışık huzmeleri */
+function makeBeams(): Group {
+  const group = new Group();
+  const mat = new ShaderMaterial({
+    transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending,
+    vertexShader: 'varying vec2 vUv; varying vec3 vN, vV; void main(){ vUv = uv; vec4 p = modelViewMatrix * vec4(position, 1.); vN = normalize(normalMatrix * normal); vV = normalize(-p.xyz); gl_Position = projectionMatrix * p; }',
+    fragmentShader: /* glsl */ `varying vec2 vUv; varying vec3 vN, vV;
+      void main(){ float edge = pow(abs(dot(normalize(vN), normalize(vV))), 2.2); float a = pow(vUv.y, 2.6) * edge * .20;
+        gl_FragColor = vec4(vec3(.62, .78, 1.) * a, a); }`,
+  });
+  const flare = new ShaderMaterial({
+    transparent: true, depthWrite: false, blending: AdditiveBlending,
+    // Her zaman kameraya bakan ışık halesi
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; vec4 p = modelViewMatrix * vec4(0., 0., 0., 1.); p.xy += position.xy; gl_Position = projectionMatrix * p; }',
+    fragmentShader: /* glsl */ `varying vec2 vUv;
+      void main(){ vec2 p = (vUv - .5) * 2.; float r = length(p);
+        float a = pow(max(0., 1. - r), 3.) * .75 + pow(max(0., 1. - abs(p.y) * 7.), 2.) * pow(max(0., 1. - abs(p.x)), 2.) * .4;
+        gl_FragColor = vec4(vec3(.75, .87, 1.) * a, a); }`,
+  });
+  for (const [x, z] of MASTS) {
+    const from = new Vector3(x, MAST_Y, z);
+    const to = new Vector3(x * -0.1, 0, z < 0 ? 20 : 60);
+    const l = from.distanceTo(to);
+    const cone = new Mesh(new ConeGeometry(11, l, 24, 1, true), mat);
+    cone.position.copy(from).add(to).multiplyScalar(0.5);
+    cone.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), from.clone().sub(to).normalize());
+    const f = new Mesh(new PlaneGeometry(26, 26), flare);
+    f.position.copy(from).addScaledVector(to.clone().sub(from).normalize(), 1);
+    f.frustumCulled = false;
+    cone.renderOrder = f.renderOrder = 4;
+    group.add(cone, f);
+  }
   return group;
 }
 
-/** Köşelerdeki projektör direkleri; gündüz sönüktür. */
+/** Köşelerdeki projektör direkleri */
 function makeMasts(): Group {
   const group = new Group();
-  const steel = new MeshStandardMaterial({ color: 0xdfe6e8, roughness: 0.5 });
-  const lamp = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.15, metalness: 0.2 });
-  for (const [x, z] of [[-50, -20], [50, -20], [-54, 114], [54, 114]] as const) {
-    const y = 27;
+  const steel = new MeshStandardMaterial({ color: 0x39455c, roughness: 0.5 });
+  const lamp = new MeshBasicMaterial({ color: new Color(9, 9.4, 10), fog: false });
+  for (const [x, z] of MASTS) {
+    const y = MAST_Y;
     const mast = new Mesh(new CylinderGeometry(0.35, 0.7, y, 8), steel);
     mast.position.set(x, y / 2, z);
     const head = new Group();
@@ -275,17 +336,24 @@ function makeBackdrop(): Mesh {
     g.lineTo(W, H);
     g.fill();
   };
-  ridge(52, 26, '#a9cbd8', 1);
-  ridge(74, 20, '#86b3a8', 4);
+  ridge(52, 26, '#0d1830', 1);
+  ridge(74, 20, '#0a1326', 4);
   for (let i = 0; i < 900; i++) {
     const x = r() * W;
     const s = 6 + r() * 11;
-    g.fillStyle = ['#4f8f52', '#5fa052', '#3f7d4c', '#79b05a'][Math.floor(r() * 4)]!;
+    g.fillStyle = ['#070d1a', '#091122', '#060b16', '#0a1424'][Math.floor(r() * 4)]!;
     g.beginPath();
     g.ellipse(x, 104 - r() * 8, s * 0.8, s, 0, 0, 7);
     g.fill();
   }
   g.fillRect(0, 104, W, H);
+  // Uzakta şehrin pencereleri
+  for (let i = 0; i < 420; i++) {
+    g.fillStyle = ['#ffcf8a', '#ffe9c4', '#9fd0ff'][Math.floor(r() * 3)]!;
+    g.globalAlpha = 0.25 + r() * 0.6;
+    g.fillRect(r() * W, 74 + r() * 26, 2, 2);
+  }
+  g.globalAlpha = 1;
   const t = texture(c);
   t.wrapT = ClampToEdgeWrapping;
   const m = new Mesh(new CylinderGeometry(190, 190, 42, 48, 1, true), new MeshBasicMaterial({ map: t, transparent: true, side: BackSide, fog: false, depthWrite: false }));
@@ -305,7 +373,7 @@ function makeFlags(): Group {
   const size: number[] = [];
   const a: number[] = [];
   const b: number[] = [];
-  const colors = { home: ['#12a5a0', '#ffffff', '#e6f24b'], away: ['#ff6a3d', '#ffffff', '#3a3f4a'] };
+  const colors = { home: ['#1796b8', '#ffffff', '#d8ff3e'], away: ['#ff4d2e', '#ffffff', '#20242e'] };
   const add = (x: number, y: number, z: number, w: number, live: number, side: 'home' | 'away') => {
     const p = colors[side];
     const i = Math.floor(r() * 3);
@@ -314,7 +382,7 @@ function makeFlags(): Group {
     for (const [out, n] of [[a, i], [b, i + 1]] as const) out.push(...new Color(p[n % 3]!).toArray());
   };
   const group = new Group();
-  const pole = new MeshStandardMaterial({ color: 0xf2f5f4, roughness: 0.4 });
+  const pole = new MeshStandardMaterial({ color: 0x8794ab, roughness: 0.4 });
   for (let x = -40; x <= 40; x += 5) {
     if (Math.abs(x) < 8) continue; // skor tabelasının önü açık kalır
     add(x, 13.4, -23.5, 1.9, 0, x > 12 ? 'away' : 'home');
@@ -354,7 +422,7 @@ function makeFlags(): Group {
       varying vec2 vP; varying vec3 vA, vB; varying float vL;
       void main(){
         vec3 c = mix(vA, vB, step(.36, vP.y) * step(vP.y, .64));
-        gl_FragColor = vec4(c * vL, 1.);
+        gl_FragColor = vec4(c * vL * .34, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -370,12 +438,12 @@ function makeScreen(): { group: Group; show: Stadium['board'] } {
   const t = new CanvasTexture(c);
   t.colorSpace = SRGBColorSpace;
   const group = new Group();
-  const steel = new MeshStandardMaterial({ color: 0xf2f5f4, roughness: 0.5 });
+  const steel = new MeshStandardMaterial({ color: 0x141c2c, roughness: 0.5 });
   const z = -25.5;
   const y = 13.6;
   const frame = new Mesh(new BoxGeometry(12.6, 5.1, 0.5), steel);
   frame.position.set(0, y, z);
-  const face = new Mesh(new PlaneGeometry(12, 4.5), new MeshBasicMaterial({ map: t }));
+  const face = new Mesh(new PlaneGeometry(12, 4.5), new MeshBasicMaterial({ map: t, color: new Color(1.5, 1.5, 1.5) }));
   face.position.set(0, y, z + 0.27);
   for (const x of [-4, 4]) {
     const p = new Mesh(new BoxGeometry(0.5, y - 2.5, 0.5), steel);
@@ -387,11 +455,11 @@ function makeScreen(): { group: Group; show: Stadium['board'] } {
   const show = (big: string, small: string) => {
     if (last === big + small) return;
     last = big + small;
-    g.fillStyle = '#0b4a4d';
+    g.fillStyle = '#060b18';
     g.fillRect(0, 0, 512, 192);
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillStyle = '#e6f24b';
+    g.fillStyle = '#d8ff3e';
     g.font = `850 122px ${TALL}`;
     g.fillText(big, 256, 74);
     g.fillStyle = '#ffffff';
@@ -399,6 +467,6 @@ function makeScreen(): { group: Group; show: Stadium['board'] } {
     g.fillText(small, 256, 158);
     t.needsUpdate = true;
   };
-  show('9.15', 'ON FRİKİK');
+  show('9.15', 'FRİKİK GECESİ');
   return { group, show };
 }

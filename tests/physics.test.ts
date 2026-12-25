@@ -4,35 +4,47 @@ import { BALL_R, BOX_D, BOX_W, GOAL_H, GOAL_W, GRAVITY, POST_R, POST_X, STEP, WA
 import { keeperPose, planKeeper, reachIn } from '../src/physics/keeper';
 import { makeRng } from '../src/physics/rng';
 import { makeSetup, SHOTS_PER_GAME, viewAngle } from '../src/physics/setup';
-import { launch } from '../src/physics/shot';
-import { hitCapsule, sampleFlight, simulate } from '../src/physics/simulate';
+import { launch, solveShot } from '../src/physics/shot';
+import { FlightSim, hitCapsule, sampleFlight, simulate } from '../src/physics/simulate';
 import { len, v3 } from '../src/physics/vec';
 
 const spot = { x: 0, z: 22 };
 /** Engelsiz uçuşu verilen z'ye kadar yürütür */
-function fly(contact: { x: number; y: number }, power = 0.65, z = 0) {
-  const b = launch(spot, { yaw: 0, contact, power });
+function fly(stroke: { x: number; y: number; curve: number; power: number }, z = 0, from = spot) {
+  const b = launch(from, solveShot(from, stroke));
   let peak = 0;
+  let side = 0;
   for (let i = 0; i < 3 / STEP && b.p.z > z; i++) {
     flyStep(b);
     ground(b);
     peak = Math.max(peak, b.p.y);
+    side = Math.abs(b.p.x) > Math.abs(side) ? b.p.x : side;
   }
-  return { ...b.p, peak };
+  return { ...b.p, peak, side };
 }
 
 describe('top uçuşu', () => {
-  it('sola vuruş sağa, sağa vuruş sola falso alır ve ikisi simetriktir', () => {
-    const l = fly({ x: -0.7, y: -0.4 });
-    const r = fly({ x: 0.7, y: -0.4 });
-    expect(l.x).toBeGreaterThan(1);
-    expect(r.x).toBeCloseTo(-l.x, 6);
-    expect(fly({ x: 0, y: 0 }).x).toBeCloseTo(0, 6);
+  it('çizilen noktaya her güçte, her kaviste gider', () => {
+    for (const from of [spot, { x: -14, z: 19 }, { x: 9, z: 26 }])
+      for (const x of [-3.4, 0, 3.4])
+        for (const y of [0.6, 1.5, 2.2])
+          for (const curve of [-1, -0.4, 0, 1])
+            for (const power of [0, 0.5, 1]) {
+              const p = fly({ x, y, curve, power }, 0, from);
+              expect(Math.abs(p.x - x)).toBeLessThan(0.12);
+              expect(Math.abs(p.y - y)).toBeLessThan(0.16);
+            }
   });
-  it('alttan vuruş barajı aşar, üstten vuruş alçak kalır', () => {
+  it('top çizginin kavisini izler ve iki yön simetriktir', () => {
+    const r = fly({ x: 0, y: 1.6, curve: 1, power: 0.6 });
+    const l = fly({ x: 0, y: 1.6, curve: -1, power: 0.6 });
+    expect(r.side).toBeGreaterThan(0.8);
+    expect(l.side).toBeCloseTo(-r.side, 1);
+  });
+  it('köşeye giden top barajı aşar, yere çizilen top yerden gider', () => {
     const z = spot.z - WALL_DIST;
-    expect(fly({ x: 0, y: -0.7 }, 0.65, z).y).toBeGreaterThan(2.1);
-    expect(fly({ x: 0, y: 0.7 }, 0.65).peak).toBeLessThan(0.6);
+    expect(fly({ x: 3, y: 2.1, curve: 0, power: 0.6 }, z).y).toBeGreaterThan(2.1);
+    expect(fly({ x: 3, y: 0.1, curve: 0, power: 0.7 }).peak).toBeLessThan(0.35);
   });
   it('hava direnci topu yavaşlatır, yer çekimi aşağı çeker', () => {
     const b = makeBall(v3(0, 5, 0), v3(0, 0, -30));
@@ -123,7 +135,39 @@ describe('atış simülasyonu', () => {
   const shots = Array.from({ length: 400 }, (_, i) => {
     const r = makeRng(i + 1);
     const setup = makeSetup(i, i % 10);
-    return simulate(setup, { yaw: (r() - 0.5) * 0.4, contact: { x: r() * 1.6 - 0.8, y: -r() * 0.8 }, power: 0.4 + r() * 0.5 });
+    return simulate(setup, solveShot(setup.ball, { x: (r() - 0.5) * 8.4, y: r() * 2.8, curve: r() * 2 - 1, power: r() }));
+  });
+  it('parça parça ilerletmek sonucu değiştirmez', () => {
+    const f = shots[7]!;
+    const s = new FlightSim(f.setup, f.shot);
+    for (let t = 0; !s.done; t += 0.0137) s.advance(t);
+    expect(s.flight.outcome).toBe(f.outcome);
+    expect(s.flight.samples).toEqual(f.samples);
+  });
+  it('havada verilen falso topu istenen yana büker', () => {
+    const setup = { ...makeSetup(3, 0), wind: 0 };
+    const shot = solveShot(setup.ball, { x: 0, y: 2.9, curve: 0, power: 0.5 });
+    const plain = simulate(setup, shot);
+    const right = simulate(setup, shot, (t, b) => (b.x = t > 0.4 && t < 0.7 ? 1 : 0));
+    expect(right.crossing!.x).toBeGreaterThan(plain.crossing!.x + 0.8);
+    expect(right.bent).toBeGreaterThan(1);
+    expect(plain.bent).toBe(0);
+  });
+  it('yerden sert vuruş sıçrayan barajın altından geçebilir', () => {
+    let under = 0;
+    for (let i = 0; i < 40; i++) {
+      const setup = makeSetup(i, 1);
+      const w = setup.wall[1]!;
+      const k = setup.ball.z / (setup.ball.z - w.z);
+      const f = simulate(setup, solveShot(setup.ball, { x: setup.ball.x + (w.x - setup.ball.x) * k, y: 0.1, curve: 0, power: 0.75 }));
+      if (f.under) under++;
+    }
+    expect(under).toBeGreaterThan(4);
+  });
+  it('rüzgâr topu savurur', () => {
+    const setup = makeSetup(3, 0);
+    const shot = solveShot(setup.ball, { x: 0, y: 2.9, curve: 0, power: 0.5 });
+    expect(simulate({ ...setup, wind: 12 }, shot).crossing!.x).toBeGreaterThan(simulate(setup, shot).crossing!.x + 0.4);
   });
   it('aynı girdi aynı sonucu verir', () => {
     const f = shots[5]!;
@@ -145,7 +189,8 @@ describe('atış simülasyonu', () => {
     for (const f of shots) {
       expect(f.samples.every(Number.isFinite)).toBe(true);
       expect(f.duration).toBeLessThanOrEqual(7.1);
-      if (f.outcome !== 'goal') continue;
+      // Kaleciden seken gol, çizgiyi geçtikten sonra dışarı yuvarlanabilir
+      if (f.outcome !== 'goal' || f.events.some((e) => e.type === 'keeper')) continue;
       const o = { p: v3(), q: [0, 0, 0, 1] as [number, number, number, number] };
       sampleFlight(f, f.duration, o);
       expect(o.p.z).toBeLessThan(0.3);

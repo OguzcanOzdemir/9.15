@@ -1,103 +1,128 @@
 import type { Game } from '../core/game';
+import type { Stroke } from '../physics/shot';
+import { clamp } from '../physics/vec';
+import type { World } from '../scene/world';
+import { readStroke, type Point } from './stroke';
 
-const $ = (id: string) => document.getElementById(id)!;
+export interface ControlHooks {
+  /** Tarayıcının ses için beklediği ilk kullanıcı hareketi */
+  gesture: () => void;
+  blocked: () => boolean;
+  /** Ekranda bırakılan parmak izi; boş dizi izi siler */
+  ink: (pts: Point[]) => void;
+}
 
-/** Dokunma, fare ve klavye. update() basılı tutulan tuşları işler. */
-export function bindControls(game: Game, onGesture: () => void, blocked: () => boolean): (dt: number) => void {
-  const canvas = $('stage');
-  const ball = $('ball');
-  const power = $('power');
-  let drag: { id: number; x: number; moved: number } | null = null;
+/** Topun bu kadar yakınına basılırsa çizgi parmağın altından, uzağına basılırsa toptan başlar. */
+const GRAB = 0.17;
+
+/** Dokunma, fare ve klavye. Dönen fonksiyon her karede çağrılır. */
+export function bindControls(game: Game, world: World, on: ControlHooks): (dt: number) => void {
+  const canvas = document.getElementById('stage')!;
+  let draw: { id: number; pts: Point[]; ox: number; oy: number } | null = null;
+  let hold: { id: number; x: number; y: number; dx: number; dy: number; at: number } | null = null;
+
+  const point = (e: PointerEvent): Point => ({ x: e.clientX + (draw?.ox ?? 0), y: e.clientY + (draw?.oy ?? 0), t: e.timeStamp });
+  const stroke = (now: number) => draw && readStroke(draw.pts, now, (x, y) => world.goalPoint(x, y));
 
   canvas.addEventListener('pointerdown', (e) => {
-    onGesture();
-    drag = { id: e.pointerId, x: e.clientX, moved: 0 };
+    on.gesture();
+    if (e.button !== 0 || draw || hold || on.blocked()) return;
     canvas.setPointerCapture(e.pointerId);
+    if (game.phase === 'aim') {
+      const b = world.ballOnScreen();
+      const near = Math.hypot(e.clientX - b.x, e.clientY - b.y) < GRAB * Math.min(innerWidth, innerHeight);
+      draw = { id: e.pointerId, pts: [], ox: near ? 0 : b.x - e.clientX, oy: near ? 0 : b.y - e.clientY };
+      draw.pts.push(point(e));
+    } else hold = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, at: e.timeStamp };
   });
   canvas.addEventListener('pointermove', (e) => {
-    if (!drag || drag.id !== e.pointerId) return;
-    const dx = e.clientX - drag.x;
-    drag.x = e.clientX;
-    drag.moved += Math.abs(dx);
-    game.aim((dx / Math.min(innerWidth, 900)) * 0.55);
+    if (draw?.id === e.pointerId) {
+      const all = e.getCoalescedEvents?.() ?? [];
+      draw.pts.push(...(all.length ? all : [e]).map(point));
+      on.ink(draw.pts);
+    } else if (hold?.id === e.pointerId) {
+      const reach = Math.min(innerWidth, innerHeight) * 0.2;
+      hold.dx = clamp((e.clientX - hold.x) / reach, -1, 1);
+      hold.dy = clamp((hold.y - e.clientY) / reach, -1, 1);
+    }
   });
   const end = (e: PointerEvent) => {
-    if (drag?.id !== e.pointerId) return;
-    if (e.type === 'pointerup' && drag.moved < 8) game.skip();
-    drag = null;
+    if (draw?.id === e.pointerId) {
+      if (e.type === 'pointerup') draw.pts.push(point(e));
+      const s = e.type === 'pointerup' ? stroke(e.timeStamp) : null;
+      draw = null;
+      on.ink([]);
+      if (!s || !game.shoot(s)) game.draw(null);
+    } else if (hold?.id === e.pointerId) {
+      if (e.type === 'pointerup' && e.timeStamp - hold.at < 260) game.skip();
+      hold = null;
+      game.bend(false);
+    }
   };
   canvas.addEventListener('pointerup', end);
   canvas.addEventListener('pointercancel', end);
-
-  // Tek hareketle vuruş: basılan yer temas noktası, kaydırma yön, süre güç
-  let hold: { id: number; x: number; free: boolean } | null = null;
-  power.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || hold) return;
-    onGesture();
-    hold = { id: e.pointerId, x: e.clientX, free: false };
-    power.setPointerCapture(e.pointerId);
-    const r = ball.getBoundingClientRect();
-    game.setContact(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2);
-    game.press();
-  });
-  power.addEventListener('pointermove', (e) => {
-    if (hold?.id !== e.pointerId) return;
-    // Basarken parmağın titremesi yönü bozmasın
-    if (!hold.free && Math.abs(e.clientX - hold.x) < 7) return;
-    if (hold.free) game.aim(((e.clientX - hold.x) / Math.min(innerWidth, 900)) * 0.55);
-    hold.free = true;
-    hold.x = e.clientX;
-  });
-  power.addEventListener('pointerup', (e) => {
-    if (hold?.id !== e.pointerId) return;
-    hold = null;
-    game.release();
-  });
-  power.addEventListener('pointercancel', (e) => {
-    if (hold?.id !== e.pointerId) return;
-    hold = null;
-    game.cancel();
-  });
   document.addEventListener('contextmenu', (e) => e.preventDefault());
 
+  // Klavye: oklar nişan, A D falso, Boşluk güç; havada oklar topu büker
   const keys = new Set<string>();
+  let aim: { x: number; y: number; curve: number } | null = null;
+  let charge = -1;
+  let seen = game.setup;
+  const typed = (): Stroke | null => aim && { ...aim, power: charge < 0 ? 0.6 : Math.abs(((charge / 0.8 + 1) % 2) - 1) };
+  const own = (code: string) => code === 'Space' || code.startsWith('Arrow') || code === 'KeyA' || code === 'KeyD';
   addEventListener('keydown', (e) => {
-    if (blocked() || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.code === 'Space' || e.code.startsWith('Arrow')) {
-      // Menüdeyken boşluk, odaktaki düğmeyi çalıştırır
-      if (game.phase === 'menu' || game.phase === 'over') return;
-      e.preventDefault();
-    }
-    onGesture();
+    if (on.blocked() || e.metaKey || e.ctrlKey || e.altKey || !own(e.code)) return;
+    // Menüdeyken Boşluk odaktaki düğmeyi çalıştırır
+    if (game.phase === 'menu' || game.phase === 'over') return;
+    e.preventDefault();
+    on.gesture();
     if (e.repeat) return;
     keys.add(e.code);
-    if (e.code === 'Space') {
-      if (game.phase === 'aim') game.press();
-      else game.skip();
-    }
+    if (game.phase === 'aim') {
+      aim ??= { x: game.setup.wallSide * -2.4, y: 1.7, curve: 0 };
+      if (e.code === 'Space') charge = 0;
+    } else if (e.code === 'Space') game.skip();
   });
   addEventListener('keyup', (e) => {
     keys.delete(e.code);
-    if (e.code !== 'Space' || game.phase === 'menu' || game.phase === 'over') return;
+    if (e.code !== 'Space' || charge < 0) return;
     e.preventDefault();
-    if (!blocked()) game.release();
+    const s = typed();
+    charge = -1;
+    if (!on.blocked()) game.shoot(s);
   });
   const drop = () => {
     keys.clear();
-    hold = null;
-    game.cancel();
+    draw = hold = null;
+    charge = -1;
+    on.ink([]);
+    game.bend(false);
+    game.draw(null);
   };
   addEventListener('blur', drop);
   document.addEventListener('visibilitychange', () => document.hidden && drop());
 
-  let ramp = 0;
   return (dt) => {
-    const on = (a: string, b?: string) => keys.has(a) || (b !== undefined && keys.has(b));
-    const turn = Number(on('ArrowRight')) - Number(on('ArrowLeft'));
-    ramp = turn ? Math.min(1, ramp + dt * 1.6) : 0;
-    if (turn) game.aim(turn * dt * (0.05 + 0.3 * ramp));
-    const dx = Number(on('KeyD')) - Number(on('KeyA'));
-    const dy = Number(on('KeyW', 'ArrowUp')) - Number(on('KeyS', 'ArrowDown'));
-    if (dx || dy) game.setContact(game.contact.x + dx * dt * 1.3, game.contact.y + dy * dt * 1.3);
+    if (seen !== game.setup) {
+      seen = game.setup;
+      aim = null;
+      charge = -1;
+    }
+    const axis = (a: string, b: string) => Number(keys.has(a)) - Number(keys.has(b));
+    const kx = axis('ArrowRight', 'ArrowLeft');
+    const ky = axis('ArrowUp', 'ArrowDown');
+    if (game.phase === 'aim') {
+      if (draw) game.draw(stroke(performance.now()));
+      else if (aim) {
+        aim.x = clamp(aim.x + kx * dt * 3, -4.4, 4.4);
+        aim.y = clamp(aim.y + ky * dt * 2, 0.1, 3.2);
+        aim.curve = clamp(aim.curve + axis('KeyD', 'KeyA') * dt * 1.6, -1, 1);
+        if (charge >= 0) charge += dt;
+        game.draw(typed());
+      }
+    } else if (game.phase === 'flight') {
+      if (hold) game.bend(true, hold.dx, hold.dy);
+      else game.bend(kx !== 0 || ky !== 0, kx, ky);
+    }
   };
 }

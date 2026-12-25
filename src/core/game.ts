@@ -1,16 +1,21 @@
-import { makeSetup, SHOTS_PER_GAME, type Setup } from '../physics/setup';
-import { openYaw, powerZone, predict, type PowerZone, type Preview } from '../physics/predict';
-import { MAX_YAW, type ShotInput } from '../physics/shot';
-import { simulate, type Flight, type FlightEvent } from '../physics/simulate';
+import { RECORD_DT } from '../physics/constants';
+import { predict, type Preview } from '../physics/predict';
+import { endlessLevel, makeSetup, SHOTS_PER_GAME, type Setup } from '../physics/setup';
+import { solveShot, type ShotInput, type Stroke } from '../physics/shot';
+import { FlightSim, type Flight, type FlightEvent } from '../physics/simulate';
 import { clamp } from '../physics/vec';
-import { isTopCorner, NO_SCORE, scoreGoal, type Score } from './scoring';
+import { FIRE, isTopCorner, NO_SCORE, scoreGoal, type Score } from './scoring';
 
-export type Phase = 'menu' | 'aim' | 'charge' | 'run' | 'flight' | 'replay' | 'over';
+export type Phase = 'menu' | 'aim' | 'run' | 'flight' | 'replay' | 'over';
+/** sonsuz: üç can, bitene kadar. on: on atış. gunluk: herkese aynı on atış. */
+export type Mode = 'sonsuz' | 'on' | 'gunluk';
 
 export interface ShotResult {
   flight: Flight;
   score: Score;
   topCorner: boolean;
+  /** Bu golle can kazanıldı */
+  life: boolean;
 }
 
 export interface GameEvents {
@@ -21,54 +26,61 @@ export interface GameEvents {
   hit: (e: FlightEvent, replay: boolean) => void;
   result: (r: ShotResult) => void;
   replay: (f: Flight) => void;
-  over: (total: number, goals: number) => void;
+  over: () => void;
 }
 
-export const RUNUP = 0.55;
-/** Güç göstergesinin dolma süresi; dolunca geri iner. */
-export const CHARGE_TIME = 1.3;
-export const REPLAY_SPEED = 0.55;
-/** Gösterge buradan başlar; daha hafif vuruş kaleye zaten ulaşmaz. */
-const MIN_POWER = 0.25;
-
-export const chargeAt = (t: number): number => {
-  const c = (t / CHARGE_TIME) % 2;
-  return MIN_POWER + (1 - MIN_POWER) * (c <= 1 ? c : 2 - c);
-};
-
-/** Dokunma gecikmesini telafi eder: yeşil bölgeyi kıl payı kaçıran güç kenarına çekilir. */
-export const forgive = (power: number, z: PowerZone | null): number =>
-  !z || power < z.from - 0.08 || power > z.to + 0.08 ? power : clamp(power, z.from, z.to);
+export const RUNUP = 0.42;
+export const LIVES = 3;
+export const REPLAY_SPEED = 0.5;
+/** Havada bükerken zamanın hızı */
+export const SLOW = 0.24;
+/** Dolu göstergenin gerçek zamanda yettiği süre */
+const FOCUS_TIME = 1.5;
 
 /** Oyunun kuralları ve zaman akışı. Çizimi ve arayüzü bilmez. */
 export class Game {
   phase: Phase = 'menu';
+  mode: Mode = 'sonsuz';
   setup: Setup;
   index = 0;
   total = 0;
   streak = 0;
+  topStreak = 0;
+  lives = LIVES;
   results: ShotResult[] = [];
-  yaw = 0;
-  contact = { x: 0, y: -0.35 };
-  power = 0;
+  /** Zaman bükme gücü 0..1; goller doldurur */
+  focus = 1;
+  /** Şu an zaman bükülüyor mu */
+  bending = false;
   /** Atış zamanı: temas anı 0 */
   t = -RUNUP;
-  flight: Flight | null = null;
-  /** Seçili yön ve temas noktasında kaleyi bulan güçler */
-  zone: PowerZone | null = null;
-  /** Topun tahmini yolu; nişan ve güç değiştikçe yenilenir */
+  /** Dizilişin yaşı; gezen hedef buna göre yer değiştirir */
+  age = 0;
+  /** Oyuncunun o an çizdiği vuruş ve topun ondan doğan yolu */
+  stroke: Stroke | null = null;
   preview: Preview | null = null;
-  private zoneKey = '';
-  private zoneWait = 0;
-  private pathKey = '';
+  flight: Flight | null = null;
+  private sim: FlightSim | null = null;
+  private shot: ShotInput | null = null;
+  private dirty = false;
   private seed: number;
-  private held = 0;
   private shown = false;
   private cursor = 0;
+  private freeze = 0;
+  /** Tekrarda gerçek zaman, sonuçta bekleme */
+  private wait = 0;
 
   constructor(private readonly on: GameEvents, private readonly newSeed: () => number = () => (Math.random() * 2 ** 31) | 0) {
     this.seed = newSeed();
     this.setup = makeSetup(this.seed, 0);
+  }
+
+  get fire(): boolean {
+    return this.streak >= FIRE;
+  }
+
+  get goals(): number {
+    return this.results.filter((r) => r.flight.outcome === 'goal').length;
   }
 
   private go(p: Phase): void {
@@ -76,149 +88,184 @@ export class Game {
     this.on.phase(p);
   }
 
-  start(): void {
-    this.seed = this.newSeed();
-    this.index = 0;
-    this.total = 0;
-    this.streak = 0;
+  /** seed yalnızca günlük maçta verilir */
+  start(mode: Mode = this.mode, seed = this.newSeed()): void {
+    this.mode = mode;
+    this.seed = seed;
+    this.index = this.total = this.streak = this.topStreak = 0;
+    this.lives = LIVES;
+    this.focus = 1;
     this.results = [];
     this.next();
   }
 
   toMenu(): void {
-    this.flight = null;
-    this.t = -RUNUP;
+    this.clear();
     this.go('menu');
   }
 
-  private next(): void {
-    this.setup = makeSetup(this.seed, this.index);
-    this.flight = null;
-    this.yaw = clamp(openYaw(this.setup), -MAX_YAW, MAX_YAW);
-    this.power = 0;
+  private clear(): void {
+    this.flight = this.sim = this.shot = this.stroke = this.preview = null;
+    this.bending = this.shown = this.dirty = false;
+    this.freeze = this.wait = 0;
     this.t = -RUNUP;
-    this.shown = false;
-    this.zoneKey = this.pathKey = '';
-    this.zoneWait = 0;
-    this.guide(0);
+  }
+
+  private next(): void {
+    this.clear();
+    this.setup = makeSetup(this.seed, this.index, this.mode === 'sonsuz' ? endlessLevel(this.index) : undefined);
+    this.age = 0;
     this.on.setup(this.setup);
     this.go('aim');
   }
 
-  aim(delta: number): void {
-    if (this.phase === 'aim' || this.phase === 'charge') this.yaw = clamp(this.yaw + delta, -MAX_YAW, MAX_YAW);
-  }
-
-  setContact(x: number, y: number): void {
-    if (this.phase !== 'aim' && this.phase !== 'charge') return;
-    const r = Math.hypot(x, y);
-    const k = r > 0.92 ? 0.92 / r : 1;
-    this.contact = { x: x * k, y: y * k };
-  }
-
-  press(): void {
+  /** Çizilmekte olan vuruşu gösterir; null çizimi siler. */
+  draw(s: Stroke | null): void {
     if (this.phase !== 'aim') return;
-    this.held = 0;
-    this.power = 0;
-    this.go('charge');
+    this.stroke = s;
+    this.dirty = true;
+    if (!s) this.preview = null;
   }
 
-  /** Basmayı iptal eder (ör. sistem hareketi araya girdi). */
-  cancel(): void {
-    if (this.phase !== 'charge') return;
-    this.power = 0;
-    this.go('aim');
-  }
-
-  release(): void {
-    if (this.phase !== 'charge') return;
-    // Kazara dokunuş vuruş sayılmaz
-    if (this.held < 0.13) return this.cancel();
-    // Yön yeni değiştiyse bölge eski kalmasın
-    this.zoneWait = 0;
-    this.guide(0);
-    this.power = forgive(this.power, this.zone);
-    const shot: ShotInput = { yaw: this.yaw, contact: { ...this.contact }, power: this.power };
-    this.flight = simulate(this.setup, shot);
+  /** Çizilen vuruşu yapar. */
+  shoot(s: Stroke | null = this.stroke): boolean {
+    if (this.phase !== 'aim' || !s) return false;
+    this.stroke = s;
+    this.shot = solveShot(this.setup.ball, s);
+    this.sim = new FlightSim(this.setup, this.shot, this.age + RUNUP);
+    this.flight = this.sim.flight;
     this.cursor = 0;
     this.t = -RUNUP;
     this.on.shot(this.flight);
     this.go('run');
+    return true;
+  }
+
+  /** Top havadayken zamanı yavaşlatıp büker; x sağ, y yukarı, -1..1. */
+  bend(on: boolean, x = 0, y = 0): void {
+    const can = on && this.phase === 'flight' && !this.shown && this.focus > 0 && !!this.sim && !this.sim.decided && this.t > 0.04;
+    this.bending = can;
+    if (!this.sim) return;
+    this.sim.bend.x = can ? clamp(x, -1, 1) : 0;
+    this.sim.bend.y = can ? clamp(y, -1, 1) : 0;
   }
 
   /** Sonuç belli olduktan sonra dokunuş beklemeyi atlar. */
   skip(): void {
-    if (this.phase === 'replay' || (this.phase === 'flight' && this.shown)) this.advance();
+    if (this.phase === 'replay' || (this.phase === 'flight' && this.shown && this.wait > 0.25)) this.advance();
   }
 
   private advance(): void {
     this.index++;
-    if (this.index < SHOTS_PER_GAME) return this.next();
+    const end = this.mode === 'sonsuz' ? this.lives <= 0 : this.index >= SHOTS_PER_GAME;
+    if (!end) return this.next();
+    this.bending = false;
     this.go('over');
-    this.on.over(this.total, this.results.filter((r) => r.flight.outcome === 'goal').length);
+    this.on.over();
   }
 
-  /** Nişan kılavuzunu tazeler. Güç taraması pahalı olduğu için seyrek yapılır. */
-  private guide(dt: number): void {
-    const aim = { yaw: this.yaw, contact: this.contact };
-    const key = `${aim.yaw.toFixed(4)}|${aim.contact.x.toFixed(3)}|${aim.contact.y.toFixed(3)}`;
-    this.zoneWait -= dt;
-    if (key !== this.zoneKey && this.zoneWait <= 0) {
-      this.zoneKey = key;
-      this.zoneWait = 0.09;
-      this.zone = powerZone(this.setup, aim);
-    }
-    const power = this.phase === 'charge' ? this.power : this.zone ? (this.zone.from + this.zone.to) / 2 : 0.6;
-    const path = `${key}|${power.toFixed(3)}`;
-    if (path === this.pathKey) return;
-    this.pathKey = path;
-    this.preview = predict(this.setup, { ...aim, power });
+  /** Sahne zamanının gerçek zamana oranı */
+  get speed(): number {
+    if (this.freeze > 0) return 0.02;
+    if (this.phase === 'replay') return REPLAY_SPEED;
+    if (this.phase !== 'flight') return 1;
+    if (this.bending) return SLOW;
+    // Gol anı kısa bir ağır çekimle vurgulanır
+    if (this.shown && this.flight!.outcome === 'goal' && this.wait < 0.55) return 0.3;
+    return 1;
   }
 
-  update(dt: number): void {
-    const f = this.flight;
-    if (this.phase === 'aim' || this.phase === 'charge') this.guide(dt);
-    if (this.phase === 'charge') {
-      this.held += dt;
-      this.power = chargeAt(this.held);
-    } else if (this.phase === 'run' && f) {
-      this.t += dt;
-      if (this.t >= 0) this.go('flight');
-      this.fire(false);
-    } else if (this.phase === 'flight' && f) {
-      this.t += dt;
-      this.fire(false);
-      if (!this.shown && this.t >= f.decided + (f.outcome === 'goal' ? 0.05 : 0.2)) this.finish(f);
-      const goal = f.outcome === 'goal';
-      if (this.t >= f.decided + (goal ? 1.35 : 0.95)) {
-        if (!goal) this.advance();
-        else {
-          this.t = -0.12;
-          this.cursor = 0;
-          this.on.replay(f);
-          this.go('replay');
-        }
+  /** Gerçek dt ile ilerler, sahnenin ilerlediği süreyi döndürür. */
+  update(dt: number): number {
+    const sdt = dt * this.speed;
+    this.freeze = Math.max(0, this.freeze - dt);
+    this.age += sdt;
+    if (this.phase === 'aim') {
+      if (this.dirty && this.stroke) {
+        this.preview = predict(this.setup, solveShot(this.setup.ball, this.stroke));
+        this.dirty = false;
       }
-    } else if (this.phase === 'replay' && f) {
-      this.t += dt * REPLAY_SPEED;
-      this.fire(true);
-      if (this.t >= f.decided + 0.45) this.advance();
+      return sdt;
     }
+    const f = this.flight;
+    if (!f) return sdt;
+    if (this.phase === 'run') {
+      this.t += sdt;
+      if (this.t >= 0) {
+        this.sim!.advance(this.t + RECORD_DT * 2);
+        // Temas anında kısacık donma vuruşu hissettirir
+        this.freeze = 0.05;
+        this.go('flight');
+        this.fireEvents(false);
+      }
+    } else if (this.phase === 'flight') {
+      this.t += sdt;
+      if (this.bending) {
+        this.focus = Math.max(0, this.focus - dt / FOCUS_TIME);
+        if (!this.focus) this.bend(false);
+      }
+      this.sim!.advance(this.t + RECORD_DT * 2);
+      this.fireEvents(false);
+      const goal = f.outcome === 'goal';
+      if (!this.shown && this.t >= f.decided + (goal ? 0.02 : 0.12)) this.finish(f);
+      if (!this.shown) return sdt;
+      this.wait += dt;
+      if (this.wait < (goal ? 1.75 : 1.15)) return sdt;
+      if (goal && this.special(this.results[this.results.length - 1]!)) {
+        this.t = -0.1;
+        this.cursor = 0;
+        this.on.replay(f);
+        this.go('replay');
+      } else this.advance();
+    } else if (this.phase === 'replay') {
+      this.t += sdt;
+      this.fireEvents(true);
+      if (this.t >= f.decided + 0.4) this.advance();
+    }
+    return sdt;
   }
 
-  private fire(replay: boolean): void {
+  /** Yalnızca güzel goller tekrar edilir; tempo düşmez. */
+  private special(r: ShotResult): boolean {
+    return r.topCorner || r.score.bonuses.some((b) => b.id === 'alt' || b.id === 'direk' || (b.id === 'hedef' && r.flight.setup.twist === 'moving'));
+  }
+
+  private fireEvents(replay: boolean): void {
     const f = this.flight!;
-    while (this.cursor < f.events.length && f.events[this.cursor]!.t <= this.t) this.on.hit(f.events[this.cursor++]!, replay);
+    while (this.cursor < f.events.length && f.events[this.cursor]!.t <= this.t) {
+      const e = f.events[this.cursor++]!;
+      if (!replay && (e.type === 'post' || e.type === 'goal')) this.freeze = 0.06;
+      this.on.hit(e, replay);
+    }
   }
 
   private finish(f: Flight): void {
     this.shown = true;
+    this.bend(false);
     const goal = f.outcome === 'goal';
     this.streak = goal ? this.streak + 1 : 0;
+    this.topStreak = Math.max(this.topStreak, this.streak);
     const score = goal ? scoreGoal(f, this.streak) : NO_SCORE;
     this.total += score.total;
-    const r: ShotResult = { flight: f, score, topCorner: goal && !!f.crossing && isTopCorner(f.crossing.x, f.crossing.y) };
+    let life = false;
+    if (this.mode === 'sonsuz') {
+      if (!goal) this.lives--;
+      else if (this.streak % 5 === 0 && this.lives < LIVES) {
+        this.lives++;
+        life = true;
+      }
+    }
+    if (goal) this.focus = Math.min(1, this.focus + 0.3 + 0.12 * score.bonuses.length);
+    else this.focus = Math.min(1, this.focus + 0.2);
+    const r: ShotResult = { flight: f, score, topCorner: goal && !!f.crossing && isTopCorner(f.crossing.x, f.crossing.y), life };
     this.results.push(r);
     this.on.result(r);
   }
+}
+
+/** Günün tohumu: aynı gün herkes aynı dizilişleri oynar. */
+export function daySeed(day: string): number {
+  let h = 0x811c9dc5;
+  for (const c of day) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193);
+  return h >>> 1;
 }

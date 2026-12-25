@@ -2,8 +2,16 @@ import { BOX_D, BOX_W, GOAL_W, WALL_DIST } from './constants';
 import { makeRng, range } from './rng';
 import { clamp, lerp } from './vec';
 
+/** Atışa özel sürpriz: rüzgâr, gezen hedef, çift puanlı altın top, usta kaleci, altı kişilik baraj */
+export type Twist = 'none' | 'wind' | 'moving' | 'gold' | 'boss' | 'mega';
+
 export interface Setup {
   index: number;
+  twist: Twist;
+  /** Yandan esen rüzgâr, m/s; + sağa */
+  wind: number;
+  /** Kalecinin ustalığı 0..1 */
+  skill: number;
   seed: number;
   ball: { x: number; z: number };
   distance: number;
@@ -15,7 +23,7 @@ export interface Setup {
   wallSide: -1 | 1;
   keeper: { x: number; z: number };
   /** Kaledeki bonus hedefi: kale düzleminde merkez ve yarıçap */
-  target: { x: number; y: number; r: number };
+  target: { x: number; y: number; r: number; /** Gezinme genliği (m) ve hızı (rad/s) */ sway: number; pace: number };
 }
 
 export const SHOTS_PER_GAME = 10;
@@ -26,11 +34,27 @@ export function viewAngle(x: number, z: number): number {
   return Math.atan2(h - x, z) - Math.atan2(-h - x, z);
 }
 
-/** i. atışın dizilişi. Mesafe ve açı oyun ilerledikçe zorlaşır. */
-export function makeSetup(gameSeed: number, index: number): Setup {
+/** Hedefin s saniye sonraki yeri */
+export const targetAt = (s: Setup, age: number): { x: number; y: number; r: number } => ({
+  x: s.target.x + (s.target.sway ? Math.sin(age * s.target.pace) * s.target.sway : 0), y: s.target.y, r: s.target.r,
+});
+
+/** Sonsuz modda zorluk hızla başlar, sonra yavaşça tavana yaklaşır. */
+export const endlessLevel = (index: number): number => 1 - Math.exp(-index / 13);
+
+function pickTwist(r: () => number, index: number): Twist {
+  if (index < 2) return 'none';
+  // Her beşinci atış usta kaleciyle düellodur
+  if (index % 5 === 4) return 'boss';
+  if (r() < 0.42) return 'none';
+  return (['wind', 'moving', 'gold', 'mega'] as const)[Math.floor(r() * 4)]!;
+}
+
+/** i. atışın dizilişi. t (0..1) zorluktur: mesafe, açı ve kaleci onunla sertleşir. */
+export function makeSetup(gameSeed: number, index: number, t = Math.min(1, index / (SHOTS_PER_GAME - 1))): Setup {
   const seed = (Math.imul(gameSeed ^ 0x9e15, 0x01000193) + index * 7919) >>> 0;
   const r = makeRng(seed);
-  const t = index / (SHOTS_PER_GAME - 1);
+  const twist = pickTwist(makeRng(seed ^ 0x7157), index);
   const distance = clamp(lerp(18.5, 27, t) + range(r, -1.4, 2.4), 18, 30);
   const side = r() < 0.5 ? -1 : 1;
   const off = side * range(r, 2, lerp(24, 42, t)) * (Math.PI / 180);
@@ -43,7 +67,7 @@ export function makeSetup(gameSeed: number, index: number): Setup {
   const dist = Math.hypot(x, z);
   const view = viewAngle(x, z);
 
-  const count = dist < 20.5 ? 5 : dist < 24.5 ? 4 : dist < 28 ? 3 : 2;
+  const count = twist === 'mega' ? 6 : dist < 20.5 ? 5 : dist < 24.5 ? 4 : 3;
   // Baraj yakın direği kapatır, orta bölgede taraf rastgele seçilir
   const wallSide: -1 | 1 = Math.abs(x) < 2.5 ? (r() < 0.5 ? -1 : 1) : x < 0 ? -1 : 1;
   const nx = wallSide * (GOAL_W / 2) - x;
@@ -66,6 +90,12 @@ export function makeSetup(gameSeed: number, index: number): Setup {
   });
   const keeper = { x: clamp(-wallSide * range(r, 0.1, 0.65) + (x / dist) * 0.7, -1.7, 1.7), z: range(r, 0.35, 0.8) };
   // Hedef hep kenarda durur ve oyun ilerledikçe küçülür
-  const target = { x: (r() < 0.5 ? -1 : 1) * range(r, 2.35, 2.85), y: r() < 0.5 ? range(r, 0.65, 0.85) : range(r, 1.55, 1.8), r: lerp(0.52, 0.38, t) };
-  return { index, seed, ball: { x, z }, distance: dist, view, wall, wallSide, keeper, target };
+  const moving = twist === 'moving';
+  const target = {
+    x: moving ? 0 : (r() < 0.5 ? -1 : 1) * range(r, 2.35, 2.85), y: moving || r() < 0.6 ? range(r, 1.6, 1.85) : range(r, 0.65, 0.85), r: lerp(0.55, 0.42, t),
+    sway: moving ? 2.8 : 0, pace: lerp(1.3, 2.1, t),
+  };
+  const wind = twist === 'wind' ? (r() < 0.5 ? -1 : 1) * range(r, 7, lerp(10, 15, t)) : 0;
+  const skill = clamp(twist === 'boss' ? 0.55 + 0.6 * t : t * 0.9, 0, 1.15);
+  return { index, seed, twist, wind, skill, ball: { x, z }, distance: dist, view, wall, wallSide, keeper, target };
 }

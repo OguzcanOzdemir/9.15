@@ -1,28 +1,31 @@
-import { Quaternion, Vector3, type Mesh } from 'three';
+import { Quaternion, Raycaster, Vector2, Vector3 } from 'three';
 import { Character, type Look } from '../actors/character';
 import type { Kit } from '../actors/kit';
 import { Keeper, Kicker, WallMan } from '../actors/players';
 import { RUNUP, type Game } from '../core/game';
+import type { BallSkin } from '../core/progress';
 import { BALL_R } from '../physics/constants';
 import type { Setup } from '../physics/setup';
-import { sampleFlight, type Flight } from '../physics/simulate';
+import { clamp } from '../physics/vec';
+import { FIRE } from '../core/scoring';
+import { sampleFlight, type Flight, type FlightEvent } from '../physics/simulate';
 import type { Assets } from './assets';
-import { makeBallMesh } from './ball';
+import { makeBallMesh, type BallView } from './ball';
 import { CameraRig } from './camera';
 import { makeGoal, type Goal } from './goal';
 import { ShotGuide } from './guide';
-import { makeConfetti, Target, Trail } from './juice';
+import { makeConfetti, makeWind, Particles, Target, Trail } from './juice';
 import { makePitch, type Pitch } from './pitch';
 import { makeStadium, type Stadium } from './stadium';
 import type { Stage } from './stage';
 
-const HOME: Omit<Kit, 'number'> = { shirt: '#12a5a0', trim: '#f3f6f4', shorts: '#f3f6f4', socks: '#12a5a0', boots: '#e6f24b', ink: '#f3f6f4', pattern: 'sash', accent: '#0b6f73' };
-const AWAY: Omit<Kit, 'number'> = { shirt: '#d24a2c', trim: '#1b1d22', shorts: '#1b1d22', socks: '#d24a2c', boots: '#f0f0ec', ink: '#f7f3ea' };
-const KEEPER: Omit<Kit, 'number'> = { shirt: '#e0368c', trim: '#ffffff', shorts: '#8f1d5c', socks: '#e0368c', boots: '#ffffff', ink: '#ffffff', gloves: '#e6f24b' };
+const HOME: Omit<Kit, 'number'> = { shirt: '#0f1b33', trim: '#d8ff3e', shorts: '#0f1b33', socks: '#d8ff3e', boots: '#ff4d2e', ink: '#d8ff3e', pattern: 'sash', accent: '#1f6fff' };
+const AWAY: Omit<Kit, 'number'> = { shirt: '#e9edf2', trim: '#ff4d2e', shorts: '#ff4d2e', socks: '#e9edf2', boots: '#12151c', ink: '#ff4d2e' };
+const KEEPER: Omit<Kit, 'number'> = { shirt: '#ff7a1a', trim: '#12151c', shorts: '#12151c', socks: '#ff7a1a', boots: '#ffffff', ink: '#12151c', gloves: '#d8ff3e' };
 
 /** Bütün sahne: tek bir "atış zamanı"ndan her şeyin duruşunu üretir. */
 export class World {
-  readonly ball: Mesh;
+  readonly ball: BallView;
   readonly rig: CameraRig;
   private readonly pitch: Pitch;
   private readonly goal: Goal;
@@ -34,6 +37,8 @@ export class World {
   private readonly target = new Target();
   private readonly trail = new Trail();
   private readonly confetti: ReturnType<typeof makeConfetti>;
+  private readonly wind = makeWind();
+  private readonly bits: Particles;
   private clock = 0;
   private flight: Flight | null = null;
   private readonly at = { p: { x: 0, y: BALL_R, z: 20 }, q: [0, 0, 0, 1] as [number, number, number, number] };
@@ -41,22 +46,58 @@ export class World {
   private hype = 0;
   private hypeTo = 0;
   private yaw = 0;
+  /** Mercek durumları: hız, zaman bükme ve çarpma */
+  private rush = 0;
+  private bend = 0;
+  private jolt = 0;
+  private party = 0;
+  private partyTint = '#d8ff3e';
+  private ember = 0;
+  private readonly ray = new Raycaster();
 
-  constructor(private readonly stage: Stage, assets: Assets, calm: boolean) {
+  constructor(private readonly stage: Stage, assets: Assets, private readonly calm: boolean) {
     const { scene, q } = stage;
     this.pitch = makePitch(assets.texture('grass'), assets.texture('grass-normal'), q.tufts);
     this.goal = makeGoal();
     this.stadium = makeStadium(q.crowd);
     this.ball = makeBallMesh(q.name === 'low' ? 512 : 1024);
-    scene.add(this.pitch.group, this.goal.group, this.stadium.group, this.ball);
+    scene.add(this.pitch.group, this.goal.group, this.stadium.group, this.ball.mesh);
     this.kicker = new Kicker(new Character(assets, 'c', { ...HOME, number: 10 }));
     const looks: Look[] = ['b', 'a', 'c', 'b', 'a'];
     this.wall = looks.map((l, i) => new WallMan(new Character(assets, l, { ...AWAY, number: [5, 8, 6, 9, 4][i]! })));
     this.keeper = new Keeper(new Character(assets, 'keeper', { ...KEEPER, number: 1 }));
     scene.add(this.kicker.c.group, this.keeper.c.group, ...this.wall.map((w) => w.c.group));
     this.confetti = makeConfetti(calm ? 0 : q.name === 'low' ? 120 : 260);
-    scene.add(this.guide.mesh, this.target.group, this.trail.mesh, this.confetti.mesh);
+    this.bits = new Particles(q.particles);
+    scene.add(this.guide.group, this.target.mesh, this.trail.mesh, this.confetti.mesh, this.wind.mesh, this.bits.points);
     this.rig = new CameraRig(stage.camera, calm);
+  }
+
+  dress(skin: BallSkin): void {
+    this.ball.dress(skin);
+    this.trail.dress(skin.trail);
+    this.partyTint = skin.trail;
+  }
+
+  /** Topun ekrandaki yeri, piksel */
+  ballOnScreen(): { x: number; y: number } {
+    const p = this.ball.mesh.position.clone().project(this.stage.camera);
+    return { x: (p.x * 0.5 + 0.5) * innerWidth, y: (0.5 - p.y * 0.5) * innerHeight };
+  }
+
+  /** Ekrandaki noktanın kale düzlemindeki karşılığı. Kalenin önüne, yere düşen nokta topun oradan geçip gideceği yere uzatılır. */
+  goalPoint(px: number, py: number): { x: number; y: number } | null {
+    const { x, z } = this.at.p;
+    this.ray.setFromCamera(new Vector2((px / innerWidth) * 2 - 1, 1 - (py / innerHeight) * 2), this.stage.camera);
+    const { origin: o, direction: d } = this.ray.ray;
+    if (d.z > -0.01) return null;
+    const k = -o.z / d.z;
+    const y = o.y + d.y * k;
+    if (y >= 0.12) return { x: o.x + d.x * k, y };
+    const g = -o.y / d.y;
+    const gz = o.z + d.z * g;
+    if (z - gz < 1.2) return null;
+    return { x: x + ((o.x + d.x * g - x) * z) / (z - gz), y: 0.1 };
   }
 
   setSetup(s: Setup): void {
@@ -70,12 +111,12 @@ export class World {
     this.at.p = { x: s.ball.x, y: BALL_R, z: s.ball.z };
     this.spinRest.setFromAxisAngle(new Vector3(0.4, 0.8, 0.45).normalize(), (s.seed % 628) / 100);
     this.hypeTo = 0.08;
+    this.party = 0;
     this.rig.snap();
   }
 
   shoot(f: Flight): void {
     this.flight = f;
-    this.keeper.follow(f.keeper);
     this.yaw = f.shot.yaw;
     this.hypeTo = 0.3;
   }
@@ -83,6 +124,31 @@ export class World {
   startReplay(f: Flight): void {
     this.goal.net.reset();
     this.rig.chooseReplay(f);
+  }
+
+  /** Çarpma anlarının görüntüsü: çim, kıvılcım, sarsıntı */
+  impact(e: FlightEvent, replay: boolean, fire: boolean): void {
+    const k = Math.min(1, e.speed / 30);
+    const back = { x: 0, y: 0.6, z: 0.5 };
+    if (e.type === 'kick') {
+      this.bits.burst('grass', e.p, 46, { x: -e.p.x / 40, y: 0.8, z: -0.7 });
+      if (fire) this.bits.burst('spark', e.p, 30, back, '#ff8a2a');
+      if (!replay) this.rig.kick(0.03 + 0.04 * k, 5 * k);
+      this.rush = 1;
+    } else if (e.type === 'post') {
+      this.bits.burst('spark', e.p, 60, back);
+      this.rig.kick(0.09, 3);
+      this.jolt = 1;
+    } else if (e.type === 'wall' || e.type === 'keeper') {
+      this.bits.burst('hit', e.p, 14, back, '#cfe6ff');
+      this.rig.kick(0.03);
+    } else if (e.type === 'goal') {
+      this.bits.burst('spark', e.p, fire ? 70 : 36, { x: 0, y: 0.5, z: 0.7 }, fire ? '#ff8a2a' : this.partyTint);
+      this.rig.kick(0.07, 4);
+      this.jolt = 0.8;
+      this.cheer(1);
+      this.party = 1;
+    } else if (e.type === 'ground' && e.speed > 3) this.bits.burst('grass', e.p, 8);
   }
 
   scoreboard(big: string, small: string): void {
@@ -103,33 +169,68 @@ export class World {
     const { phase, setup, t } = game;
     this.clock = clock;
     const f = this.flight;
-    const aiming = phase === 'aim' || phase === 'charge';
+    const ball = this.ball.mesh;
+    const eye = this.stage.camera.position;
     if (f && t >= 0) sampleFlight(f, t, this.at);
     else {
       this.at.p = { x: setup.ball.x, y: BALL_R, z: setup.ball.z };
       this.at.q = [0, 0, 0, 1];
     }
     const { p, q } = this.at;
-    this.ball.position.set(p.x, p.y, p.z);
-    this.ball.quaternion.set(...q).multiply(this.spinRest);
+    ball.position.set(p.x, p.y, p.z);
+    ball.quaternion.set(...q).multiply(this.spinRest);
 
-    if (!f) this.yaw += (game.yaw - this.yaw) * (1 - Math.exp(-dt * 12));
+    // Çizim sürerken oyuncu gövdesini nişana çevirir
+    const aimX = game.stroke ? game.stroke.x : 0;
+    const want = Math.atan2(aimX - setup.ball.x, setup.ball.z) - Math.atan2(-setup.ball.x, setup.ball.z);
+    if (!f) this.yaw += (want - this.yaw) * (1 - Math.exp(-dt * 12));
     this.kicker.place(setup, this.yaw);
-    const goal = f?.outcome === 'goal' && t > f.decided;
-    if (f && t > -RUNUP) this.kicker.update(t, clock, goal || phase === 'replay');
+    const scored = !!f && f.outcome === 'goal' && t > f.decided;
+    if (f && t > -RUNUP) this.kicker.update(t, clock, scored || phase === 'replay');
     else this.kicker.idle(clock);
     const pre = f ? t : -9;
-    for (const w of this.wall) w.update(pre, clock, this.ball.position);
-    this.keeper.update(pre, clock, this.ball.position);
+    for (const w of this.wall) w.update(pre, clock, ball.position, eye);
+    // Kaleci nereye atlayacağına uçuş sırasında karar verir
+    if (f) this.keeper.follow(f.keeper);
+    this.keeper.update(pre, clock, ball.position);
     this.goal.net.update(sdt, p);
 
-    this.guide.update(aiming ? game.preview : null, game.index);
-    this.target.update(clock);
-    this.trail.update(f, t, game.streak);
+    this.guide.update(phase === 'aim' ? game.preview : null, game.stroke?.power ?? 0, setup.skill, clock, eye);
+    this.target.update(clock, f ? f.age + t : game.age);
+    const fire = game.fire || (phase === 'replay' && game.streak > FIRE);
+    this.trail.update(f, t, fire, clock, eye);
     this.confetti.update(clock);
+    this.wind.update(clock, setup.wind);
+    if (fire && f && t > 0 && t < f.decided && sdt > 0) {
+      this.ember += sdt * 130;
+      const n = Math.floor(this.ember);
+      this.ember -= n;
+      // Korlar topun bu karede geçtiği yola eşit dağılır
+      const spot = { p: { x: 0, y: 0, z: 0 }, q: [0, 0, 0, 1] as typeof this.at.q };
+      for (let i = 0; i < n; i++) {
+        sampleFlight(f, Math.max(0, t - (sdt * i) / n), spot);
+        this.bits.burst('ember', spot.p, 1);
+      }
+    }
+    this.bits.update(sdt);
     this.hype += (this.hypeTo - this.hype) * (1 - Math.exp(-dt * 3));
     this.stadium.update(clock, this.hype);
+    this.party = Math.max(0, this.party - dt * 0.5);
+    this.stadium.party(Math.min(1, this.party * 2), fire ? '#ff5a1f' : this.partyTint);
     this.pitch.update(clock);
-    this.rig.update(phase, dt, clock, setup, f ? f.shot.yaw : game.yaw, t, this.ball.position);
+    this.rig.update({ phase, setup, t, ball: ball.position, bending: game.bending, scored }, dt, clock);
+
+    // Mercek: uçuşta hız, bükmede ağır zaman, çarpmada renk saçılması
+    const flying = phase === 'flight' && !!f && t < f.decided && !game.bending;
+    this.rush += ((flying ? 0.45 : 0) - this.rush) * (1 - Math.exp(-dt * 6));
+    this.bend += ((game.bending ? 1 : 0) - this.bend) * (1 - Math.exp(-dt * 14));
+    this.jolt *= Math.exp(-dt * 6);
+    const c = ball.position.clone().project(this.stage.camera);
+    const calm = this.calm ? 0 : 1;
+    this.stage.lens.set(this.rush * calm, this.bend, this.jolt * calm, { x: clamp(c.x * 0.5 + 0.5, 0.2, 0.8), y: clamp(c.y * 0.5 + 0.5, 0.2, 0.8) });
+  }
+
+  resize(): void {
+    this.bits.resize(this.stage.renderer.domElement.height);
   }
 }

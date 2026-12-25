@@ -1,7 +1,7 @@
 import type { Capsule } from './bodies';
 import { GRAVITY } from './constants';
 import { gauss, range, type Rng } from './rng';
-import { SHOTS_PER_GAME, type Setup } from './setup';
+import type { Setup } from './setup';
 import { add, clamp, lerp, mix, scale, smooth, sub, v3, type Vec3 } from './vec';
 
 /** Topun kaleci hizasından geçeceği nokta */
@@ -46,23 +46,27 @@ const REACH_MAX = 2.9;
 /** Kalecinin T saniyede elleriyle gidebileceği yatay uzaklık */
 export const reachIn = (T: number): number => Math.min(REACH_MAX, 0.65 + 4.2 * Math.max(0, T - 0.14));
 
-export function planKeeper(setup: Setup, c: Crossing | null, r: Rng): KeeperPlan {
+/** Topu izlerken duran kaleci: ne zaman tepki vereceği bellidir, nereye atlayacağı değil. */
+export function waitKeeper(setup: Setup, r: Rng): KeeperPlan {
   const home = setup.keeper;
-  // İlk atışlarda kaleci daha geç ve daha kısa uzanır, sona doğru ustalaşır
-  const ease = 1 - 0.8 * (setup.index / (SHOTS_PER_GAME - 1));
-  const react = range(r, 0.27, 0.39) + 0.2 * ease;
+  const react = range(r, 0.24, 0.34) + 0.17 * (1 - setup.skill);
+  return { home, react, arrive: react + 0.5, target: v3(home.x, 1.15, home.z + 0.35), side: 0, tilt: 0, hip: v3(home.x, HIP_READY, home.z) };
+}
+
+/** Tepki anında topun gideceği yeri okuyup atlar. Sonradan bükülen topa kanar. */
+export function planKeeper(setup: Setup, c: Crossing | null, r: Rng, wait = waitKeeper(setup, r)): KeeperPlan {
+  const { home, react } = wait;
+  // Acemi kaleci daha kısa uzanır
+  const ease = 1 - 0.8 * setup.skill;
   const errX = gauss(r) * 0.16;
   const errY = gauss(r) * 0.12;
   const fooled = range(r, 0, 0.32);
-  const idle: KeeperPlan = {
-    home, react, arrive: react + 0.5, target: v3(home.x, 1.15, home.z + 0.35), side: 0, tilt: 0, hip: v3(home.x, HIP_READY, home.z),
-  };
-  if (!c) return idle;
+  if (!c) return wait;
   // Falsoyu tam okuyamaz: tahmini, düz çizgiye doğru kayar
   const x = lerp(c.x, c.straightX, fooled) + errX;
   const y = clamp(c.y + errY, 0.12, 2.75);
   // Açıkça dışarı giden topa atlamaz
-  if (Math.abs(x) > 4.6 || c.y > 3.3) return { ...idle, arrive: c.t };
+  if (Math.abs(x) > 4.6 || c.y > 3.3) return { ...wait, arrive: Math.max(c.t, react + 0.2) };
   const T = c.t - react;
   const dx = x - home.x;
   const side = Math.abs(dx) < 0.32 ? 0 : dx < 0 ? -1 : 1;
