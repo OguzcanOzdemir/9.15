@@ -123,7 +123,11 @@ async function boot(): Promise<void> {
   click('play', start);
   click('again', start);
   click('home', toMenu);
-  click('help', () => boxes[1]!.showModal());
+  click('help', () => {
+    boxes[1]!.showModal();
+    // Odak alttaki düğmeye gider ve kısa ekranda pencereyi aşağı kaydırır
+    boxes[1]!.scrollTop = 0;
+  });
   click('helpClose', () => boxes[1]!.close());
   const pause = () => {
     if (game.phase === 'menu' || game.phase === 'over' || blocked()) return;

@@ -4,7 +4,21 @@ Telefonda ve bilgisayarda, tarayıcıdan oynanan gerçekçi 3D frikik oyunu.
 
 Adını, frikikte barajın topa olması gereken en az mesafeden alır: **9,15 metre**. 2000'lerin tarayıcı frikik oyunlarından esinlenir: topu sürüklemezsin, neresine ve ne sertlikte vuracağını seçersin.
 
-> **Durum:** Planlama aşamasında. Henüz oynanabilir sürüm yok; aşağıdakiler hedeflenen tasarımdır.
+> **Durum:** İlk sürüm oynanabilir durumda. Gerçek telefonlarda kare hızı denemesi ve web yayını henüz yapılmadı.
+
+## Çalıştırma
+
+[Node.js](https://nodejs.org) 22 veya üstü gerekir.
+
+```bash
+npm install
+npm run dev        # geliştirme sunucusu
+npm test           # fizik ve puanlama testleri
+npm run build      # tür denetimi ve dist/ klasörüne statik çıktı
+npm run preview    # derlenmiş sürümü yerelde açar
+```
+
+Aynı ağdaki telefondan denemek için `npm run dev -- --host` ile açılan adresi kullan.
 
 ## Kapsam
 
@@ -36,8 +50,10 @@ Bir oyun 10 frikikten oluşur. Her atışta topun yeri, barajın dizilişi ve ka
 | İşlem | Telefon | Bilgisayar |
 | --- | --- | --- |
 | Yön | Sahada parmağını kaydır | Fareyle sürükle veya ← → |
-| Temas noktası | Topa dokun | Topa tıkla |
-| Güç | Düğmeye basılı tut, bırak | Boşluk tuşuna basılı tut, bırak |
+| Temas noktası | Topa dokun | Topa tıkla veya W A S D |
+| Güç | Düğmeye basılı tut, bırak | Düğmeye ya da Boşluk tuşuna basılı tut, bırak |
+| Tekrarı geç | Ekrana dokun | Tıkla veya Boşluk |
+| Duraklat | Sağ üstteki düğme | Sağ üstteki düğme veya Esc |
 
 ### Puanlama
 
@@ -48,7 +64,15 @@ Gol olmayan atış 0 puandır. Golün puanı zorluğuna göre artar:
 - **İsabet:** Top köşelere, özellikle doksana yaklaştıkça
 - **Seri:** Üst üste gol attıkça
 
-Kesin değerler oynanış denemelerinde belirlenecek.
+| Bileşen | Puan |
+| --- | --- |
+| Gol | 100 |
+| Mesafe | 17 metreden sonra her metre için 9, en fazla 120 |
+| Açı | Kaleyi gören açı 23 derecenin altına indikçe her derece için 9, en fazla 100 |
+| İsabet | Doksanda 150, alt köşede en fazla 105, köşeden uzaklaştıkça 0 |
+| Seri | Üst üste her golde çarpan 0,2 artar, en fazla 2 kat |
+
+Bileşenler 5'e yuvarlanır. Değerler `src/core/scoring.ts` içindedir.
 
 ## Teknoloji
 
@@ -102,37 +126,45 @@ Sahnede 1 birim 1 metredir.
 | Kare hızı | Orta seviye cihazda 60 FPS, en az 30 FPS | 60 FPS |
 | İlk yükleme | En fazla 15 MB | En fazla 30 MB |
 
-Çim yoğunluğu, gölge ve çözünürlük cihazın gücüne göre otomatik ayarlanır. Modeller glTF, dokular KTX2 biçiminde sıkıştırılır. Ekran hem dikey hem yatay kullanımı destekler.
+Çim, seyirci ve gölge ayrıntısı açılışta cihazın gücüne göre seçilir; çözünürlük oyun sırasında kare hızına göre ayarlanır. Adrese `?kalite=dusuk`, `?kalite=orta` veya `?kalite=yuksek` eklenerek elle seçilebilir. Modeller glTF, dokular KTX2 biçiminde sıkıştırılır. Ekran hem dikey hem yatay kullanımı destekler.
+
+Derlenen oyunun tamamı yaklaşık 5,5 MB'dir, yani ilk yükleme iki hedefin de altındadır. Kare hızı hedefleri gerçek cihazlarda henüz ölçülmedi.
 
 ## Yol haritası
 
-- [ ] **1. Temel:** Vite ve Three.js kurulumu, saha, kale, kamera
-- [ ] **2. Vuruş:** Yön, temas noktası, güç, top fiziği ve falso
-- [ ] **3. Rakip:** Baraj, kaleci ve çarpışmalar
-- [ ] **4. Oyun döngüsü:** 10 atış, puanlama, rekor, sonuç ekranı
-- [ ] **5. Görsellik:** Modeller, animasyonlar, ışık, çim, file, ses
+- [x] **1. Temel:** Vite ve Three.js kurulumu, saha, kale, kamera
+- [x] **2. Vuruş:** Yön, temas noktası, güç, top fiziği ve falso
+- [x] **3. Rakip:** Baraj, kaleci ve çarpışmalar
+- [x] **4. Oyun döngüsü:** 10 atış, puanlama, rekor, sonuç ekranı
+- [x] **5. Görsellik:** Modeller, animasyonlar, ışık, çim, file, ses
 - [ ] **6. Yayın:** Mobil performans, gerçek cihaz testleri, web yayını
 - [ ] **Sonra:** Mağaza paketleri (Capacitor)
 - [ ] **Sonra:** Karşılıklı online mod
 
-Görsellik bilerek beşinci sırada: önce vuruş hissi basit modellerle oturmalı.
+### Web yayını
 
-## Planlanan klasör yapısı
+`dist/` klasörü herhangi bir statik sunucuya konabilir. GitHub Pages için hazır iş akışı `.github/workflows/pages.yml` dosyasındadır: depo ayarlarında **Settings → Pages → Source** altında **GitHub Actions** seçilir, sonra **Actions → Yayın** elle çalıştırılır. Kendiliğinden yayın yapmaz.
+
+## Klasör yapısı
 
 ```text
-public/        Modeller, dokular ve sesler
+public/        Modeller, dokular, hareket klipleri ve lisanslar
 src/
-  core/        Oyun döngüsü ve atış durumları
+  core/        Oyun döngüsü, puanlama, kayıt ve ses
   physics/     Top uçuşu ve çarpışmalar
   scene/       Saha, kale, ışık ve kamera
   actors/      Oyuncu, baraj ve kaleci
   input/       Dokunma, fare ve klavye
   ui/          Skor, güç göstergesi ve menüler
+  fonts/       Yazı tipleri
 tests/         Fizik ve puanlama testleri
+tools/         Modelleri, klipleri ve dokuları üreten betikler
 ```
 
-`physics` klasörü Three.js'e bağımlı olmayacak. Böylece ayrı test edilebilir ve ileride online modda sunucuda da çalıştırılabilir.
+`physics` klasörü Three.js'e bağımlı değildir. Böylece ayrı test edilir ve ileride online modda sunucuda da çalıştırılabilir. Bir atışın tamamı vuruş anında hesaplanır; ekran ve tekrar yalnızca bu kaydı oynatır.
+
+`tools/` yalnızca varlıkları yeniden üretmek için gerekir; oyunu çalıştırmak veya derlemek için kullanılmaz.
 
 ## İçerik kuralı
 
-Oyunda gerçek kulüp, sponsor, futbolcu veya spiker adı, logosu ve sesi kullanılmaz. Dışarıdan alınan her model, doku ve sesin kaynağı ve lisansı repoda belirtilir.
+Oyunda gerçek kulüp, sponsor, futbolcu veya spiker adı, logosu ve sesi kullanılmaz. Dışarıdan alınan her model, doku ve sesin kaynağı ve lisansı repoda belirtilir: [public/assets/LICENSES.md](public/assets/LICENSES.md). Sesler kodla üretilir.
