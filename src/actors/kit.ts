@@ -7,19 +7,23 @@ export interface Kit {
   socks: string;
   boots: string;
   ink: string;
-  pattern?: 'sash' | 'hoops' | 'halves';
+  pattern?: 'sash' | 'hoops' | 'halves' | 'stripes' | 'pinstripes' | 'chevron';
   accent?: string;
+  sleeve?: string;
+  /** Göğüs yazısı */
+  sponsor?: string;
   number: number;
   gloves?: string;
 }
 
 const N = 1024;
 
-/** Formayı atlas düzenine çizer: sırt sol üstte, göğüs orta üstte, kollar sağ üstte. */
-export function paintKit(k: Kit, ao: CanvasImageSource): Texture {
+/** Formayı atlas düzenine çizer: sırt sol üstte, göğüs orta üstte, kollar sağ üstte. size: dokunun kenarı, piksel */
+export function paintKit(k: Kit, ao: CanvasImageSource, size = N): CanvasTexture {
   const c = document.createElement('canvas');
-  c.width = c.height = N;
+  c.width = c.height = size;
   const g = c.getContext('2d')!;
+  g.scale(size / N, size / N);
   const R = (col: string, x: number, y: number, w: number, h: number) => {
     g.fillStyle = col;
     g.fillRect(x * N, y * N, w * N, h * N);
@@ -27,6 +31,8 @@ export function paintKit(k: Kit, ao: CanvasImageSource): Texture {
   R(k.shirt, 0, 0, 1, 0.4);
   R(k.shorts, 0, 0.4, 1, 0.32);
   R(k.boots, 0, 0.72, 0.34, 0.28);
+
+  if (k.sleeve) R(k.sleeve, 0.71, 0, 0.29, 0.4);
 
   const panels = [0.168, 0.555];
   g.save();
@@ -44,7 +50,20 @@ export function paintKit(k: Kit, ao: CanvasImageSource): Texture {
       g.lineTo((cx + s * 0.17) * N, 0.38 * N);
       g.stroke();
     } else if (k.pattern === 'hoops') for (let y = 0.075; y < 0.38; y += 0.09) R(col, cx - 0.17, y, 0.34, 0.034);
-    else if (k.pattern === 'halves') R(col, cx, 0, 0.17, 0.4);
+    else if (k.pattern === 'halves') R(col, cx < 0.3 ? cx - 0.17 : cx, 0, 0.17, 0.4);
+    else if (k.pattern === 'stripes') for (let i = -2; i <= 2; i++) R(col, cx + i * 0.072 - 0.018, 0, 0.036, 0.4);
+    else if (k.pattern === 'pinstripes') for (let i = -7; i <= 7; i++) R(col, cx + i * 0.024 - 0.002, 0, 0.004, 0.4);
+    else if (k.pattern === 'chevron') {
+      g.strokeStyle = col;
+      g.lineWidth = 0.034 * N;
+      for (const y of [0.13, 0.2]) {
+        g.beginPath();
+        g.moveTo((cx - 0.19) * N, y * N);
+        g.lineTo(cx * N, (y + 0.09) * N);
+        g.lineTo((cx + 0.19) * N, y * N);
+        g.stroke();
+      }
+    }
     // Yaka
     g.strokeStyle = k.trim;
     g.lineWidth = 0.016 * N;
@@ -60,22 +79,41 @@ export function paintKit(k: Kit, ao: CanvasImageSource): Texture {
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   const font = (px: number) => `800 ${px}px "Sofia Sans Extra Condensed Variable", "Arial Narrow", sans-serif`;
-  if (k.pattern) {
+  const outline = !!k.pattern && k.pattern !== 'pinstripes';
+  if (outline) {
     g.lineWidth = 14;
     g.strokeStyle = k.shirt;
     g.lineJoin = 'round';
   }
   const num = (x: number, y: number, px: number) => {
     g.font = font(px);
-    if (k.pattern) g.strokeText(String(k.number), x * N, y * N);
+    if (outline) g.strokeText(String(k.number), x * N, y * N);
     g.fillText(String(k.number), x * N, y * N);
   };
   num(0.168, 0.165, 196);
   num(0.507, 0.125, 58);
+  // Göğüste arma ve yazı
+  g.fillStyle = k.trim;
+  g.strokeStyle = k.ink;
+  g.lineWidth = 3;
+  g.beginPath();
+  g.moveTo(0.592 * N, 0.103 * N);
+  g.lineTo(0.624 * N, 0.103 * N);
+  g.lineTo(0.624 * N, 0.128 * N);
+  g.quadraticCurveTo(0.622 * N, 0.145 * N, 0.608 * N, 0.152 * N);
+  g.quadraticCurveTo(0.594 * N, 0.145 * N, 0.592 * N, 0.128 * N);
+  g.closePath();
+  g.fill();
+  g.stroke();
+  if (k.sponsor) {
+    g.fillStyle = k.ink;
+    g.font = font(104);
+    g.fillText(k.sponsor, 0.555 * N, 0.222 * N);
+  }
 
   // Kısa kol ağızları ve kalecinin uzun kolu
   R(k.trim, 0.84, 0.44, 0.14, 0.26);
-  R(k.shirt, 0.84, 0.462, 0.14, 0.238);
+  R(k.sleeve ?? k.shirt, 0.84, 0.462, 0.14, 0.238);
 
   // Çorap: üstte iki şerit
   R(k.socks, 0.34, 0.74, 0.33, 0.26);

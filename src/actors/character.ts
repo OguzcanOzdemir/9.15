@@ -20,11 +20,12 @@ export class Character {
   /** Karıştırma için ikinci duruş */
   readonly temp: Rig;
   readonly clips: Clips;
+  private readonly shirt: MeshStandardMaterial;
 
-  constructor(assets: Assets, look: Look, kit: Kit) {
+  /** size: forma dokusunun kenarı; uzaktan görünenlere küçüğü yeter */
+  constructor(private readonly assets: Assets, look: Look, kit: Kit, private readonly size = 1024) {
     const L = LOOKS[look];
     const model: Object3D = clone(assets.model(L.model));
-    const kitMap = paintKit(kit, assets.kitAo);
     const cache = assets.materials;
     const shared = (key: string, make: () => Material) => {
       let m = cache.get(key);
@@ -32,9 +33,10 @@ export class Character {
       return m;
     };
     const tex = (n: string): Texture => assets.texture(n);
+    this.shirt = new MeshStandardMaterial({ map: this.sew(kit), normalMap: assets.folds, normalScale: new Vector2(0.4, 0.4), roughness: 0.82, side: DoubleSide, envMapIntensity: 0.7 });
     const materials: Record<string, Material> = {
       skin: shared(L.skin, () => new MeshStandardMaterial({ map: tex(L.skin), roughness: 0.58, envMapIntensity: 0.7 })),
-      kit: new MeshStandardMaterial({ map: kitMap, normalMap: assets.folds, normalScale: new Vector2(0.4, 0.4), roughness: 0.82, side: DoubleSide, envMapIntensity: 0.7 }),
+      kit: this.shirt,
       eyes: shared('eye', () => new MeshStandardMaterial({ map: tex('eye'), roughness: 0.15 })),
       brows: shared(L.brow, () => new MeshStandardMaterial({ map: tex(L.brow), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, roughness: 0.9 })),
     };
@@ -51,6 +53,17 @@ export class Character {
     this.rig = new Rig(model);
     this.temp = new Rig(model);
     this.clips = assets.clips;
+  }
+
+  /** Formanın dokusunu çizer ama giydirmez. */
+  sew(kit: Kit): Texture {
+    return paintKit(kit, this.assets.kitAo, this.size);
+  }
+
+  wear(t: Texture): void {
+    if (this.shirt.map === t) return;
+    this.shirt.map?.dispose();
+    this.shirt.map = t;
   }
 
   place(x: number, z: number, yaw: number): void {

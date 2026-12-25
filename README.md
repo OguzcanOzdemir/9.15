@@ -29,7 +29,7 @@ Aynı ağdaki telefondan denemek için `npm run dev -- --host` ile açılan adre
 3. **Acele etme:** Güç kendiliğinden ayarlanır, yavaş çizmek vuruşu zayıflatmaz. Tek hamlede hızla savrulan çizgi topu sertleştirir.
 4. **Zamanı bük:** Top havadayken ekrana basılı tut. Zaman beşte bire iner, parmağını kaydırdığın yöne top bükülür. Kaleci atlayacağı yere topun o anki yoluna bakarak karar verir; sonradan bükülen topa yetişemez. Göstergeyi goller doldurur.
 
-Çizerken topun yolu görünür: sarı kaleyi bulur, turuncu dışarı gider, kırmızı baraja takılır. Yukarıda açılan küçük kale topun gireceği yeri, hedefi ve kaleciyi yakından gösterir. Kılavuz kalecinin atlayışını hesaba katmaz. Kale çizgisinin önüne çizilen top yerden gider ve sıçrayan barajın altından geçebilir.
+Çizerken topun yolu görünür: sarı kaleyi bulur, turuncu dışarı gider, kırmızı baraja takılır. İlk atışlarda yolun tamamı görünür, zorlaştıkça ucu kaybolur. Kılavuz kalecinin atlayışını hesaba katmaz. Kale çizgisinin önüne çizilen top yerden gider ve sıçrayan barajın altından geçebilir.
 
 ### Modlar
 
@@ -111,10 +111,11 @@ Sahnede 1 birim 1 metredir.
 - Fiziksel tabanlı malzemeler (PBR), HDR işleme hattı, parlama ve ACES ton eşleme
 - Projektörlü gece maçı: ışık huzmeleri, birden çok gölge, şehir ışıkları
 - Hız bulanıklığı, renk saçılması ve zaman bükülünce soğuyan renkler
-- Üç katlı kapalı çanak stat: dolu tribünler, Meksika dalgası, localar, kat kuşaklarında ve çatı halkasında LED ekranlar, skor ekranları
+- Üç katlı kapalı çanak stat: dolu tribünler, taraftar pankartları, meşaleler, Meksika dalgası, localar, kat kuşaklarında ve çatı halkasında LED ekranlar, skor ekranları
 - Top izi, alev, kıvılcım, çim ve konfeti parçacıkları
 - Biçme şeritli, yakında tek tek görünen çimler
 - Topun çarpmasıyla dalgalanan file
+- Her beş atışta değişen, formaları farklı beş rakip takım
 - Hareket yakalama animasyonlu oyuncu, baraj ve kaleci
 - Güzel gollerden sonra ağır çekim tekrar
 - Vuruş, direk, file ve seyirci sesleri; seriyle hızlanan tribün davulu
@@ -158,7 +159,7 @@ src/
   scene/       Saha, kale, ışık ve kamera
   actors/      Oyuncu, baraj ve kaleci
   input/       Dokunma, fare ve klavye
-  ui/          Skor, kale yakın planı ve menüler
+  ui/          Skor ve menüler
   fonts/       Yazı tipleri
 tests/         Fizik ve puanlama testleri
 tools/         Modelleri, klipleri ve dokuları üreten betikler

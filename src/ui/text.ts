@@ -1,6 +1,4 @@
-import { isTopCorner, type BonusId } from '../core/scoring';
-import { GOAL_H } from '../physics/constants';
-import type { Preview } from '../physics/predict';
+import type { BonusId } from '../core/scoring';
 import type { Setup } from '../physics/setup';
 import type { Outcome } from '../physics/simulate';
 
@@ -22,15 +20,6 @@ const CALLS: Record<Exclude<Outcome, 'goal'>, string> = {
 export function missCall(o: Exclude<Outcome, 'goal'>, c: { x: number; y: number } | null): string {
   if (c && ((o === 'wide' && Math.abs(c.x) < 4.3 && c.y < 2.6) || (o === 'over' && c.y < 2.95 && Math.abs(c.x) < 3.7))) return 'Kıl payı!';
   return CALLS[o];
-}
-
-/** Çizerken bu vuruşun ne olacağını söyler */
-export function aimHint(end: Preview['end'], at: { x: number; y: number }, target: { x: number; y: number; r: number }, keeper: number): string {
-  if (end === 'wall') return 'Baraja çarpar';
-  if (end === 'miss') return at.y > GOAL_H - 0.1 ? 'Üstten dışarı' : 'Yandan dışarı';
-  if (Math.hypot(at.x - target.x, at.y - target.y) < target.r) return 'Tam hedefe';
-  if (isTopCorner(at.x, at.y)) return 'Tam doksana';
-  return Math.abs(at.x - keeper) < 1.1 ? 'Kalecinin üstüne' : 'Gol yolu açık';
 }
 
 /** Kaçan atışın ardından bir sonrakini iyileştiren kısa öğüt */

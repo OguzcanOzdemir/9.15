@@ -1,7 +1,7 @@
-import { Quaternion, Raycaster, Vector2, Vector3 } from 'three';
+import { Quaternion, Raycaster, Vector2, Vector3, type Texture } from 'three';
 import { Character, type Look } from '../actors/character';
-import type { Kit } from '../actors/kit';
 import { Keeper, Kicker, WallMan } from '../actors/players';
+import { HOME, RIVALS } from '../actors/teams';
 import { RUNUP, type Game } from '../core/game';
 import type { BallSkin } from '../core/progress';
 import { BALL_R } from '../physics/constants';
@@ -19,9 +19,9 @@ import { makePitch, type Pitch } from './pitch';
 import { makeStadium, type Stadium } from './stadium';
 import type { Stage } from './stage';
 
-const HOME: Omit<Kit, 'number'> = { shirt: '#0f1b33', trim: '#d8ff3e', shorts: '#0f1b33', socks: '#d8ff3e', boots: '#ff4d2e', ink: '#d8ff3e', pattern: 'sash', accent: '#1f6fff' };
-const AWAY: Omit<Kit, 'number'> = { shirt: '#e9edf2', trim: '#ff4d2e', shorts: '#ff4d2e', socks: '#e9edf2', boots: '#12151c', ink: '#ff4d2e' };
-const KEEPER: Omit<Kit, 'number'> = { shirt: '#ff7a1a', trim: '#12151c', shorts: '#12151c', socks: '#ff7a1a', boots: '#ffffff', ink: '#12151c', gloves: '#d8ff3e' };
+const NUMBERS = [5, 8, 6, 9, 4, 3];
+/** Bir rakibin kaldığı atış sayısı */
+const STAY = 5;
 
 /** Bütün sahne: tek bir "atış zamanı"ndan her şeyin duruşunu üretir. */
 export class World {
@@ -54,6 +54,12 @@ export class World {
   private partyTint = '#d8ff3e';
   private ember = 0;
   private readonly ray = new Raycaster();
+  /** Sahadaki rakip ve bu oyunun ilk rakibi */
+  private rival = 0;
+  private first = -1;
+  /** Sıradaki rakibin önceden dikilen formaları */
+  private readonly sewn = new Map<number, Texture>();
+  private sewnFor = -1;
 
   constructor(private readonly stage: Stage, assets: Assets, private readonly calm: boolean) {
     const { scene, q } = stage;
@@ -63,14 +69,15 @@ export class World {
     this.ball = makeBallMesh(q.name === 'low' ? 512 : 1024);
     scene.add(this.pitch.group, this.goal.group, this.stadium.group, this.ball.mesh);
     this.kicker = new Kicker(new Character(assets, 'c', { ...HOME, number: 10 }));
-    const looks: Look[] = ['b', 'a', 'c', 'b', 'a'];
-    this.wall = looks.map((l, i) => new WallMan(new Character(assets, l, { ...AWAY, number: [5, 8, 6, 9, 4][i]! })));
-    this.keeper = new Keeper(new Character(assets, 'keeper', { ...KEEPER, number: 1 }));
+    const looks: Look[] = ['b', 'a', 'c', 'b', 'a', 'c'];
+    this.wall = looks.map((l, i) => new WallMan(new Character(assets, l, { ...RIVALS[0]!.team, number: NUMBERS[i]! }, 512)));
+    this.keeper = new Keeper(new Character(assets, 'keeper', { ...RIVALS[0]!.keeper, number: 1 }));
     scene.add(this.kicker.c.group, this.keeper.c.group, ...this.wall.map((w) => w.c.group));
     this.confetti = makeConfetti(calm ? 0 : q.name === 'low' ? 120 : 260);
     this.bits = new Particles(q.particles);
     scene.add(this.guide.group, this.target.mesh, this.trail.mesh, this.confetti.mesh, this.wind.mesh, this.bits.points);
     this.rig = new CameraRig(stage.camera, calm);
+    this.stadium.away(RIVALS[0]!.fans);
   }
 
   dress(skin: BallSkin): void {
@@ -100,8 +107,45 @@ export class World {
     return { x: x + ((o.x + d.x * g - x) * z) / (z - gz), y: 0.1 };
   }
 
+  /** i. oyuncunun (altıncı: kaleci) o rakipteki forması */
+  private sew(rival: number, i: number): Texture {
+    if (this.sewnFor !== rival) {
+      for (const t of this.sewn.values()) t.dispose();
+      this.sewn.clear();
+      this.sewnFor = rival;
+    }
+    let t = this.sewn.get(i);
+    if (!t) {
+      const r = RIVALS[rival]!;
+      const man = this.wall[i];
+      t = man ? man.c.sew({ ...r.team, number: NUMBERS[i]! }) : this.keeper.c.sew({ ...r.keeper, number: 1 });
+      this.stage.renderer.initTexture(t);
+      this.sewn.set(i, t);
+    }
+    return t;
+  }
+
+  /** Her oyun başka rakiple başlar, her beş atışta rakip değişir. Formalar takılma olmasın diye atış atış hazırlanır. */
+  private meet(index: number): void {
+    if (index === 0) this.first++;
+    const n = RIVALS.length;
+    const now = (Math.max(0, this.first) + Math.floor(index / STAY)) % n;
+    if (now !== this.rival) {
+      this.wall.forEach((w, i) => w.c.wear(this.sew(now, i)));
+      this.keeper.c.wear(this.sew(now, this.wall.length));
+      // Giyilen dokular artık oyuncuların malıdır
+      this.sewn.clear();
+      this.rival = now;
+      this.stadium.away(RIVALS[now]!.fans);
+    }
+    const next = (now + 1) % n;
+    const step = index % STAY;
+    for (let i = 0; i <= this.wall.length; i++) if (i % STAY === step) this.sew(next, i);
+  }
+
   setSetup(s: Setup): void {
     this.flight = null;
+    this.meet(s.index);
     this.pitch.setup(s);
     this.stage.focus(s.ball);
     this.keeper.place(s);
@@ -198,7 +242,7 @@ export class World {
     this.keeper.update(pre, clock, ball.position);
     this.goal.net.update(sdt, p);
 
-    this.guide.update(phase === 'aim' ? game.preview : null, game.stroke?.power ?? 0, clock, eye);
+    this.guide.update(phase === 'aim' ? game.preview : null, game.stroke?.power ?? 0, setup.skill, clock, eye);
     this.target.update(clock, f ? f.age + t : game.age);
     const fire = game.fire || (phase === 'replay' && game.streak > FIRE);
     this.trail.update(f, t, fire, clock, eye);

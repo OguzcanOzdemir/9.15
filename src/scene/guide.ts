@@ -7,20 +7,21 @@ const OUT = new Color('#ffa51f');
 const BAD = new Color('#ff3140');
 const N = 56;
 
-/** Çizerken topun gideceği yolun tamamını gösteren ışık şeridi ve kaledeki nişan */
+/** Çizerken topun yolunu gösteren ışık şeridi ve kaledeki nişan. İlk atışlarda yolun tamamı görünür, zorlaştıkça ucu kaybolur. */
 export class ShotGuide {
   readonly group = new Group();
   private readonly tint = { value: new Color() };
   private readonly time = { value: 0 };
+  private readonly show = { value: 1 };
   private readonly power = { value: 0 };
-  private readonly ribbon = new Ribbon(N, { uTint: this.tint, uTime: this.time, uPower: this.power }, /* glsl */ `
-    varying vec2 vUv; uniform vec3 uTint; uniform float uTime, uPower;
+  private readonly ribbon = new Ribbon(N, { uTint: this.tint, uTime: this.time, uShow: this.show, uPower: this.power }, /* glsl */ `
+    varying vec2 vUv; uniform vec3 uTint; uniform float uTime, uShow, uPower;
     void main(){
       float y = abs(vUv.y - .5) * 2.;
       float core = smoothstep(.34, .0, y); float halo = pow(1. - y, 2.) * .45;
       // Güce göre hızlanan akış
       float flow = .55 + .45 * smoothstep(.2, .8, fract(vUv.x * 9. - uTime * (1.5 + 5. * uPower)));
-      float a = (core * flow + halo) * smoothstep(0., .04, vUv.x);
+      float a = (core * flow + halo) * smoothstep(0., .04, vUv.x) * smoothstep(uShow, uShow - .25, vUv.x);
       gl_FragColor = vec4(uTint * (1.2 + core * 1.6) * a, a);
     }`, true);
   private readonly mark: Mesh<PlaneGeometry, ShaderMaterial>;
@@ -39,12 +40,15 @@ export class ShotGuide {
     this.group.visible = false;
   }
 
-  update(p: Preview | null, power: number, clock: number, eye: Vector3): void {
+  update(p: Preview | null, power: number, skill: number, clock: number, eye: Vector3): void {
     this.group.visible = this.ribbon.mesh.visible = !!p;
     if (!p) return;
     this.time.value = clock;
     this.power.value = power;
     this.tint.value.copy(p.end === 'goal' ? OK : p.end === 'wall' ? BAD : OUT);
+    // Baraja çarpan yol hep sonuna kadar görünür
+    this.show.value = p.end === 'wall' ? 1.3 : 1.3 - 0.95 * Math.min(1, skill * 2.2);
+    this.mark.visible = p.end === 'wall' || skill < 0.12;
     const path = p.path;
     const last = path.length - 1;
     this.ribbon.shape(eye, (i, out) => {

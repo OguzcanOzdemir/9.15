@@ -1,0 +1,225 @@
+import {
+  BufferAttribute, CanvasTexture, Color, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, ShaderMaterial, SRGBColorSpace, BufferGeometry, type Vector3,
+} from 'three';
+import { makeRng } from '../physics/rng';
+
+/** Taraftarın kendi eliyle boyadığı sözler. Sert ama küfürsüz; kimseyi kimliğiyle hedef almaz. */
+const WORDS = [
+  'CEHENNEME HOŞ GELDİNİZ',
+  'BURADAN ÇIKIŞ YOK',
+  'ACIMAK YOK',
+  'EZER GEÇERİZ',
+  'KORKUNUN ECELE FAYDASI YOK',
+  'KALECİ, BU GECE UYKU YOK',
+  'BARAJINIZ BİZE VIZ GELİR',
+  'GELDİĞİNİZE PİŞMAN OLACAKSINIZ',
+  'AĞLAMAK SERBEST, KAÇMAK YASAK',
+  'BURASI BİZİM, KURAL BİZİM',
+  'DİZ ÇÖKECEKSİNİZ',
+  'BU ÇİM SİZE DAR GELİR',
+  'SUSUN DA TOP KONUŞSUN',
+  'KALECİ, ELLERİN TİTRESİN',
+];
+const COLS = 2;
+const ROWS = WORDS.length / COLS;
+const W = 1024;
+const H = 146;
+/** Pankartın eninin boyuna oranı */
+export const RATIO = W / H;
+
+/** Boyalı bez: harfler hafif eğri, boya yer yer akmış */
+function cloths(): CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = COLS * W;
+  c.height = ROWS * H;
+  const g = c.getContext('2d')!;
+  const r = makeRng(1903);
+  const looks = [['#f4f1e8', '#15161b'], ['#15161b', '#f4f1e8'], ['#f4f1e8', '#c4121f'], ['#13225a', '#ffffff'], ['#b3101c', '#ffffff'], ['#15161b', '#e8b32f']] as const;
+  WORDS.forEach((text, i) => {
+    const [bg, ink] = looks[(i * 5 + (i >> 1)) % looks.length]!;
+    g.save();
+    g.translate((i % COLS) * W, Math.floor(i / COLS) * H);
+    g.beginPath();
+    g.rect(0, 0, W, H);
+    g.clip();
+    g.fillStyle = bg;
+    g.fillRect(0, 0, W, H);
+    // Kırışık ve leke
+    for (let k = 0; k < 26; k++) {
+      g.globalAlpha = 0.05;
+      g.fillStyle = k % 2 ? '#000' : '#fff';
+      const x = r() * W;
+      g.beginPath();
+      g.moveTo(x, 0);
+      g.lineTo(x + 14 + r() * 40, 0);
+      g.lineTo(x + r() * 60 - 30, H);
+      g.fill();
+    }
+    g.globalAlpha = 1;
+    g.fillStyle = ink;
+    g.strokeStyle = ink;
+    g.textBaseline = 'alphabetic';
+    let px = 136;
+    const font = () => (g.font = `900 ${px}px "Sofia Sans Extra Condensed Variable", "Arial Narrow", sans-serif`);
+    font();
+    const gap = 3;
+    const width = () => [...text].reduce((a, ch) => a + g.measureText(ch).width + gap, 0);
+    while (width() > W - 70 && px > 60) {
+      px -= 2;
+      font();
+    }
+    // Kısa söz bezi doldursun diye harfler genişler
+    const wide = Math.min(1.75, (W - 70) / width());
+    let x = (W - width() * wide) / 2;
+    const base = H / 2 + px * 0.34;
+    for (const ch of text) {
+      const w = g.measureText(ch).width;
+      g.save();
+      g.translate(x, base + (r() - 0.5) * 7);
+      g.rotate((r() - 0.5) * 0.05);
+      g.scale(wide, 0.96 + r() * 0.08);
+      g.fillText(ch, 0, 0);
+      if (ch !== ' ' && r() < 0.22) {
+        g.lineWidth = 2.5;
+        g.beginPath();
+        g.moveTo(w * (0.2 + r() * 0.5), -4);
+        g.lineTo(w * (0.2 + r() * 0.5), 8 + r() * 18);
+        g.stroke();
+      }
+      g.restore();
+      x += (w + gap) * wide;
+    }
+    g.restore();
+  });
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
+export interface Hanging {
+  /** u 0..1 pankart boyunca, v 0..1 aşağıdan yukarı */
+  at: (u: number, v: number) => Vector3;
+  word: number;
+  /** 0 tele bağlı, 1 taraftarın elinde dalgalanır */
+  held: number;
+}
+
+/** Tellere asılan ve tribünde açılan pankartlar, tek çizimde */
+export function makeBanners(list: Hanging[]): Mesh<BufferGeometry, ShaderMaterial> {
+  const NX = 20;
+  const NY = 2;
+  const p: number[] = [];
+  const uv: number[] = [];
+  const k: number[] = [];
+  const idx: number[] = [];
+  list.forEach((b, n) => {
+    const base = p.length / 3;
+    const cx = b.word % COLS;
+    const cy = Math.floor((b.word % WORDS.length) / COLS);
+    for (let j = 0; j <= NY; j++)
+      for (let i = 0; i <= NX; i++) {
+        const q = b.at(i / NX, j / NY);
+        p.push(q.x, q.y, q.z);
+        uv.push((cx + 0.002 + (0.996 * i) / NX) / COLS, 1 - (cy + 1 - (0.01 + (0.98 * j) / NY)) / ROWS);
+        k.push(i / NX, b.held, n * 1.7);
+      }
+    for (let j = 0; j < NY; j++)
+      for (let i = 0; i < NX; i++) {
+        const a = base + j * (NX + 1) + i;
+        idx.push(a, a + 1, a + NX + 2, a, a + NX + 2, a + NX + 1);
+      }
+  });
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3));
+  g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
+  g.setAttribute('k', new BufferAttribute(new Float32Array(k), 3));
+  g.setIndex(idx);
+  const m = new Mesh(g, new ShaderMaterial({
+    side: DoubleSide,
+    uniforms: { uTime: { value: 0 }, uHype: { value: 0 }, uMap: { value: cloths() } },
+    vertexShader: /* glsl */ `
+      attribute vec3 k; uniform float uTime, uHype; varying vec2 vUv; varying float vL;
+      void main(){
+        vUv = uv; vec3 p = position;
+        float a = k.x * 11. + k.z - uTime * (2. + uHype);
+        float amp = mix(.03, .16, k.y);
+        p.y += sin(a) * amp + k.y * abs(sin(uTime * 4.4 + k.z)) * .1;
+        vL = 1. + cos(a) * mix(.05, .16, k.y);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uMap; varying vec2 vUv; varying float vL;
+      void main(){
+        gl_FragColor = vec4(texture2D(uMap, vUv).rgb * vL * .42, 1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  }));
+  return m;
+}
+
+/** Tribünde yanan meşaleler: titreyen kor, üstünde kızıl duman */
+export function makeFlares(spots: Vector3[], puffs: number): Mesh<InstancedBufferGeometry, ShaderMaterial> {
+  const r = makeRng(77);
+  const geo = new InstancedBufferGeometry();
+  const quad = new PlaneGeometry(1, 1);
+  geo.index = quad.index;
+  geo.setAttribute('position', quad.getAttribute('position'));
+  const at: number[] = [];
+  const k: number[] = [];
+  spots.forEach((s, i) => {
+    // Önce duman, sonra kor çizilir
+    for (let j = 1; j <= puffs; j++) {
+      at.push(s.x, s.y, s.z);
+      k.push(i, j / puffs, r(), 1);
+    }
+    at.push(s.x, s.y, s.z);
+    k.push(i, 0, r(), 0);
+  });
+  geo.setAttribute('at', new InstancedBufferAttribute(new Float32Array(at), 3));
+  geo.setAttribute('k', new InstancedBufferAttribute(new Float32Array(k), 4));
+  geo.instanceCount = at.length / 3;
+  const m = new Mesh(geo, new ShaderMaterial({
+    transparent: true, depthWrite: false, premultipliedAlpha: true,
+    uniforms: { uTime: { value: 0 }, uHype: { value: 0 }, uTint: { value: new Color(1, 0.13, 0.05) } },
+    vertexShader: /* glsl */ `
+      attribute vec3 at; attribute vec4 k; uniform float uTime, uHype;
+      varying vec2 vP; varying float vLife, vOn, vSmoke, vSeed;
+      void main(){
+        vP = position.xy * 2.; vSmoke = k.w; vSeed = k.z;
+        // Her meşale sırayla yanıp söner; golde hepsi birden yanar
+        float turn = uTime * .09 + k.x * .37;
+        float own = smoothstep(.0, .06, fract(turn)) * smoothstep(.5, .4, fract(turn));
+        vOn = max(own, smoothstep(.5, .8, uHype));
+        float life = fract(uTime * .13 + k.y); vLife = life;
+        vec3 p = at;
+        float size = 2.6 + .5 * sin(uTime * 31. + k.x * 9.) + .3 * sin(uTime * 53.);
+        if (k.w > .5){
+          p.y += life * 8.; p.x += (sin(k.z * 40. + uTime * .5) * .8 + 1.6) * life * life * 2.; size = 1.2 + 6. * life;
+        }
+        vec4 q = viewMatrix * vec4(p, 1.);
+        q.xy += position.xy * size * step(.01, vOn);
+        gl_Position = projectionMatrix * q;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uTint; uniform float uTime; varying vec2 vP; varying float vLife, vOn, vSmoke, vSeed;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.5); }
+      float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+        return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+      void main(){
+        float d = length(vP);
+        if (vSmoke > .5){
+          float a = smoothstep(1., .1, d) * (.35 + .9 * n(vP * 2.2 + vSeed * 50. + uTime * .15)) * .3 * smoothstep(0., .08, vLife) * pow(1. - vLife, 1.4) * vOn;
+          vec3 c = mix(uTint * .75, vec3(.10, .10, .13), smoothstep(.0, .75, vLife));
+          gl_FragColor = vec4(c * a, a);
+        } else {
+          float core = smoothstep(.13, .02, d) * 14.; float halo = pow(max(0., 1. - d), 3.) * 1.5;
+          gl_FragColor = vec4((uTint * (halo + core) + vec3(core * .5)) * vOn, 0.);
+        }
+      }`,
+  }));
+  m.frustumCulled = false;
+  m.renderOrder = -1;
+  return m;
+}
