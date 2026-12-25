@@ -1,33 +1,40 @@
 import { describe, expect, it } from 'vitest';
-import { BASE, daySeed, Game, LIVES, type GameEvents, type Mode } from '../src/core/game';
+import { daySeed, dramaOf, Game, LIVES, START_TIME, timeFor, type GameEvents, type Mode } from '../src/core/game';
 import { SHOTS_PER_GAME } from '../src/physics/setup';
-import { predict } from '../src/physics/predict';
-import { solveShot, type Stroke } from '../src/physics/shot';
+import type { Strike } from '../src/physics/strike';
 
 const quiet: GameEvents = { phase() {}, setup() {}, shot() {}, hit() {}, result() {}, replay() {}, over() {} };
 const DT = 1 / 60;
-const over: Stroke = { x: 0, y: 6, curve: 0, power: 0.6 };
+const over: Strike = { x: 0, y: 6, sag: 0, skew: 0, power: 0.6 };
+const corner = (g: Game): Strike => ({ x: g.setup.wallSide * -2.9, y: 1.8, sag: 0, skew: 0, power: 0.8 });
 
-/** Oyunu verilen vuruşlarla sonuna kadar oynar, geçen süreyi döndürür. */
-function play(g: Game, mode: Mode, stroke: (i: number) => Stroke, limit = 400): number {
+/** Oyunu verilen vuruşlarla sonuna kadar oynar, geçen süreyi döndürür. think: her atıştan önce beklenen süre */
+function play(g: Game, mode: Mode, strike: (i: number) => Strike, think = 0, limit = 600): number {
   g.start(mode, 11);
   let time = 0;
+  let aim = 0;
   while (g.phase !== 'over' && time < limit) {
-    if (g.phase === 'aim') g.shoot(stroke(g.index));
+    aim = g.phase === 'aim' ? aim + DT : 0;
+    if (aim > think) g.shoot(strike(g.index));
     g.update(DT);
     time += DT;
   }
   return time;
 }
-const corner = (g: Game): Stroke => ({ x: g.setup.wallSide * -2.9, y: 1.9, curve: 0, power: 0.75 });
+/** Vurur ve sonuç görünene kadar ilerletir. */
+function kick(g: Game, s: Strike): void {
+  g.shoot(s);
+  const n = g.results.length;
+  while (g.results.length === n) g.update(DT);
+}
 
 describe('oyun akışı', () => {
-  it('on atış hızlıca biter ve puanlar toplanır', () => {
+  it('günün maçı on atıştır, hızlı biter ve puanlar toplanır', () => {
     const g = new Game(quiet);
-    const time = play(g, 'on', () => corner(g));
+    const time = play(g, 'gunluk', () => corner(g));
     expect(g.results).toHaveLength(SHOTS_PER_GAME);
-    expect(time).toBeLessThan(60);
-    expect(g.goals).toBeGreaterThan(2);
+    expect(time).toBeLessThan(45);
+    expect(g.goals).toBeGreaterThan(5);
     expect(g.total).toBe(g.results.reduce((a, r) => a + r.score.total, 0));
   });
   it('sonsuz mod üç kaçan atışta biter', () => {
@@ -37,55 +44,101 @@ describe('oyun akışı', () => {
     expect(g.results).toHaveLength(LIVES);
     expect(g.lives).toBe(0);
   });
+  it('vuruş gecikmesizdir: top onda bir saniyeden kısa sürede çıkar', () => {
+    const g = new Game(quiet);
+    g.start('sonsuz', 1);
+    g.shoot(corner(g));
+    let time = 0;
+    while (g.phase !== 'flight') {
+      g.update(DT);
+      time += DT;
+    }
+    expect(time).toBeLessThan(0.1);
+  });
+  it('top çıktıktan sonra çizim sonucu değiştirmez', () => {
+    const g = new Game(quiet);
+    g.start('gunluk', 11);
+    g.shoot(corner(g));
+    const { samples, outcome } = g.flight!;
+    const before = samples.slice();
+    for (let i = 0; i < 20; i++) {
+      g.draw(over);
+      expect(g.shoot(over)).toBe(false);
+      g.update(DT);
+    }
+    expect(g.flight!.outcome).toBe(outcome);
+    expect(g.flight!.samples).toEqual(before);
+  });
   it('çizim olmadan vurulmaz, silinen çizim vuruş sayılmaz', () => {
     const g = new Game(quiet);
-    g.start('on', 1);
+    g.start('gunluk', 1);
     expect(g.shoot()).toBe(false);
     g.draw(over);
-    g.update(DT);
-    expect(g.preview).not.toBeNull();
+    expect(g.path).not.toBeNull();
     g.draw(null);
-    expect(g.preview).toBeNull();
+    expect(g.path).toBeNull();
     expect(g.shoot()).toBe(false);
     expect(g.phase).toBe('aim');
   });
-  it('bükme zamanı yavaşlatır, gücü harcar ve topun yolunu değiştirir', () => {
-    const run = (x: number) => {
-      const g = new Game(quiet);
-      g.start('on', 11);
-      g.shoot({ x: 0, y: 2.9, curve: 0, power: 0.4 });
+  it('sonuçtan sonra dokunuş hemen sıradaki topu getirir', () => {
+    const g = new Game(quiet);
+    g.start('sonsuz', 11);
+    kick(g, over);
+    g.skip();
+    expect(g.phase).toBe('flight');
+    for (let i = 0; i < 16; i++) g.update(DT);
+    g.skip();
+    expect(g.phase).toBe('aim');
+    expect(g.index).toBe(1);
+  });
+  it('kıl payı an ağır çekime girer ve sonucu etkilemez', () => {
+    let seen = 0;
+    for (let seed = 1; seed < 60; seed++) {
+      const g = new Game(quiet, () => seed);
+      g.start('sonsuz');
+      g.shoot({ ...corner(g), x: g.setup.wallSide * -3.72, y: 1.4 });
+      if (dramaOf(g.flight!) === null) continue;
+      const { outcome } = g.flight!;
       let slow = false;
-      while (g.results.length === 0) {
-        if (x && g.phase === 'flight' && g.t > 0.3) g.bend(true, x, 0);
-        slow ||= g.speed < 0.3 && g.bending;
+      while (!g.results.length) {
+        slow ||= g.dramatic && g.speed < 0.5;
         g.update(DT);
       }
-      return { x: g.flight!.crossing!.x, focus: g.focus, slow };
-    };
-    const plain = run(0);
-    const bent = run(1);
-    expect(bent.x).toBeGreaterThan(plain.x + 0.8);
-    expect(bent.slow).toBe(true);
-    expect(plain.slow).toBe(false);
-    expect(plain.focus).toBe(1);
-    expect(bent.focus).toBeLessThan(1);
-  });
-  it('çizerken barajı aşan top savrulunca da aşar', () => {
-    let saved = 0;
-    for (let seed = 1; seed < 40; seed++) {
-      const g = new Game(quiet, () => seed);
-      g.start('on');
-      const s = { x: g.setup.wallSide * 2.6, y: 1.9, curve: 0 };
-      if (predict(g.setup, solveShot(g.setup.ball, { ...s, power: BASE })).end === 'wall') continue;
-      if (predict(g.setup, solveShot(g.setup.ball, { ...s, power: 1 })).end === 'wall') saved++;
-      g.shoot({ ...s, power: 1 });
-      expect(predict(g.setup, g.flight!.shot).end).not.toBe('wall');
-      expect(g.flight!.shot.power).toBeGreaterThanOrEqual(BASE);
+      expect(slow).toBe(true);
+      expect(g.results[0]!.flight.outcome).toBe(outcome);
+      seen++;
     }
-    expect(saved).toBeGreaterThan(0);
+    expect(seen).toBeGreaterThan(10);
   });
-  it('günlük maç gün içinde aynı, ertesi gün farklıdır', () => {
-    expect(daySeed('2026-12-25')).toBe(daySeed('2026-12-25'));
-    expect(daySeed('2026-12-25')).not.toBe(daySeed('2026-12-26'));
+});
+
+describe('süreye karşı', () => {
+  it('oynanmazsa süre dolunca biter', () => {
+    const g = new Game(quiet);
+    expect(play(g, 'sure', () => over, 999)).toBeCloseTo(START_TIME, 0);
+    expect(g.phase).toBe('over');
+    expect(g.results).toHaveLength(0);
   });
+  it('gol süre ekler, sonuç beklerken saat durur', () => {
+    const g = new Game(quiet);
+    g.start('sure', 11);
+    kick(g, corner(g));
+    const r = g.results[0]!;
+    expect(r.flight.outcome).toBe('goal');
+    expect(r.time).toBeGreaterThan(0);
+    const { clock } = g;
+    g.update(DT);
+    expect(g.clock).toBe(clock);
+  });
+  it('hep gol atan bile sonsuza kadar oynayamaz', () => {
+    const g = new Game(quiet);
+    expect(play(g, 'sure', () => corner(g), 0.7)).toBeLessThan(300);
+    expect(g.phase).toBe('over');
+    expect(timeFor(1, false)).toBeGreaterThan(timeFor(15, false));
+  });
+});
+
+it('günlük maç gün içinde aynı, ertesi gün farklıdır', () => {
+  expect(daySeed('2026-12-25')).toBe(daySeed('2026-12-25'));
+  expect(daySeed('2026-12-25')).not.toBe(daySeed('2026-12-26'));
 });

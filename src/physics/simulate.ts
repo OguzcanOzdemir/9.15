@@ -1,4 +1,4 @@
-import { bounce, flyStep, ground, spinStep, type Ball } from './ball';
+import { bounce, flyStep, ground, makeBall, spinStep, type Ball } from './ball';
 import { wallCapsules, type Capsule } from './bodies';
 import {
   BALL_R, BAR_Y, GOAL_D, GOAL_H, GOAL_PLANE, POST_R, POST_X, RECORD_DT, RECORD_EVERY, STEP,
@@ -6,7 +6,7 @@ import {
 import { keeperCapsules, keeperPose, planKeeper, waitKeeper, type Crossing, type KeeperPlan } from './keeper';
 import { makeRng } from './rng';
 import type { Setup } from './setup';
-import { launch, type ShotInput } from './shot';
+import { Path, type Strike } from './strike';
 import { add, clamp, dot, len, mix, scale, sub, v3, type Vec3 } from './vec';
 
 export type Outcome = 'goal' | 'saved' | 'wall' | 'post' | 'over' | 'wide' | 'short';
@@ -22,7 +22,9 @@ export interface FlightEvent {
 
 export interface Flight {
   setup: Setup;
-  shot: ShotInput;
+  strike: Strike;
+  /** Topun ilk çarpmaya kadarki yolu */
+  path: Path;
   /** Kare başına x y z qx qy qz qw, RECORD_DT aralıkla */
   samples: Float32Array;
   frames: number;
@@ -37,15 +39,11 @@ export interface Flight {
   keeper: KeeperPlan;
   /** Barajın ayakları altından geçti */
   under: boolean;
-  /** Havada verilen toplam falso, m/s */
-  bent: number;
+  /** Kalecinin elinin topa en çok yaklaştığı an ve aradaki boşluk, m */
+  tip: { gap: number; t: number };
   /** Uçuş başlarken hedefin yaşı; gezen hedefin yeri bununla bulunur */
   age: number;
 }
-
-/** Uçan topa verilebilecek en büyük yan ve dikey ivme, m/s² */
-export const BEND_X = 20;
-export const BEND_Y = 13;
 
 const POSTS: Capsule[] = [
   { a: v3(-POST_X, 0, -POST_R), b: v3(-POST_X, BAR_Y, -POST_R) },
@@ -65,7 +63,6 @@ export function hitCapsule(b: Ball, c: Capsule): number {
   if (dist >= R || dist < 1e-6) return 0;
   const n = scale(d, 1 / dist);
   b.p = add(q, n, R);
-  b.swerve = null;
   return bounce(b, n, c.v, c.e, c.mu);
 }
 
@@ -114,16 +111,13 @@ function netStep(b: Ball, prev: Vec3, panels: Panel[], captured: boolean): numbe
   return hit;
 }
 
-/** Engelsiz uçuşta topun kaleci hizasını nerede keseceği; t0 topun şu anki zamanı */
-export function predict(start: Ball, z: number, wind = 0, t0 = 0): Crossing | null {
-  const b: Ball = { ...start, p: { ...start.p }, v: { ...start.v }, w: { ...start.w } };
-  for (let t = 0; t < 3; t += STEP) {
-    flyStep(b, STEP, wind);
-    ground(b);
-    if (b.p.z <= z) {
-      const s = (start.p.z - z) / -start.v.z;
-      return { t: t0 + t, x: b.p.x, y: b.p.y, straightX: start.p.x + start.v.x * s };
-    }
+/** Topun kaleci hizasını keseceği yer; kaleci tepki anında topun gidişine bakıp düz çizgiyi de görür. */
+function read(path: Path, z: number, now: number): Crossing | null {
+  const p = path.at(now);
+  const v = path.velocity(now);
+  for (let t = now; t < path.time + 0.1; t += STEP) {
+    const q = path.at(t);
+    if (q.z <= z) return { t, x: q.x, y: q.y, straightX: p.x + (v.x * (p.z - z)) / -v.z };
   }
   return null;
 }
@@ -132,13 +126,11 @@ const inGoal = (p: Vec3) => p.z < GOAL_PLANE && Math.abs(p.x) < POST_X && p.y < 
 const MAX_TIME = 7;
 
 /**
- * Oynanan atış. Sabit adımlarla istenen ana kadar ilerler; bu sırada `bend` ile topa havada falso verilebilir.
- * Aynı vuruş ve aynı falso her cihazda aynı sonucu verir.
+ * Bir atış. Top ilk çarpmaya ya da kale çizgisine kadar vuruşun yolunu izler, sonrası fiziğe kalır.
+ * Sabit adımlarla ilerler: aynı vuruş her cihazda aynı sonucu verir.
  */
-export class FlightSim {
+class FlightSim {
   readonly flight: Flight;
-  /** Havadaki falso isteği, -1..1 */
-  readonly bend = { x: 0, y: 0 };
   done = false;
   private readonly b: Ball;
   private readonly rng: () => number;
@@ -152,25 +144,24 @@ export class FlightSim {
   private outcome: Outcome | null = null;
   private caught: Vec3 | null = null;
   private planned = false;
+  /** Top yolundan çıktı: çarptı ya da çizgiyi geçti */
+  private free = false;
   private i = 0;
   private end = MAX_TIME;
 
-  constructor(private readonly setup: Setup, shot: ShotInput, age = 0) {
+  constructor(private readonly setup: Setup, strike: Strike, age = 0) {
     this.rng = makeRng(setup.seed ^ 0x5eed);
     this.holds = this.rng();
-    this.b = launch(setup.ball, shot);
-    const launchSpeed = len(this.b.v);
+    const path = new Path(setup.ball, strike, setup.wind);
+    this.b = makeBall(path.at(0), path.velocity(0), path.spin);
+    const launchSpeed = path.speed;
     this.wallZ = setup.wall[0]!.z;
     this.wallNear = Math.max(...setup.wall.map((w) => Math.abs(w.z - this.wallZ))) + 1.2;
     this.flight = {
-      setup, shot, samples: this.data, frames: 0, duration: 0, events: [{ t: 0, type: 'kick', speed: launchSpeed, p: { ...this.b.p } }],
-      outcome: 'short', decided: Infinity, crossing: null, launchSpeed, keeper: waitKeeper(setup, this.rng), under: false, bent: 0, age,
+      setup, strike: path.strike, path, samples: this.data, frames: 0, duration: 0, events: [{ t: 0, type: 'kick', speed: launchSpeed, p: { ...this.b.p } }],
+      outcome: 'short', decided: Infinity, crossing: null, launchSpeed, keeper: waitKeeper(setup, this.rng), under: false, tip: { gap: 9, t: 0 }, age,
     };
     this.record();
-  }
-
-  get decided(): boolean {
-    return this.outcome !== null;
   }
 
   private record(): void {
@@ -213,31 +204,28 @@ export class FlightSim {
       b.p = p;
       return;
     }
-    // Falso yalnızca top serbestçe kaleye giderken işler
-    if ((this.bend.x || this.bend.y) && !this.outcome && !touched.keeper && !touched.wall && b.v.z < -4) {
-      const l = Math.hypot(b.v.x, b.v.z);
-      const ax = this.bend.x * BEND_X;
-      const ay = this.bend.y * BEND_Y;
-      b.v = add(b.v, v3((-b.v.z / l) * ax, ay, (b.v.x / l) * ax), STEP);
-      b.w = add(b.w, v3(-ay * 0.9, -ax * 1.6, 0), STEP * 2);
-      f.bent += Math.hypot(ax, ay) * STEP;
+    if (this.free) {
+      flyStep(b);
+      const g = ground(b);
+      if (g > 0) this.emit(t, 'ground', g);
+    } else {
+      b.p = f.path.at(t);
+      b.v = f.path.velocity(t);
+      this.free = b.p.z <= 0;
     }
-    flyStep(b, STEP, b.p.z > -1 ? setup.wind : 0);
     spinStep(b);
-    const g = ground(b);
-    if (g > 0) this.emit(t, 'ground', g);
     // Filenin yere serili eteği golün geri yuvarlanmasını keser
     if (this.outcome === 'goal' && b.p.y < BALL_R + 0.05) b.v = scale(b.v, 1 - 2.2 * STEP);
 
     if (!this.planned && t >= f.keeper.react - 0.07) {
       this.planned = true;
-      f.keeper = planKeeper(setup, touched.wall ? null : predict(b, setup.keeper.z, setup.wind, t), this.rng, f.keeper);
+      f.keeper = planKeeper(setup, this.free ? null : read(f.path, setup.keeper.z, t), this.rng, f.keeper);
     }
     if (Math.abs(b.p.z - this.wallZ) < this.wallNear) {
       for (const c of wallCapsules(setup, t)) {
         const s = hitCapsule(b, c);
         if (s > 0) {
-          touched.wall = true;
+          touched.wall = this.free = true;
           this.emit(t, 'wall', s);
         }
       }
@@ -248,11 +236,10 @@ export class FlightSim {
     for (const c of POSTS) {
       const s = hitCapsule(b, c);
       if (s > 0) {
-        touched.post = true;
+        touched.post = this.free = true;
         this.emit(t, 'post', s);
       }
     }
-    if (this.outcome) b.swerve = null;
     const n = netStep(b, prev, this.panels, this.outcome === 'goal');
     if (n > 0) this.emit(t, 'net', n);
 
@@ -264,9 +251,13 @@ export class FlightSim {
     const { b, flight: f } = this;
     for (const c of keeperCapsules(f.keeper, t)) {
       const speed = len(b.v);
+      if (c.tag === 'hands' && b.p.z > 0) {
+        const gap = len(sub(b.p, c.a)) - c.r - BALL_R;
+        if (gap < f.tip.gap) f.tip = { gap: Math.max(0, gap), t };
+      }
       const s = hitCapsule(b, c);
       if (s <= 0) continue;
-      this.touched.keeper = true;
+      this.touched.keeper = this.free = true;
       this.emit(t, 'keeper', s);
       // Üstüne gelen, çok sert olmayan topu tutar
       if (c.tag !== 'hands' || this.outcome || this.holds >= clamp((25 - speed) / 9, 0, 0.9) || b.p.z <= 0) continue;
@@ -299,15 +290,10 @@ export class FlightSim {
   }
 }
 
-/** Atışın tamamını bir kerede hesaplar. */
-export function simulate(setup: Setup, shot: ShotInput, bend?: (t: number, bend: FlightSim['bend']) => void): Flight {
-  const s = new FlightSim(setup, shot);
-  if (!bend) s.advance(MAX_TIME);
-  else
-    for (let t = 1 / 60; !s.done; t += 1 / 60) {
-      bend(t, s.bend);
-      s.advance(t);
-    }
+/** Atışın tamamını vuruş anında hesaplar; ekran ve tekrar bu kaydı oynatır. */
+export function simulate(setup: Setup, strike: Strike, age = 0): Flight {
+  const s = new FlightSim(setup, strike, age);
+  s.advance(MAX_TIME);
   return s.flight;
 }
 

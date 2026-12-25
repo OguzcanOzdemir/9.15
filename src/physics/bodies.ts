@@ -13,6 +13,8 @@ export interface Capsule {
 }
 
 /** Barajın sıçrama yüksekliği ve süresi; animasyon da aynı fonksiyonu kullanır. */
+/** Ayakta duran baraj oyuncusunun tepesi */
+export const HEAD_TOP = 1.84;
 export const JUMP_APEX = 0.36;
 export const JUMP_V = Math.sqrt(2 * GRAVITY * JUMP_APEX);
 export const JUMP_TIME = (2 * JUMP_V) / GRAVITY;

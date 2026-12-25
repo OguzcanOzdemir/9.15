@@ -513,9 +513,9 @@ function makeBoards() {
   });
   const mat = led(strip([
     ['9.15', '#d8ff3e', '#0a0f1a'],
-    ['ÇİZ · BÜK · DOKSANA AS', '#0a1326', '#6fe3ff'],
+    ['SAVUR · DOKSANA AS', '#0a1326', '#6fe3ff'],
     ['BARAJ 9,15 METRE', '#0a0f1a', '#ffffff'],
-    ['ZAMANI YAVAŞLAT', '#ff4d2e', '#ffffff'],
+    ['SERT VUR, AF YOK', '#ff4d2e', '#ffffff'],
   ]), 0.95);
   const ribbon = led(strip([
     ['FRİKİK GECESİ', '#12307c', '#ffffff'],

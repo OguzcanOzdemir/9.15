@@ -6,7 +6,8 @@ import type { Game } from '../core/game';
 import type { BallSkin } from '../core/progress';
 import { BALL_R } from '../physics/constants';
 import type { Setup } from '../physics/setup';
-import { clamp } from '../physics/vec';
+import { clamp, type Vec3 } from '../physics/vec';
+import type { View } from '../input/stroke';
 import { FIRE } from '../core/scoring';
 import { sampleFlight, type Flight, type FlightEvent } from '../physics/simulate';
 import type { Assets } from './assets';
@@ -46,9 +47,9 @@ export class World {
   private hype = 0;
   private hypeTo = 0;
   private yaw = 0;
-  /** Mercek durumları: hız, zaman bükme ve çarpma */
+  /** Mercek durumları: hız, ağır çekim ve çarpma */
   private rush = 0;
-  private bend = 0;
+  private drama = 0;
   private jolt = 0;
   private party = 0;
   private partyTint = '#d8ff3e';
@@ -92,19 +93,31 @@ export class World {
     return { x: (p.x * 0.5 + 0.5) * innerWidth, y: (0.5 - p.y * 0.5) * innerHeight };
   }
 
+  /** Fiskeyi okumak için o anki bakış */
+  get view(): View {
+    return {
+      goal: (x, y) => this.goalPoint(x, y),
+      screen: (p: Vec3) => {
+        const q = new Vector3(p.x, p.y, p.z).project(this.stage.camera);
+        return { x: (q.x * 0.5 + 0.5) * innerWidth, y: (0.5 - q.y * 0.5) * innerHeight };
+      },
+      height: innerHeight,
+    };
+  }
+
   /** Ekrandaki noktanın kale düzlemindeki karşılığı. Kalenin önüne, yere düşen nokta topun oradan geçip gideceği yere uzatılır. */
-  goalPoint(px: number, py: number): { x: number; y: number } | null {
+  private goalPoint(px: number, py: number): { x: number; y: number; short: number } | null {
     const { x, z } = this.at.p;
     this.ray.setFromCamera(new Vector2((px / innerWidth) * 2 - 1, 1 - (py / innerHeight) * 2), this.stage.camera);
     const { origin: o, direction: d } = this.ray.ray;
     if (d.z > -0.01) return null;
     const k = -o.z / d.z;
     const y = o.y + d.y * k;
-    if (y >= 0.12) return { x: o.x + d.x * k, y };
+    if (y >= 0.12) return { x: o.x + d.x * k, y, short: 0 };
     const g = -o.y / d.y;
     const gz = o.z + d.z * g;
-    if (z - gz < 1.2) return null;
-    return { x: x + ((o.x + d.x * g - x) * z) / (z - gz), y: 0.1 };
+    if (z - gz < 0.5) return null;
+    return { x: x + ((o.x + d.x * g - x) * z) / (z - gz), y: 0.11, short: clamp(gz / z, 0, 1) };
   }
 
   /** i. oyuncunun (altıncı: kaleci) o rakipteki forması */
@@ -161,7 +174,7 @@ export class World {
 
   shoot(f: Flight): void {
     this.flight = f;
-    this.yaw = f.shot.yaw;
+    this.yaw = f.path.yaw;
     this.hypeTo = 0.45;
   }
 
@@ -173,17 +186,17 @@ export class World {
   /** Çarpma anlarının görüntüsü: çim, kıvılcım, sarsıntı */
   impact(e: FlightEvent, replay: boolean, fire: boolean): void {
     // Sakin vuruşta 0, en sert vuruşta 1
-    const hard = clamp((e.speed - 27) / 9, 0, 1);
+    const hard = clamp((e.speed - 25) / 13, 0, 1);
     const back = { x: 0, y: 0.6, z: 0.5 };
     if (e.type === 'kick') {
       this.bits.burst('grass', e.p, 40 + Math.round(40 * hard), { x: -e.p.x / 40, y: 0.8, z: -0.7 });
       if (fire) this.bits.burst('spark', e.p, 30, back, '#ff8a2a');
       if (hard > 0.4) this.bits.burst('spark', e.p, Math.round(40 * hard), back);
       if (!replay) {
-        this.rig.kick(0.05 + 0.06 * hard, 5 + 6 * hard);
-        this.jolt = 0.25 + 0.6 * hard;
+        this.rig.kick(0.05 + 0.1 * hard, 4 + 9 * hard);
+        this.jolt = 0.25 + 0.75 * hard;
       }
-      this.rush = 1;
+      this.rush = 0.7 + 0.35 * hard;
     } else if (e.type === 'post') {
       this.bits.burst('spark', e.p, 60, back);
       this.rig.kick(0.09, 3);
@@ -230,9 +243,9 @@ export class World {
     ball.quaternion.set(...q).multiply(this.spinRest);
 
     // Çizim sürerken oyuncu gövdesini nişana çevirir
-    const aimX = game.stroke ? game.stroke.x : 0;
+    const aimX = game.strike ? game.strike.x : 0;
     const want = Math.atan2(aimX - setup.ball.x, setup.ball.z) - Math.atan2(-setup.ball.x, setup.ball.z);
-    if (!f) this.yaw += (want - this.yaw) * (1 - Math.exp(-dt * 12));
+    if (!f) this.yaw += (want - this.yaw) * (1 - Math.exp(-dt * 18));
     this.kicker.place(setup, this.yaw);
     const scored = !!f && f.outcome === 'goal' && t > f.decided;
     if (f) this.kicker.update(t, clock, scored || phase === 'replay', phase === 'replay');
@@ -247,7 +260,7 @@ export class World {
     this.keeper.update(pre, clock, ball.position);
     this.goal.net.update(sdt, p);
 
-    this.guide.update(phase === 'aim' ? game.preview : null, game.stroke?.power ?? 0, setup.skill, clock, eye);
+    this.guide.update(phase === 'aim' || phase === 'run' ? game.path : null, clock, eye);
     this.target.update(clock, f ? f.age + t : game.age);
     const fire = game.fire || (phase === 'replay' && game.streak > FIRE);
     this.trail.update(f, t, fire, clock, eye);
@@ -270,16 +283,16 @@ export class World {
     this.party = Math.max(0, this.party - dt * 0.5);
     this.stadium.party(Math.min(1, this.party * 2), fire ? '#ff5a1f' : this.partyTint);
     this.pitch.update(clock);
-    this.rig.update({ phase, setup, t, ball: ball.position, bending: game.bending, scored }, dt, clock);
+    this.rig.update({ phase, setup, t, time: f?.path.time ?? 1, ball: ball.position, dramatic: game.dramatic, scored }, dt, clock);
 
-    // Mercek: uçuşta hız, bükmede ağır zaman, çarpmada renk saçılması
-    const flying = phase === 'flight' && !!f && t < f.decided && !game.bending;
+    // Mercek: uçuşta hız, kıl payı anda ağır zaman, çarpmada renk saçılması
+    const flying = phase === 'flight' && !!f && t < f.decided && !game.dramatic;
     this.rush += ((flying ? 0.45 : 0) - this.rush) * (1 - Math.exp(-dt * 6));
-    this.bend += ((game.bending ? 1 : 0) - this.bend) * (1 - Math.exp(-dt * 14));
+    this.drama += ((game.dramatic ? 1 : 0) - this.drama) * (1 - Math.exp(-dt * 14));
     this.jolt *= Math.exp(-dt * 6);
     const c = ball.position.clone().project(this.stage.camera);
     const calm = this.calm ? 0 : 1;
-    this.stage.lens.set(this.rush * calm, this.bend, this.jolt * calm, { x: clamp(c.x * 0.5 + 0.5, 0.2, 0.8), y: clamp(c.y * 0.5 + 0.5, 0.2, 0.8) });
+    this.stage.lens.set(this.rush * calm, this.drama * 0.6, this.jolt * calm, { x: clamp(c.x * 0.5 + 0.5, 0.2, 0.8), y: clamp(c.y * 0.5 + 0.5, 0.2, 0.8) });
   }
 
   resize(): void {

@@ -96,7 +96,7 @@ export class Trail {
     this.ribbon.shape(eye, (i, out) => {
       sampleFlight(f, Math.max(0, t - (span * i) / (TAIL - 1)), this.at);
       out.set(this.at.p.x, this.at.p.y, this.at.p.z);
-    }, (k) => (fire ? 0.32 : 0.17) * (1 - k * (fire ? 0.55 : 0.8)));
+    }, (k) => (fire ? 0.34 : 0.16 + 0.14 * f.strike.power) * (1 - k * (fire ? 0.55 : 0.8)));
   }
 }
 

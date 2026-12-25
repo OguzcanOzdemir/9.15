@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <title>9.15 · Frikik</title>
-    <meta name="description" content="Tarayıcıda oynanan 3D frikik oyunu. Vuruşunu çiz, zamanı yavaşlat, topu havada bük, doksana as." />
+    <meta name="description" content="Tarayıcıda oynanan 3D frikik oyunu. Fiskeyi at, topu barajdan dolandır, doksana as." />
     <meta name="theme-color" content="#060b18" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="manifest" href="./manifest.webmanifest" />
@@ -17,8 +17,12 @@
       <div class="tally">
         <b id="total">0</b>
         <span class="mult" id="mult" hidden></span>
+        <span class="chase" id="chase"></span>
       </div>
-      <ol class="pips" id="pips" aria-label="Durum"></ol>
+      <div>
+        <ol class="pips" id="pips" aria-label="Durum"></ol>
+        <b class="clock" id="clock" role="timer" hidden></b>
+      </div>
       <button class="icon" id="pause" aria-label="Duraklat">
         <svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12" /></svg>
       </button>
@@ -28,10 +32,10 @@
 
     <div class="coach" id="coach" hidden>
       <svg viewBox="0 0 120 200" aria-hidden="true"><path pathLength="1" d="M52 186C92 140 100 80 70 22" /><circle r="13" /></svg>
-      <p id="coachText"></p>
+      <p>Topu kaleye savur ve bırak</p>
     </div>
 
-    <div class="meter focus" id="focus" aria-hidden="true"><span>Zaman bükme</span><i></i></div>
+    <p class="radar" id="radar" aria-hidden="true"><b></b>km/s</p>
 
     <div class="call" id="call" role="status" aria-live="polite" hidden>
       <h2 id="callTitle"></h2>
@@ -50,12 +54,12 @@
       <button class="icon sound" data-sound aria-label="Ses"></button>
       <div class="title">
         <h1>9.15</h1>
-        <p>Çiz. Bük. Doksana as.</p>
+        <p>Fiskeyi at, doksana as.</p>
       </div>
       <div class="dock">
         <button class="go" id="play"><b>Oyna</b><small id="bestSonsuz"></small></button>
         <div class="pair">
-          <button class="mode" id="playOn"><b>On atış</b><small id="bestOn"></small></button>
+          <button class="mode" id="playSure"><b>Süreye karşı</b><small id="bestSure"></small></button>
           <button class="mode" id="playDay"><b>Günün maçı</b><small id="bestDay"></small></button>
         </div>
         <ul class="missions" data-missions aria-label="Görevler"></ul>
@@ -103,14 +107,14 @@
     <dialog id="helpBox">
       <h2>Nasıl oynanır</h2>
       <ol class="how">
-        <li><b>Çiz ve bırak</b><span>Parmağını toptan kaleye sürükle. Top, bıraktığın yere gider. İlk atışlarda yolun tamamı görünür, sonra ucunu sen kestirirsin.</span></li>
-        <li><b>Kavis ver</b><span>Çizgiyi yana aç, top aynı yolu izleyip barajın etrafından dolansın.</span></li>
-        <li><b>Rengi izle</b><span>Sarı yol gol olur, kırmızı baraja çarpar, turuncu dışarı gider. Parmağını ne kadar hızlı savurup bırakırsan top o kadar sert çıkar; durup bırakırsan sakin gider.</span></li>
-        <li><b>Zamanı bük</b><span>Top havadayken ekrana basılı tut. Zaman yavaşlar, parmağını kaydırdığın yöne top bükülür. Kaleci atladıktan sonra bükersen yetişemez.</span></li>
+        <li><b>Fiskeyi at</b><span>Topa bas, kaleye doğru savur ve bırak. Top parmağının gittiği yere gider.</span></li>
+        <li><b>Hızlı savur</b><span>Fiske ne kadar hızlıysa top o kadar sert çıkar. Ekranda oyalanırsan vuruş soğur; yavaş topa kaleci yetişir. İzin rengi sertliği gösterir: mavi sakin, turuncu sert.</span></li>
+        <li><b>Kavis çiz</b><span>Yana açılan fiske topu da yana açar. Top, ekranda çizdiğin yolun üstünden gider ve barajın etrafından dolanır.</span></li>
+        <li><b>Barajı geç</b><span>Başların üstünden çizersen top barajı aşar. Kalenin dibinde biten çizgi yerden gider ve sıçrayan barajın altından geçebilir.</span></li>
       </ol>
-      <p>Üst üste goller puanı 5 kata kadar çarpar, üçüncü golde top alev alır. Oyna modunda üç canın var; art arda beş gol bir can geri verir.</p>
-      <p>Yere çizilen sert vuruş, sıçrayan barajın altından geçebilir.</p>
-      <p class="keys">Klavye: <kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd> nişan, <kbd>A</kbd> <kbd>D</kbd> falso, <kbd>Boşluk</kbd> vurur, basılı tutarsan sertleşir. Havada oklar topu büker.</p>
+      <p>Üst üste goller puanı 5 kata kadar çarpar, üçüncü golde top alev alır. Oyna modunda üç canın var; art arda beş gol bir can geri verir. Süreye karşı modunda her gol saate süre ekler.</p>
+      <p>Rüzgârlı atışta iz rüzgârı göstermez, payını sen bırakırsın.</p>
+      <p class="keys">Klavye: <kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd> nişan, <kbd>A</kbd> <kbd>D</kbd> falso. <kbd>Boşluk</kbd> basılı tutuldukça sertleşir, bırakınca vurur.</p>
       <button class="go" id="helpClose"><b>Tamam</b></button>
     </dialog>
 

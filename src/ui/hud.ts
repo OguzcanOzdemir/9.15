@@ -17,12 +17,13 @@ function el(tag: string, text = '', cls = ''): HTMLElement {
   return e;
 }
 
-export type Lesson = 'draw' | 'bend' | null;
-
 /** HTML arayüzü. Oyunun durumunu yalnızca okur. */
 export class Hud {
   private shownTotal = 0;
-  private last = '';
+  private second = -1;
+  /** Geçilecek rekor ve bu oyunda geçilip geçilmediği */
+  private best = 0;
+  private passed = false;
 
   phase(p: Phase): void {
     document.body.dataset.phase = p;
@@ -44,7 +45,7 @@ export class Hud {
   menu(s: Saved): void {
     const best = (n: number, none: string) => (n ? `Rekor ${int(n)}` : none);
     $('bestSonsuz').textContent = best(s.best.sonsuz, 'Üç can');
-    $('bestOn').textContent = best(s.best.on, 'Rekorunu kur');
+    $('bestSure').textContent = best(s.best.sure, 'Goller süre ekler');
     $('bestDay').textContent = best(s.best.gunluk, 'Bugün oynanmadı');
     this.progress(s);
   }
@@ -68,8 +69,12 @@ export class Hud {
       );
   }
 
-  begin(): void {
+  /** best: bu modun geçilecek rekoru */
+  begin(best: number): void {
     this.shownTotal = 0;
+    this.second = -1;
+    this.best = best;
+    this.passed = false;
     $('toasts').replaceChildren();
   }
 
@@ -90,6 +95,11 @@ export class Hud {
   status(game: Game): void {
     const box = $('pips');
     const lives = game.mode === 'sonsuz';
+    const timed = game.mode === 'sure';
+    box.hidden = timed;
+    $('clock').hidden = !timed;
+    $('chase').textContent = !this.best ? '' : game.total > this.best ? 'Rekor sende' : `Rekor ${int(this.best)}`;
+    $('chase').classList.toggle('ahead', !!this.best && game.total > this.best);
     box.classList.toggle('lives', lives);
     box.setAttribute('aria-label', lives ? `${game.lives} can` : `${game.index + 1}. atış`);
     const n = lives ? LIVES : SHOTS_PER_GAME;
@@ -120,12 +130,13 @@ export class Hud {
       $('callSub').textContent = `${kmh(f)} km/s, ${dec(f.setup.distance)} metreden`;
     } else {
       $('callTitle').textContent = missCall(f.outcome, f.crossing);
-      $('callSub').textContent = advice(f.outcome, f.bent > 1, f.shot.low);
+      $('callSub').textContent = advice(f.outcome, f.strike.power, f.path.low);
     }
     const rows: [string, string, boolean][] = s.bonuses.map((b) => [BONUS[b.id], `+${int(b.points)}`, false]);
     if (s.gold) rows.push(['Altın top', '×2', true]);
     if (s.mult > 1) rows.push([`${game.streak} gollük seri`, `×${dec(s.mult)}`, true]);
     if (r.life) rows.push(['Can', '+1', true]);
+    if (r.time) rows.push(['Süre', `+${dec(r.time)} sn`, true]);
     $('callRows').replaceChildren(
       ...rows.map(([a, b, hot], i) => {
         const li = el('li', a, hot ? 'hot' : '');
@@ -166,13 +177,25 @@ export class Hud {
     this.toast(`Görev tamam, +${m.xp} XP`, m.text);
   }
 
-  lesson(l: Lesson): void {
-    const c = $('coach');
-    const text = l === 'draw' ? 'Toptan kaleye çiz ve bırak' : l === 'bend' ? 'Ekrana basılı tut, kaydırıp topu bük' : '';
-    if (c.hidden === !l && $('coachText').textContent === text) return;
-    c.hidden = !l;
-    c.classList.toggle('bend', l === 'bend');
-    $('coachText').textContent = text;
+  /** Fiskeyi gösteren parmak */
+  lesson(on: boolean): void {
+    if ($('coach').hidden === on) $('coach').hidden = !on;
+  }
+
+  /** Vuruş anında topun hızı */
+  radar(speed: number, power: number): void {
+    const r = $('radar');
+    r.firstElementChild!.textContent = int(speed);
+    r.style.setProperty('--heat', power.toFixed(2));
+    r.classList.remove('in');
+    void r.offsetWidth; // canlandırmayı yeniden başlatır
+    r.classList.add('in');
+  }
+
+  /** Rekor bu golle geçildiyse bir kez true döner. */
+  record(total: number): boolean {
+    if (this.passed || !this.best || total <= this.best) return false;
+    return (this.passed = true);
   }
 
   /** Top rafı; portrait her topun küçük resmini verir */
@@ -202,13 +225,20 @@ export class Hud {
       this.shownTotal = d < 3 ? game.total : this.shownTotal + Math.ceil(d * (1 - Math.exp(-dt * 7)));
       $('total').textContent = int(this.shownTotal);
     } else if (game.total === 0) $('total').textContent = '0';
-    const drawing = game.phase === 'aim' && !!game.stroke && !!game.preview;
-    const key = `${drawing}|${game.focus.toFixed(3)}|${game.bending}`;
-    if (key === this.last) return;
-    this.last = key;
-    const body = document.body;
-    body.toggleAttribute('data-draw', drawing);
-    body.toggleAttribute('data-bend', game.bending);
-    $('focus').style.setProperty('--v', game.focus.toFixed(3));
+    document.body.toggleAttribute('data-draw', game.phase === 'aim' && !!game.strike);
+    document.body.toggleAttribute('data-drama', game.dramatic);
+  }
+
+  /** Süreli oyunun saati. Son beş saniyede her yeni saniyede true döner. */
+  clock(game: Game): boolean {
+    if (game.mode !== 'sure') return false;
+    const s = Math.ceil(game.clock);
+    if (s === this.second) return false;
+    const down = this.second > s;
+    this.second = s;
+    const c = $('clock');
+    c.textContent = String(s);
+    c.classList.toggle('low', s <= 5);
+    return down && s <= 5;
   }
 }

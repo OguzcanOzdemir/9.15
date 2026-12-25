@@ -57,7 +57,7 @@ export function waitKeeper(setup: Setup, r: Rng): KeeperPlan {
   return { home, react, arrive: react + 0.5, target: v3(home.x, 1.15, home.z + 0.35), side: 0, tilt: 0, hip: v3(home.x, HIP_READY, home.z) };
 }
 
-/** Tepki anında topun gideceği yeri okuyup atlar. Sonradan bükülen topa kanar. */
+/** Tepki anında topun gideceği yeri okuyup atlar. Falsoya biraz kanar. */
 export function planKeeper(setup: Setup, c: Crossing | null, r: Rng, wait = waitKeeper(setup, r)): KeeperPlan {
   const { home, react } = wait;
   const errX = gauss(r) * 0.16;

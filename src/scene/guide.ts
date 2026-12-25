@@ -1,28 +1,27 @@
 import { AdditiveBlending, Color, Group, Mesh, PlaneGeometry, ShaderMaterial, Vector3 } from 'three';
-import type { Preview } from '../physics/predict';
+import type { Path } from '../physics/strike';
+import { clamp } from '../physics/vec';
 import { Ribbon } from './ribbon';
 
-const OK = new Color('#d8ff3e');
-const OUT = new Color('#ffa51f');
-const BAD = new Color('#ff3140');
-const N = 56;
+const COOL = new Color('#7fe3ff');
+const WARM = new Color('#d8ff3e');
+const HOT = new Color('#ff5a1f');
+const N = 48;
 
-/** Çizerken topun yolunu gösteren ışık şeridi ve kaledeki nişan. İlk atışlarda yolun tamamı görünür, zorlaştıkça ucu kaybolur. */
+/** Fiskenin izi: topun gideceği yol. Rengi sertliği söyler; buz mavisi sakin, kor turuncu serttir. */
 export class ShotGuide {
   readonly group = new Group();
   private readonly tint = { value: new Color() };
   private readonly time = { value: 0 };
-  private readonly show = { value: 1 };
-  private readonly power = { value: 0 };
-  private readonly ribbon = new Ribbon(N, { uTint: this.tint, uTime: this.time, uShow: this.show, uPower: this.power }, /* glsl */ `
-    varying vec2 vUv; uniform vec3 uTint; uniform float uTime, uShow, uPower;
+  private readonly heat = { value: 0 };
+  private readonly ribbon = new Ribbon(N, { uTint: this.tint, uTime: this.time, uHeat: this.heat }, /* glsl */ `
+    varying vec2 vUv; uniform vec3 uTint; uniform float uTime, uHeat;
     void main(){
       float y = abs(vUv.y - .5) * 2.;
-      float core = smoothstep(.34, .0, y); float halo = pow(1. - y, 2.) * .45;
-      // Güce göre hızlanan akış
-      float flow = .55 + .45 * smoothstep(.2, .8, fract(vUv.x * 9. - uTime * (1.5 + 5. * uPower)));
-      float a = (core * flow + halo) * smoothstep(0., .04, vUv.x) * smoothstep(uShow, uShow - .25, vUv.x);
-      gl_FragColor = vec4(uTint * (1.2 + core * 1.6) * a, a);
+      float core = smoothstep(.4, .0, y); float halo = pow(1. - y, 2.) * (.35 + .4 * uHeat);
+      float flow = .6 + .4 * smoothstep(.2, .8, fract(vUv.x * 5. - uTime * (2. + 7. * uHeat)));
+      float a = (core * flow + halo) * smoothstep(0., .05, vUv.x);
+      gl_FragColor = vec4(mix(uTint, vec3(1.), core * .35 * uHeat) * (1.1 + core * (1.2 + 1.6 * uHeat)) * a, a);
     }`, true);
   private readonly mark: Mesh<PlaneGeometry, ShaderMaterial>;
 
@@ -31,8 +30,8 @@ export class ShotGuide {
       uniforms: { uTint: this.tint, uTime: this.time }, transparent: true, depthWrite: false, depthTest: false, blending: AdditiveBlending,
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
       fragmentShader: /* glsl */ `varying vec2 vUv; uniform vec3 uTint; uniform float uTime;
-        void main(){ vec2 p = (vUv - .5) * 2.; float r = length(p); float a = atan(p.y, p.x) + uTime * 1.6;
-          float ring = smoothstep(.09, .0, abs(r - .72)) * step(.32, fract(a / 6.28318 * 4.)); float dot_ = smoothstep(.17, .08, r);
+        void main(){ vec2 p = (vUv - .5) * 2.; float r = length(p); float a = atan(p.y, p.x) + uTime * 2.4;
+          float ring = smoothstep(.1, .0, abs(r - .7)) * step(.32, fract(a / 6.28318 * 4.)); float dot_ = smoothstep(.2, .1, r);
           float k = ring + dot_; gl_FragColor = vec4(uTint * 2.2 * k, k); }`,
     }));
     this.mark.renderOrder = 6;
@@ -40,26 +39,18 @@ export class ShotGuide {
     this.group.visible = false;
   }
 
-  update(p: Preview | null, power: number, skill: number, clock: number, eye: Vector3): void {
+  update(p: Path | null, clock: number, eye: Vector3): void {
     this.group.visible = this.ribbon.mesh.visible = !!p;
     if (!p) return;
+    const { x, y, power } = p.strike;
     this.time.value = clock;
-    this.power.value = power;
-    this.tint.value.copy(p.end === 'goal' ? OK : p.end === 'wall' ? BAD : OUT);
-    // Baraja çarpan yol hep sonuna kadar görünür
-    this.show.value = p.end === 'wall' ? 1.3 : 1.3 - 0.95 * Math.min(1, skill * 2.2);
-    this.mark.visible = p.end === 'wall' || skill < 0.12;
-    const path = p.path;
-    const last = path.length - 1;
+    this.heat.value = power;
+    this.tint.value.copy(COOL).lerp(WARM, clamp(power * 2.4, 0, 1)).lerp(HOT, clamp((power - 0.45) * 2.2, 0, 1));
     this.ribbon.shape(eye, (i, out) => {
-      const x = (i / (N - 1)) * last;
-      const a = path[Math.floor(x)]!;
-      const b = path[Math.min(last, Math.floor(x) + 1)]!;
-      const k = x - Math.floor(x);
-      out.set(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, a.z + (b.z - a.z) * k);
-    }, (k) => 0.08 + 0.12 * k);
-    const end = path[last]!;
-    this.mark.position.set(end.x, end.y, end.z + 0.05);
-    this.mark.scale.setScalar(p.end === 'wall' ? 0.8 : 0.75);
+      const q = p.at((p.time * i) / (N - 1));
+      out.set(q.x, q.y, q.z);
+    }, (k) => (0.07 + 0.13 * k) * (0.8 + 0.7 * power));
+    this.mark.position.set(x, y, 0.05);
+    this.mark.scale.setScalar(0.8);
   }
 }

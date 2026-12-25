@@ -55,7 +55,7 @@ export function makeSetup(gameSeed: number, index: number, t = Math.min(1, index
   const seed = (Math.imul(gameSeed ^ 0x9e15, 0x01000193) + index * 7919) >>> 0;
   const r = makeRng(seed);
   const twist = pickTwist(makeRng(seed ^ 0x7157), index);
-  const distance = clamp(lerp(18.5, 27, t) + range(r, -1.4, 2.4), 18, 30);
+  const distance = clamp(lerp(18.5, 24, t) + range(r, -1.4, 2), 18, 26);
   const side = r() < 0.5 ? -1 : 1;
   const off = side * range(r, 2, lerp(24, 42, t)) * (Math.PI / 180);
   let x = Math.sin(off) * distance;
@@ -86,7 +86,7 @@ export function makeSetup(gameSeed: number, index: number, t = Math.min(1, index
   const jump = r() < 0.8;
   const wall = Array.from({ length: count }, (_, i) => {
     const s = (i - 0.55) * 0.5;
-    return { x: cx + ax * s, z: cz + az * s, jump: jump && r() < 0.92, delay: range(r, 0.08, 0.2) };
+    return { x: cx + ax * s, z: cz + az * s, jump: jump && r() < 0.92, delay: range(r, 0, 0.08) };
   });
   const keeper = { x: clamp(-wallSide * range(r, 0.1, 0.65) + (x / dist) * 0.7, -1.7, 1.7), z: range(r, 0.35, 0.8) };
   // Hedef hep kenarda durur ve oyun ilerledikçe küçülür

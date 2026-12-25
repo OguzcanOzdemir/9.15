@@ -8,11 +8,9 @@ export interface Ball {
   w: Vec3;
   /** Yönelim (x, y, z, w) */
   q: [number, number, number, number];
-  /** Vuruşun falsosu: yönü değişmeyen yatay ivme, m/s². İlk çarpmada biter. */
-  swerve: Vec3 | null;
 }
 
-export const makeBall = (p: Vec3, v: Vec3 = v3(), w: Vec3 = v3()): Ball => ({ p, v, w, q: [0, 0, 0, 1], swerve: null });
+export const makeBall = (p: Vec3, v: Vec3 = v3(), w: Vec3 = v3()): Ball => ({ p, v, w, q: [0, 0, 0, 1] });
 
 /** Sürüklenme katsayısı: yavaş topta sınır tabaka laminer kalır ve direnç artar. */
 export const dragCoef = (speed: number): number => 0.2 + 0.22 / (1 + Math.exp((speed - 11) / 1.8));
@@ -21,29 +19,23 @@ export const dragCoef = (speed: number): number => 0.2 + 0.22 / (1 + Math.exp((s
 export const liftCoef = (spin: number, speed: number): number =>
   spin < 1e-3 || speed < 1e-3 ? 0 : 1 / (2 + speed / (BALL_R * spin));
 
-/** Falso, ekranda okunsun diye gerçekten biraz güçlüdür. */
-const LIFT = 1.4;
-
-export function airAccel(ground: Vec3, w: Vec3, wind = 0): Vec3 {
-  // Hava kuvvetleri topun rüzgâra göre hızından doğar
-  const v = wind ? v3(ground.x - wind, ground.y, ground.z) : ground;
+export function airAccel(v: Vec3, w: Vec3): Vec3 {
   const s = len(v);
   const a = scale(v, -AIR * dragCoef(s) * s);
   a.y -= GRAVITY;
   const spin = len(w);
   const c = cross(w, v);
   const cl = len(c);
-  if (cl > 1e-6) return add(a, c, (LIFT * AIR * liftCoef(spin, s) * s * s) / cl);
+  if (cl > 1e-6) return add(a, c, (AIR * liftCoef(spin, s) * s * s) / cl);
   return a;
 }
 
 /** Serbest uçuşta bir sabit adım (orta nokta yöntemi) */
-export function flyStep(b: Ball, dt = STEP, wind = 0): void {
-  const a1 = airAccel(b.v, b.w, wind);
-  const a = airAccel(add(b.v, a1, dt / 2), b.w, wind);
-  const f = b.swerve ? add(a, b.swerve) : a;
-  b.p = add(add(b.p, b.v, dt), f, (dt * dt) / 2);
-  b.v = add(b.v, f, dt);
+export function flyStep(b: Ball, dt = STEP): void {
+  const a1 = airAccel(b.v, b.w);
+  const a = airAccel(add(b.v, a1, dt / 2), b.w);
+  b.p = add(add(b.p, b.v, dt), a, (dt * dt) / 2);
+  b.v = add(b.v, a, dt);
   b.w = scale(b.w, 1 - 0.14 * dt);
 }
 

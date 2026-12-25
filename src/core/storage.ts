@@ -11,9 +11,8 @@ export interface Saved {
   missions: MissionState[];
   nextMission: number;
   muted: boolean;
-  /** Öğretilen adımlar: çizme ve havada bükme */
+  /** Fiske atmayı öğrendi */
   drawn: boolean;
-  bent: boolean;
 }
 
 // Puanlama v2'de değişti: eski kayıttan yalnızca ses ayarı ve oyun sayısı taşınır
@@ -33,8 +32,8 @@ export function repair(raw: unknown): Saved {
       if (spec && missions.length < 3 && num(m.done) < spec.goal && !missions.some((x) => x.id === spec.id)) missions.push({ id: spec.id, done: num(m.done) });
     }
   const s: Saved = {
-    best: { sonsuz: num(best.sonsuz), on: num(best.on), gunluk: num(best.gunluk) }, day: typeof o.day === 'string' ? o.day : '', games: num(o.games), xp: num(o.xp),
-    ball: BALLS[0]!.id, missions, nextMission: num(o.nextMission), muted: o.muted === true, drawn: o.drawn === true, bent: o.bent === true,
+    best: { sonsuz: num(best.sonsuz), sure: num(best.sure), gunluk: num(best.gunluk) }, day: typeof o.day === 'string' ? o.day : '', games: num(o.games), xp: num(o.xp),
+    ball: BALLS[0]!.id, missions, nextMission: num(o.nextMission), muted: o.muted === true, drawn: o.drawn === true,
   };
   const ball = BALLS.find((b) => b.id === o.ball);
   if (ball && ball.level <= levelOf(s.xp).level) s.ball = ball.id;

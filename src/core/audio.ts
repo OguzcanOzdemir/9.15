@@ -7,7 +7,7 @@ export class Sound {
   private noise!: AudioBuffer;
   private crowd!: GainNode;
   private roar!: GainNode;
-  /** Zaman bükülünce bütün sesi boğan süzgeç */
+  /** Ağır çekimde bütün sesi boğan süzgeç */
   private muffle!: BiquadFilterNode;
   private beat = 0;
   private step = 0;
@@ -88,7 +88,7 @@ export class Sound {
     void (hidden ? this.ctx.suspend() : this.ctx.resume());
   }
 
-  /** Zaman bükme: dünya boğuklaşır, derin bir uğultu iner; bitince geri açılır. */
+  /** Ağır çekim: dünya boğuklaşır, derin bir uğultu iner; bitince geri açılır. */
   slow(on: boolean): void {
     if (!this.ctx) return;
     this.muffle.frequency.setTargetAtTime(on ? 480 : 20000, this.ctx.currentTime, on ? 0.04 : 0.09);
@@ -115,15 +115,20 @@ export class Sound {
     if (streak >= 3 && s % 2) this.burst('highpass', 6000, 0.035 * g, 0.001, 0.03);
   }
 
-  /** Ayağın havayı yaran savruluşu */
-  swing(): void {
-    if (this.ctx?.state === 'running') this.burst('bandpass', 620, 0.16, 0.09, 0.07);
+  /** Ayağın havayı yaran savruluşu; power 0..1 */
+  swing(power: number): void {
+    if (this.ctx?.state === 'running') this.burst('bandpass', 500 + 700 * power, 0.1 + 0.16 * power, 0.05, 0.06);
   }
 
-  /** Bonus sesi; her bonus bir öncekinden tiz */
-  chime(i: number): void {
+  /** Süre biterken her saniyede bir tık */
+  tick(last: boolean): void {
+    if (this.ctx?.state === 'running') this.tone('square', last ? 1320 : 880, last ? 1320 : 880, 0.05, this.env(0.07, 0.002, 0.07));
+  }
+
+  /** Bonus sesi; her bonus bir öncekinden, uzayan seride her gol öncekinden tiz */
+  chime(i: number, streak = 0): void {
     if (!this.ctx || this.ctx.state !== 'running') return;
-    const f = 523 * 2 ** ([0, 4, 7, 12, 16, 19, 24][Math.min(6, i)]! / 12);
+    const f = 523 * 2 ** ([0, 4, 7, 12, 16, 19, 24][Math.min(6, i)]! / 12) * 2 ** (Math.min(10, streak) / 12);
     this.tone('triangle', f, f, 0.2, this.env(0.12, 0.004, 0.26));
     this.tone('sine', f * 2, f * 2, 0.12, this.env(0.05, 0.004, 0.16));
   }
@@ -169,7 +174,7 @@ export class Sound {
 
   hit(type: EventType, speed: number): void {
     if (!this.ctx || this.ctx.state !== 'running') return;
-    const k = Math.min(1, speed / 26);
+    const k = type === 'kick' ? Math.min(1, 0.45 + Math.max(0, speed - 24) / 25) : Math.min(1, speed / 26);
     switch (type) {
       case 'kick':
         // Dolgun gövde, derinin şaklaması, ardından topun ıslığı

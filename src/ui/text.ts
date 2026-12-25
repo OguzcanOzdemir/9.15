@@ -1,4 +1,4 @@
-import type { BonusId } from '../core/scoring';
+import { nearMiss, type BonusId } from '../core/scoring';
 import type { Setup } from '../physics/setup';
 import type { Outcome } from '../physics/simulate';
 
@@ -18,20 +18,19 @@ const CALLS: Record<Exclude<Outcome, 'goal'>, string> = {
 
 /** Az farkla kaçan topa özel söz */
 export function missCall(o: Exclude<Outcome, 'goal'>, c: { x: number; y: number } | null): string {
-  if (c && ((o === 'wide' && Math.abs(c.x) < 4.3 && c.y < 2.6) || (o === 'over' && c.y < 2.95 && Math.abs(c.x) < 3.7))) return 'Kıl payı!';
-  return CALLS[o];
+  return c && nearMiss(o, c) ? 'Kıl payı!' : CALLS[o];
 }
 
 /** Kaçan atışın ardından bir sonrakini iyileştiren kısa öğüt */
-export function advice(o: Exclude<Outcome, 'goal'>, bent: boolean, low: boolean): string {
-  if (o === 'saved') return bent ? 'Kaleci atladıktan sonra bük' : 'Havada basılı tut, topu ondan kaçır';
-  if (o === 'wall') return low ? 'Hızlı savur, top altından geçsin' : 'Daha yükseğe çiz ya da kavis ver';
-  if (o === 'short') return 'Kaleye kadar çiz';
+export function advice(o: Exclude<Outcome, 'goal'>, power: number, low: boolean): string {
+  if (o === 'saved') return power < 0.45 ? 'Daha hızlı fiske at, kaleci yetişemesin' : 'Köşeyi hedefle';
+  if (o === 'wall') return low ? 'Baraj sıçrarken altından geçir' : 'Başların üstünden çiz ya da kavis ver';
+  if (o === 'short') return 'Kaleye doğru savur';
   return '';
 }
 
 export const BONUS: Record<BonusId, string> = {
-  hedef: 'Tam hedef', doksan: 'Doksan', kose: 'Köşe', alt: 'Baraj altı', direk: 'Direkten içeri', bukme: 'Havada büktü', fuze: 'Füze', falso: 'Falso', uzak: 'Uzak', aci: 'Dar açı',
+  hedef: 'Tam hedef', doksan: 'Doksan', kose: 'Köşe', alt: 'Baraj altı', direk: 'Direkten içeri', parmak: 'Parmak ucundan', sert: 'Sert vuruş', falso: 'Falso', uzak: 'Uzak', aci: 'Dar açı',
 };
 
 const ICON = {

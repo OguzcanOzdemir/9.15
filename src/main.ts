@@ -4,6 +4,7 @@ import { Sound } from './core/audio';
 import { daySeed, Game, type Mode } from './core/game';
 import { BALLS, fillMissions, levelOf, missionOf, trackMissions } from './core/progress';
 import { load, save, today } from './core/storage';
+import { kmh } from './core/scoring';
 import { bindControls } from './input/controls';
 import { Assets } from './scene/assets';
 import { guessQuality } from './scene/quality';
@@ -112,12 +113,13 @@ async function boot(): Promise<void> {
     setup: (s) => {
       world.setSetup(s);
       hud.setup(s, game);
-      world.scoreboard(int(game.total), game.mode === 'sonsuz' ? `${s.index + 1}. FRİKİK` : `PUAN · ${s.index + 1}/10`);
-      sound.whistle();
+      world.scoreboard(int(game.total), game.mode === 'gunluk' ? `PUAN · ${s.index + 1}/10` : `${s.index + 1}. FRİKİK`);
+      // Süreli oyunda düdük her atışta çalmaz, tempoyu bölmesin
+      if (game.mode !== 'sure' || !s.index) sound.whistle();
     },
     shot: (f) => {
       world.shoot(f);
-      sound.swing();
+      sound.swing(f.strike.power);
       if (!saved.drawn) {
         saved.drawn = true;
         save(saved);
@@ -126,7 +128,8 @@ async function boot(): Promise<void> {
     hit: (e, replay) => {
       sound.hit(e.type, replay ? e.speed * 0.55 : e.speed);
       world.impact(e, replay, game.fire);
-      if (!replay) buzz(e.type === 'kick' ? Math.round(10 + e.speed * 0.8) : e.type === 'post' ? 45 : e.type === 'goal' ? [30, 50, 70] : 0);
+      if (e.type === 'kick' && !replay) hud.radar(kmh(game.flight!), game.flight!.strike.power);
+      if (!replay) buzz(e.type === 'kick' ? Math.round(12 + 30 * game.flight!.strike.power) : e.type === 'post' ? 45 : e.type === 'goal' ? [30, 50, 70] : 0);
     },
     result: (r) => {
       const f = r.flight;
@@ -134,10 +137,13 @@ async function boot(): Promise<void> {
       const n = hud.result(r, game);
       if (goal) world.celebrate(r.score.bonuses.some((b) => b.id === 'hedef'));
       else world.cheer(0.2);
-      for (let i = 0; goal && i < n; i++) setTimeout(() => sound.chime(i), 160 + i * 110);
+      for (let i = 0; goal && i < n; i++) setTimeout(() => sound.chime(i, game.streak), 90 + i * 85);
+      if (hud.record(game.total)) {
+        hud.toast('Yeni rekor!', 'Bundan sonrası bonus');
+        sound.fanfare();
+      }
       world.scoreboard(goal ? (r.topCorner ? 'DOKSAN!' : 'GOL!') : int(game.total), goal ? `+${int(r.score.total)} PUAN` : 'PUAN');
       if (f.outcome === 'saved' || (f.outcome === 'wide' && Math.abs(f.crossing?.x ?? 9) < 4.6) || (f.outcome === 'over' && (f.crossing?.y ?? 9) < 3.4)) sound.gasp();
-      if (f.bent > 1) saved.bent = true;
       for (const m of trackMissions(saved.missions, r, game.streak, game.total)) {
         bonusXp += m.xp;
         hud.missionDone(m);
@@ -185,11 +191,11 @@ async function boot(): Promise<void> {
       saved.day = today();
       saved.best.gunluk = 0;
     }
-    hud.begin();
+    hud.begin(saved.best[mode]);
     game.start(mode, mode === 'gunluk' ? daySeed(today()) : undefined);
   };
   click('play', () => start('sonsuz'));
-  click('playOn', () => start('on'));
+  click('playSure', () => start('sure'));
   click('playDay', () => start('gunluk'));
   click('again', () => start(game.mode));
   click('home', toMenu);
@@ -214,7 +220,7 @@ async function boot(): Promise<void> {
   });
   click('ballsClose', () => ballsBox.close());
   click('share', () => {
-    const name = { sonsuz: 'Sonsuz', on: 'On atış', gunluk: `Günün maçı ${new Date().toLocaleDateString('tr-TR')}` }[game.mode];
+    const name = { sonsuz: 'Sonsuz', sure: 'Süreye karşı', gunluk: `Günün maçı ${new Date().toLocaleDateString('tr-TR')}` }[game.mode];
     const marks = game.results.slice(-20).map((r) => (r.flight.outcome !== 'goal' ? '❌' : r.topCorner ? '🎯' : '⚽')).join('');
     const text = `9.15 · ${name}\n${int(game.total)} puan, ${game.goals} gol\n${marks}`;
     const url = location.origin + location.pathname;
@@ -227,7 +233,7 @@ async function boot(): Promise<void> {
   });
   const pause = () => {
     if (game.phase === 'menu' || game.phase === 'over' || blocked()) return;
-    game.bend(false);
+    game.draw(null);
     open(pauseBox);
   };
   click('pause', pause);
@@ -268,7 +274,7 @@ async function boot(): Promise<void> {
   });
 
   let clock = 0;
-  let bending = false;
+  let slow = false;
   const step = (dt: number) => {
     const d = blocked() ? 0 : dt;
     controls(d);
@@ -276,15 +282,15 @@ async function boot(): Promise<void> {
     clock += s;
     world.update(game, d, s, clock);
     hud.frame(game, d);
-    if (bending !== game.bending) {
-      bending = game.bending;
-      sound.slow(bending);
-      if (bending) buzz(12);
+    if (hud.clock(game)) sound.tick(game.clock <= 1);
+    if (slow !== game.dramatic) {
+      slow = game.dramatic;
+      sound.slow(slow);
     }
     const playing = game.phase !== 'menu' && game.phase !== 'over' && !blocked();
     sound.drums(game.streak, playing);
-    // İlk vuruşta ya da oyuncu durakladığında çizmeyi, sonraki uçuşlarda bükmeyi öğretir
-    hud.lesson(game.phase === 'aim' && !game.stroke && (!saved.drawn || game.age > 3.5) ? 'draw' : game.phase === 'flight' && !saved.bent && !bending && game.t < 0.8 && !game.flight!.events.some((e) => e.type === 'goal') ? 'bend' : null);
+    // İlk vuruşta ya da oyuncu durakladığında fiskeyi gösterir
+    hud.lesson(game.phase === 'aim' && !game.armed && (!saved.drawn || game.age > 4));
   };
   // Gölgelendiriciler ilk kareden önce derlenir, oyun başında takılma olmaz
   step(0);

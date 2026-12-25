@@ -5,7 +5,7 @@ import type { Flight } from '../src/physics/simulate';
 
 const at = (x: number, z: number): Setup => ({ ...makeSetup(1, 0), ball: { x, z }, distance: Math.hypot(x, z), view: viewAngle(x, z) });
 const goal = (o: Partial<Flight> = {}): Flight =>
-  ({ setup: at(0, 18), crossing: { x: 0, y: 1.2, t: 1 }, events: [], decided: 1, under: false, bent: 0, age: 0, launchSpeed: 25, shot: { curve: 0 }, ...o }) as Flight;
+  ({ setup: at(0, 18), crossing: { x: 0, y: 1.2, t: 1 }, events: [], decided: 1, under: false, tip: { gap: 9, t: 0 }, age: 0, launchSpeed: 25, strike: { sag: 0 }, ...o }) as Flight;
 const ids = (f: Flight): BonusId[] => scoreGoal(f, 1).bonuses.map((b) => b.id);
 
 describe('puanlama', () => {
@@ -25,7 +25,7 @@ describe('puanlama', () => {
     expect(isTopCorner(2.7, 2.2)).toBe(false);
   });
   it('özel goller ek puan alır', () => {
-    expect(ids(goal({ under: true, bent: 5, launchSpeed: 34 }))).toEqual(expect.arrayContaining(['alt', 'bukme', 'fuze']));
+    expect(ids(goal({ under: true, tip: { gap: 0.1, t: 0.9 }, launchSpeed: 36 }))).toEqual(expect.arrayContaining(['alt', 'parmak', 'sert']));
     const post = { t: 0.9, type: 'post' as const, speed: 9, p: { x: 0, y: 0, z: 0 } };
     expect(ids(goal({ events: [post] }))).toContain('direk');
     expect(ids(goal({ events: [{ ...post, t: 1.4 }] }))).not.toContain('direk');

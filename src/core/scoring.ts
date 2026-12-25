@@ -1,9 +1,9 @@
 import { BALL_R, GOAL_H, GOAL_W } from '../physics/constants';
 import { targetAt } from '../physics/setup';
-import type { Flight } from '../physics/simulate';
+import type { Flight, Outcome } from '../physics/simulate';
 import { clamp } from '../physics/vec';
 
-export type BonusId = 'hedef' | 'doksan' | 'kose' | 'alt' | 'direk' | 'bukme' | 'fuze' | 'falso' | 'uzak' | 'aci';
+export type BonusId = 'hedef' | 'doksan' | 'kose' | 'alt' | 'direk' | 'parmak' | 'sert' | 'falso' | 'uzak' | 'aci';
 
 export interface Bonus {
   id: BonusId;
@@ -23,6 +23,9 @@ export interface Score {
 export const NO_SCORE: Score = { base: 0, bonuses: [], mult: 1, gold: false, total: 0 };
 /** Bu seriden sonra top alev alır */
 export const FIRE = 3;
+/** Sert ve falsolu sayılan vuruşlar: km/s ve m */
+export const HARD_KMH = 120;
+const CURL = 1.1;
 
 const round5 = (x: number) => Math.round(x / 5) * 5;
 export const kmh = (f: Pick<Flight, 'launchSpeed'>): number => Math.round(f.launchSpeed * 3.6);
@@ -39,6 +42,10 @@ export function cornerness(x: number, y: number): number {
 
 /** Doksan: top direğe de üst direğe de iki top boyundan yakın girer. */
 export const isTopCorner = (x: number, y: number): boolean => Math.abs(x) > GOAL_W / 2 - 0.62 && y > GOAL_H - 0.58;
+
+/** Kıl payı kaçtı mı */
+export const nearMiss = (o: Outcome, c: { x: number; y: number }): boolean =>
+  (o === 'wide' && Math.abs(c.x) < 4.2 && c.y < 2.6) || (o === 'over' && c.y < 2.95 && Math.abs(c.x) < 3.7);
 
 /** Topun kenarı hedefe değerse yeter; gezen hedefin o anki yerine bakılır. */
 export function hitsTarget(f: Pick<Flight, 'setup' | 'crossing' | 'age'>): boolean {
@@ -57,9 +64,9 @@ export function scoreGoal(f: Flight, streak: number): Score {
   else if (c) add('kose', round5(100 * clamp(cornerness(c.x, c.y) - 0.3, 0, 1)));
   if (f.under) add('alt', 250);
   if (f.events.some((e) => e.type === 'post' && e.t <= f.decided)) add('direk', 150);
-  if (f.bent > 3) add('bukme', 100);
-  if (Math.abs(f.shot.curve) > 0.55) add('falso', 75);
-  if (kmh(f) >= 115) add('fuze', 75);
+  if (f.tip.gap < 0.16) add('parmak', 75);
+  if (Math.abs(f.strike.sag) > CURL) add('falso', 75);
+  if (kmh(f) >= HARD_KMH) add('sert', 75);
   add('uzak', round5(clamp((f.setup.distance - 20) * 10, 0, 100)));
   // Kaleyi 20 dereceden geniş gören yerler ek puan vermez
   add('aci', round5(clamp((20 - (f.setup.view * 180) / Math.PI) * 8, 0, 80)));

@@ -1,9 +1,10 @@
 import { Vector3, type PerspectiveCamera } from 'three';
 import type { Phase } from '../core/game';
+import { WALL_DIST } from '../physics/constants';
 import type { Setup } from '../physics/setup';
-import { goalDir } from '../physics/shot';
+import { goalDir } from '../physics/strike';
 import type { Flight } from '../physics/simulate';
-import { clamp, smooth } from '../physics/vec';
+import { clamp, lerp, smooth } from '../physics/vec';
 
 const deg = Math.PI / 180;
 const tmp = new Vector3();
@@ -14,12 +15,15 @@ export interface Shot {
   setup: Setup;
   t: number;
   ball: Vector3;
-  bending: boolean;
+  /** Topun kaleye varış süresi */
+  time: number;
+  /** Kıl payı an ağır çekimde */
+  dramatic: boolean;
   /** Gol oldu ve kutlanıyor */
   scored: boolean;
 }
 
-/** Yayın kamerası: nişan, topu kovalayan uçuş, zaman bükme, gol, tekrar ve menü açıları */
+/** Yayın kamerası: nişan, kaleye süzülen uçuş, kıl payı yakın plan, gol, tekrar ve menü açıları */
 export class CameraRig {
   private readonly pos = new Vector3(6, 3, 26);
   private readonly look = new Vector3(0, 1, 0);
@@ -101,18 +105,20 @@ export class CameraRig {
       fov = tall ? clamp((2 * Math.atan(Math.tan(11.6 * deg) / aspect)) / deg, 36, 52) : 32;
       rate = 8;
       if (phase === 'flight') {
-        // Topun peşine takılır; zaman bükülünce iyice yaklaşır
-        const k = smooth(0, 0.48, t);
-        const near = s.bending ? 3 : 5.4;
-        const chase = new Vector3(ball.x - d.x * near, Math.max(1.05, ball.y * 0.72 + (s.bending ? 0.75 : 1.15)), ball.z - d.z * near);
-        chase.z = Math.max(chase.z, s.scored ? 7.4 : 6.2);
-        // Golde kaleye ortadan bakılır; top ve kaleci birlikte görünür
-        if (s.scored) chase.x *= 0.6;
-        p.lerp(chase, k);
-        const aim = new Vector3(clamp(ball.x, -4.5, 4.5) * 0.6, 1.25, 0).lerp(new Vector3(clamp(ball.x, -5.5, 5.5), clamp(ball.y, 0.3, 3.4), Math.max(-1.4, ball.z)), s.scored ? 0.55 : 0.45);
-        l.lerp(aim, k);
-        fov = (tall ? 50 : 38) - (s.bending ? 5 : 0) - (s.scored ? 4 : 0);
-        rate = s.bending ? 7 : 6;
+        // Top parmağın çizdiği izi ekranda izlesin diye önce yerinde durur, sonra arkasından kaleye süzülür.
+        // Barajı geçmez; oyuncuların başının üstünden bakar.
+        const near = s.scored ? (tall ? 14 : 12.5) : s.dramatic ? (tall ? 15 : 13) : tall ? 18.5 : 16.5;
+        const full = setup.distance + back;
+        const k = s.dramatic || s.scored ? 1 : smooth(0.1, 1.05, t / s.time);
+        const dist = Math.max(setup.distance - WALL_DIST + 3.4, lerp(full, near, k));
+        const side = s.scored || s.dramatic ? 0.45 : 1;
+        p.set(-d.x * dist * side + rx * off * (1 - k), high + 0.35 * k, -d.z * dist + rz * off * (1 - k));
+        const bx = clamp(ball.x, -4.2, 4.2);
+        const aim = new Vector3(bx * (s.scored ? 0.6 : s.dramatic ? 0.7 : 0.3), s.scored ? 1.4 : 1.25, 0);
+        l.lerp(aim, smooth(0, 0.9, t / s.time));
+        if (s.dramatic) l.y = lerp(1.25, clamp(ball.y, 0.4, 2.6), 0.6);
+        fov = (tall ? 52 : 34) - (s.dramatic ? (tall ? 14 : 9) : s.scored ? 5 : 0);
+        rate = s.dramatic ? 11 : 9;
       }
     }
     const k = this.cut ? 1 : 1 - Math.exp(-rate * Math.max(0, dt));

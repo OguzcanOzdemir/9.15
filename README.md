@@ -1,6 +1,6 @@
 # 9.15
 
-Telefonda ve bilgisayarda, tarayıcıdan oynanan 3D frikik oyunu. Vuruşunu parmağınla çizersin, top havadayken zamanı yavaşlatıp onu bükersin.
+Telefonda ve bilgisayarda, tarayıcıdan oynanan 3D frikik oyunu. Topu bir parmak fiskesiyle vurursun; top parmağının çizdiği yoldan gider.
 
 Adını, frikikte barajın topa olması gereken en az mesafeden alır: **9,15 metre**.
 
@@ -24,19 +24,20 @@ Aynı ağdaki telefondan denemek için `npm run dev -- --host` ile açılan adre
 
 ## Oynanış
 
-1. **Çiz:** Topa bas, kaleye doğru çiz ve bırak. Top çizginin bittiği yere gider.
-2. **Kavis ver:** Çizgiyi yana açarsan top da aynı yolu izler, barajın etrafından dolanır.
-3. **Savur:** Parmağın topa değince oyuncu ayağını gerer, bıraktığın an vurur. Sertliği bırakırkenki hızın belirler: durup bırakılan çizgi sakin, savrulan çizgi sert gider.
-4. **Zamanı bük:** Top havadayken ekrana basılı tut. Zaman beşte bire iner, parmağını kaydırdığın yöne top bükülür. Kaleci atlayacağı yere topun o anki yoluna bakarak karar verir; sonradan bükülen topa yetişemez. Göstergeyi goller doldurur.
+1. **Fiskeyi at:** Topa bas, kaleye doğru savur ve bırak. Top parmağının kalktığı yere gider.
+2. **Hızlı savur:** Sertliği fiskenin hızı belirler. Ekranda oyalanan vuruş soğur, yavaş topa kaleci yetişir.
+3. **Kavis çiz:** Yana açılan fiske topu da yana açar; top barajın etrafından dolanıp hedefe kıvrılır.
 
-Çizerken topun yolu görünür: sarı kaleyi bulur, turuncu dışarı gider, kırmızı baraja takılır. İlk atışlarda yolun tamamı görünür, zorlaştıkça ucu kaybolur. Kılavuz kalecinin atlayışını hesaba katmaz. Kale çizgisinin önüne çizilen top yerden gider ve sıçrayan barajın altından geçebilir.
+Bırakmakla topun çıkışı arasında 0,07 saniye vardır ve top çıktıktan sonra yapılacak başka hareket yoktur. Çizerken topun yolu görünür, rengi sertliği gösterir: mavi sakin, turuncu sert. Rüzgârı göstermez. Başların üstünden çizilen top barajı her sertlikte aşar. Kalenin dibinde biten çizgi yerden gider ve sıçrayan barajın altından geçebilir. Kaleye varmadan biten hızlı fiske aynı yöne uzatılır.
+
+Direk, doksan, kalecinin parmak ucu ve kıl payı auta giden toplar kendiliğinden ağır çekime girer. Sonuç ekrandayken yapılan dokunuş sıradaki topu getirir ve aynı hareketle vurulabilir.
 
 ### Modlar
 
 | Mod | Kural |
 | --- | --- |
 | Oyna | Üç can, bitene kadar. Art arda beş gol bir can geri verir |
-| On atış | On frikikte en yüksek puan |
+| Süreye karşı | 30 saniyeyle başlar. Her gol süre ekler, eklenen süre giderek azalır. Sonuç gösterilirken saat durur |
 | Günün maçı | O gün herkese aynı on frikik |
 
 Üçüncü atıştan sonra sürprizler gelir: rüzgâr, gezen hedef, altın top, altı kişilik baraj. Her beşinci atışta usta kaleci çıkar.
@@ -45,9 +46,8 @@ Aynı ağdaki telefondan denemek için `npm run dev -- --host` ile açılan adre
 
 | İşlem | Telefon | Bilgisayar |
 | --- | --- | --- |
-| Vuruş | Toptan kaleye çiz | Fareyle çiz veya oklar (nişan), A D (falso), Boşluk (vuruş) |
-| Havada bükme | Basılı tut ve kaydır | Fareyle basılı tut ve sürükle veya oklar |
-| Tekrarı geç | Ekrana dokun | Tıkla veya Boşluk |
+| Vuruş | Toptan kaleye savur ve bırak | Fareyle savur veya oklar (nişan), A D (falso), Boşluk (basılı tut, bırakınca vurur) |
+| Sonucu ve tekrarı geç | Ekrana dokun | Tıkla veya Boşluk |
 | Duraklat | Sağ üstteki düğme | Sağ üstteki düğme veya Esc |
 
 ### Puanlama
@@ -61,8 +61,8 @@ Gol 100 puandır, üstüne bonuslar eklenir ve toplam seri çarpanıyla çarpıl
 | Köşe | En fazla 70 |
 | Barajın altından | 250 |
 | Direkten içeri | 150 |
-| Havada bükme | 100 |
-| Falso, 115 km/s üstü | 75'er |
+| Kalecinin parmak ucundan | 75 |
+| Falso, 120 km/s üstü | 75'er |
 | Uzaklık, dar açı | En fazla 100 ve 80 |
 | Seri | Üst üste her golde çarpan 0,5 artar, en fazla 5 kat; üçüncü golde top alev alır |
 | Altın top | 2 kat |
@@ -77,7 +77,7 @@ Puanlar deneyime dönüşür. Seviye atladıkça yeni toplar açılır, üç gö
 | Görüntü işleme | [postprocessing](https://github.com/pmndrs/postprocessing) | Parlama, ton eşleme ve oyuna özel mercek az geçişte birleşir |
 | Dil | TypeScript | Fizik ve oyun durumunda hataları erken yakalar |
 | Geliştirme | [Vite](https://vite.dev) | Hızlı geliştirme sunucusu ve statik çıktı |
-| Fizik | Oyuna özel top simülasyonu | Falsoyu doğrudan ayarlayabilmek için |
+| Fizik | Oyuna özel vuruş motoru ve çarpışmalar | Top parmağın çizdiği yolu izlesin diye |
 | Arayüz | HTML ve CSS | Her ekran boyutunda net yazı ve düğmeler |
 | Kayıt | `localStorage` | Rekor için sunucu gerekmez |
 
@@ -85,14 +85,11 @@ Puanlar deneyime dönüşür. Seviye atladıkça yeni toplar açılır, üç gö
 
 ### Top fiziği
 
-Uçuş sırasında topa üç kuvvet etki eder:
+Vuruşun beş sayısı vardır: kale düzleminde varacağı yer (x, y), kavis, kavisin yeri ve sertlik. Fiske bu sayılara `src/input/stroke.ts` içinde çevrilir.
 
-- **Yer çekimi**
-- **Hava direnci:** Hızın karesiyle artar ve topu yavaşlatır
-- **Magnus kuvveti:** Dönen topu yana veya aşağı büker
-- **Falso desteği:** Gerçekte sert vuruşta falso az görünür. Top, çizilen kavisi izlesin diye uçuş süresine göre ek bir yana çekiş alır
+Top ilk çarpmaya ya da kale çizgisine kadar bu sayılardan üretilen bir yolu izler (`src/physics/strike.ts`). Yol kuvvetlerden değil doğrudan çizgiden doğar, bu yüzden top hep hedeflenen yere varır ve kavis sert vuruşta kaybolmaz. Hava direnci, yay ve rüzgâr payı bu yolun içindedir.
 
-Simülasyon sabit zaman adımıyla çalışır. Böylece aynı vuruş 60 Hz ve 120 Hz ekranda aynı sonucu verir. Direk, baraj, kaleci, zemin ve file çarpışmaları ayrıca hesaplanır. Çizilen noktaya giden yön ve çıkış açısı Newton yöntemiyle bulunur (`src/physics/shot.ts`). Uçuş oyun sırasında adım adım ilerler, havada verilen falso bu adımlara eklenir (`src/physics/simulate.ts`).
+Çarpmadan sonrası fiziğe kalır: yer çekimi, hava direnci, Magnus kuvveti ve direk, baraj, kaleci, zemin, file çarpışmaları. Simülasyon sabit adımla çalışır (`src/physics/simulate.ts`), aynı vuruş 60 Hz ve 120 Hz ekranda aynı sonucu verir. Atışın tamamı vuruş anında hesaplanır; ekran, ağır çekim ve tekrar bu kaydı oynatır.
 
 ### Saha ölçüleri
 
@@ -110,7 +107,7 @@ Sahnede 1 birim 1 metredir.
 
 - Fiziksel tabanlı malzemeler (PBR), HDR işleme hattı, parlama ve ACES ton eşleme
 - Projektörlü gece maçı: ışık huzmeleri, birden çok gölge, şehir ışıkları
-- Hız bulanıklığı, renk saçılması ve zaman bükülünce soğuyan renkler
+- Hız bulanıklığı, renk saçılması ve ağır çekimde soğuyan renkler
 - Üç katlı kapalı çanak stat: dolu tribünler, taraftar pankartları, meşaleler, Meksika dalgası, localar, kat kuşaklarında ve çatı halkasında LED ekranlar, skor ekranları
 - Top izi, alev, kıvılcım, çim ve konfeti parçacıkları
 - Biçme şeritli, yakında tek tek görünen çimler
@@ -138,7 +135,7 @@ Derlenen oyunun tamamı yaklaşık 5,7 MB'dir, yani ilk yükleme iki hedefin de 
 - [x] **3. Rakip:** Baraj, kaleci ve çarpışmalar
 - [x] **4. Oyun döngüsü:** 10 atış, puanlama, rekor, sonuç ekranı
 - [x] **5. Görsellik:** Modeller, animasyonlar, ışık, çim, file, ses
-- [x] **6. Oynanış:** Çizerek vuruş, zaman bükme, sonsuz mod, günlük maç, görevler, gece maçı
+- [x] **6. Oynanış:** Fiskeyle vuruş, sonsuz mod, süreye karşı, günlük maç, görevler, gece maçı
 - [ ] **7. Yayın:** Mobil performans, gerçek cihaz testleri, web yayını
 - [ ] **Sonra:** Mağaza paketleri (Capacitor)
 - [ ] **Sonra:** Karşılıklı online mod
@@ -165,7 +162,7 @@ tests/         Fizik ve puanlama testleri
 tools/         Modelleri, klipleri ve dokuları üreten betikler
 ```
 
-`physics` klasörü Three.js'e bağımlı değildir. Böylece ayrı test edilir ve ileride online modda sunucuda da çalıştırılabilir. Bir atışın tamamı vuruş anında hesaplanır; ekran ve tekrar yalnızca bu kaydı oynatır.
+`physics` klasörü Three.js'e bağımlı değildir. Böylece ayrı test edilir ve ileride online modda sunucuda da çalıştırılabilir.
 
 `tools/` yalnızca varlıkları yeniden üretmek için gerekir; oyunu çalıştırmak veya derlemek için kullanılmaz.
 

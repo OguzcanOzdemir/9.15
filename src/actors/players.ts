@@ -89,7 +89,7 @@ export class Kicker {
 
   /** Nişan sırasında: parmak topa değince topa girer ve ayağını gerer, çizim bitene dek öyle süzülür. */
   aim(armed: boolean, dt: number, clock: number): void {
-    this.wind += ((armed ? 1 : 0) - this.wind) * (1 - Math.exp(-dt * (armed ? 9 : 6)));
+    this.wind += ((armed ? 1 : 0) - this.wind) * (1 - Math.exp(-dt * (armed ? 24 : 6)));
     if (this.wind < 0.01) return this.idle(clock);
     this.pose(this.cocked(clock), clock, false);
   }
@@ -183,7 +183,7 @@ export class WallMan {
       const air = (jump.landing! - jump.takeoff!) / FPS;
       const f = a < 0 ? jump.takeoff! + a * FPS * 1.15 : a < JUMP_TIME ? jump.takeoff! + (a / JUMP_TIME) * air * FPS : jump.landing! + (a - JUMP_TIME) * FPS;
       clips.sample('jump', f, temp);
-      const w = smooth(-0.35 - TAKEOFF, -0.12 - TAKEOFF, a) * (1 - smooth(JUMP_TIME + 0.45, JUMP_TIME + 0.8, a));
+      const w = smooth(-RUNUP, 0.05, t) * (1 - smooth(JUMP_TIME + 0.45, JUMP_TIME + 0.8, a));
       const h = jumpHeight(s, t);
       if (a >= 0 && a < JUMP_TIME) temp.root.y = 0.95 * temp.scale + h;
       temp.root.x = rig.root.x;

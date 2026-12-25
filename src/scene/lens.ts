@@ -1,7 +1,7 @@
 import { BlendFunction, Effect, EffectAttribute } from 'postprocessing';
 import { Uniform, Vector2 } from 'three';
 
-/** Oyunun merceği: hız bulanıklığı, renk saçılması, zaman bükme tonu, kenar karartma ve gren tek geçişte. */
+/** Oyunun merceği: hız bulanıklığı, renk saçılması, ağır çekim tonu, kenar karartma ve gren tek geçişte. */
 export class LensEffect extends Effect {
   constructor() {
     super(
@@ -24,7 +24,7 @@ export class LensEffect extends Effect {
           }
           c = s / 6.;
         }
-        // Zaman bükülürken renkler çekilir, dünya soğuk maviye döner
+        // Ağır çekimde renkler çekilir, dünya soğuk maviye döner
         float l = dot(c, vec3(.2126, .7152, .0722));
         c = mix(c, mix(vec3(l), c, .45) * vec3(.62, .88, 1.28), uFocus * .85);
         // Gölgeler laciverte, ışıklar ılığa kayar
