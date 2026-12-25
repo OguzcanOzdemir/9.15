@@ -110,7 +110,7 @@ export class World {
     this.goal.net.reset();
     this.at.p = { x: s.ball.x, y: BALL_R, z: s.ball.z };
     this.spinRest.setFromAxisAngle(new Vector3(0.4, 0.8, 0.45).normalize(), (s.seed % 628) / 100);
-    this.hypeTo = 0.08;
+    this.hypeTo = 0.16;
     this.party = 0;
     this.rig.snap();
   }
@@ -118,7 +118,7 @@ export class World {
   shoot(f: Flight): void {
     this.flight = f;
     this.yaw = f.shot.yaw;
-    this.hypeTo = 0.3;
+    this.hypeTo = 0.45;
   }
 
   startReplay(f: Flight): void {
@@ -188,6 +188,9 @@ export class World {
     const scored = !!f && f.outcome === 'goal' && t > f.decided;
     if (f && t > -RUNUP) this.kicker.update(t, clock, scored || phase === 'replay');
     else this.kicker.idle(clock);
+    // Kamera topun peşine takılırken vuranın içinden geçmez
+    const k = this.kicker.c.group;
+    k.visible = !f || t < 0.12 || Math.hypot(eye.x - k.position.x, eye.z - k.position.z) > 5;
     const pre = f ? t : -9;
     for (const w of this.wall) w.update(pre, clock, ball.position, eye);
     // Kaleci nereye atlayacağına uçuş sırasında karar verir
@@ -195,7 +198,7 @@ export class World {
     this.keeper.update(pre, clock, ball.position);
     this.goal.net.update(sdt, p);
 
-    this.guide.update(phase === 'aim' ? game.preview : null, game.stroke?.power ?? 0, setup.skill, clock, eye);
+    this.guide.update(phase === 'aim' ? game.preview : null, game.stroke?.power ?? 0, clock, eye);
     this.target.update(clock, f ? f.age + t : game.age);
     const fire = game.fire || (phase === 'replay' && game.streak > FIRE);
     this.trail.update(f, t, fire, clock, eye);

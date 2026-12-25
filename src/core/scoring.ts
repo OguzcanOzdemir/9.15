@@ -37,7 +37,8 @@ export function cornerness(x: number, y: number): number {
   return Math.max(top, low * 0.7);
 }
 
-export const isTopCorner = (x: number, y: number): boolean => Math.abs(x) > GOAL_W / 2 - 0.95 && y > GOAL_H - 0.8;
+/** Doksan: top direğe de üst direğe de iki top boyundan yakın girer. */
+export const isTopCorner = (x: number, y: number): boolean => Math.abs(x) > GOAL_W / 2 - 0.62 && y > GOAL_H - 0.58;
 
 /** Topun kenarı hedefe değerse yeter; gezen hedefin o anki yerine bakılır. */
 export function hitsTarget(f: Pick<Flight, 'setup' | 'crossing' | 'age'>): boolean {

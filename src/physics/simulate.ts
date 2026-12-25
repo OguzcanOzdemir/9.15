@@ -274,6 +274,7 @@ export class FlightSim {
       const off = sub(b.p, mix(k.handL, k.handR, 0.5));
       if (len(off) >= 0.36) continue;
       this.caught = scale(off, 0.6);
+      f.keeper = { ...f.keeper, caught: t };
       b.v = v3();
       this.emit(t, 'catch', 1);
       this.decide('saved', t, 2.6);

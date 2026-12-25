@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { curveOf, powerFor, readStroke, type Point } from '../src/input/stroke';
+import { curveOf, EVEN, powerFor, readStroke, type Point } from '../src/input/stroke';
 
 /** (100, 600)'den (100, 300)'e, ortada bulge piksel sağa açılan çizgi */
 const line = (bulge: number, ms = 300): Point[] =>
@@ -14,14 +14,15 @@ describe('çizgiyi okuma', () => {
     expect(curveOf(line(25))).toBeLessThan(0.5);
     expect(curveOf(line(6))).toBeCloseTo(0);
   });
-  it('hızlı çizgi sert vurur', () => {
+  it('bir hamlede savrulan çizgi sert vurur, oyalanmak gücü değiştirmez', () => {
     expect(powerFor(120)).toBe(1);
-    expect(powerFor(500)).toBeGreaterThan(powerFor(800));
-    expect(powerFor(3000)).toBe(0);
+    expect(powerFor(300)).toBeGreaterThan(EVEN);
+    expect(powerFor(600)).toBe(EVEN);
+    expect(powerFor(9000)).toBe(EVEN);
   });
   it('basıp beklemek gücü düşürmez', () => {
     const wait = [{ x: 100, y: 600, t: 0 }, ...line(0).map((p) => ({ ...p, t: p.t + 5000 }))];
-    expect(readStroke(wait, 5300, flat)!.power).toBeGreaterThan(0.7);
+    expect(readStroke(wait, 5300, flat)!.power).toBeGreaterThan(EVEN);
   });
   it('kısa, aşağı doğru ya da boşa giden çizgi vuruş değildir', () => {
     expect(readStroke(line(0).slice(0, 2), 20, flat)).toBeNull();

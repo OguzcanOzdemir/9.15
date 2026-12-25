@@ -2,7 +2,7 @@ import type { Game } from '../core/game';
 import type { Stroke } from '../physics/shot';
 import { clamp } from '../physics/vec';
 import type { World } from '../scene/world';
-import { readStroke, type Point } from './stroke';
+import { EVEN, readStroke, type Point } from './stroke';
 
 export interface ControlHooks {
   /** Tarayıcının ses için beklediği ilk kullanıcı hareketi */
@@ -59,12 +59,12 @@ export function bindControls(game: Game, world: World, on: ControlHooks): (dt: n
   canvas.addEventListener('pointercancel', end);
   document.addEventListener('contextmenu', (e) => e.preventDefault());
 
-  // Klavye: oklar nişan, A D falso, Boşluk güç; havada oklar topu büker
+  // Klavye: oklar nişan, A D falso, Boşluk vurur, basılı tutulursa sertleşir; havada oklar topu büker
   const keys = new Set<string>();
   let aim: { x: number; y: number; curve: number } | null = null;
   let charge = -1;
   let seen = game.setup;
-  const typed = (): Stroke | null => aim && { ...aim, power: charge < 0 ? 0.6 : Math.abs(((charge / 0.8 + 1) % 2) - 1) };
+  const typed = (): Stroke | null => aim && { ...aim, power: EVEN + (1 - EVEN) * clamp((charge - 0.2) / 0.5, 0, 1) };
   const own = (code: string) => code === 'Space' || code.startsWith('Arrow') || code === 'KeyA' || code === 'KeyD';
   addEventListener('keydown', (e) => {
     if (on.blocked() || e.metaKey || e.ctrlKey || e.altKey || !own(e.code)) return;

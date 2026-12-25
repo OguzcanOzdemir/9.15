@@ -31,7 +31,17 @@
       <p id="coachText"></p>
     </div>
 
-    <div class="meter" id="power" aria-hidden="true"><span>Güç</span><i></i><b id="powerText"></b></div>
+    <div class="scope" id="scope" aria-hidden="true">
+      <svg viewBox="-4.5 -3.05 9 3.35">
+        <path class="mesh" id="scopeNet" />
+        <path class="frame" d="M-3.72 0V-2.5H3.72V0" />
+        <path class="turf" d="M-4.5 .04H4.5" />
+        <circle class="ring" id="scopeTarget" />
+        <g class="man" id="scopeKeeper"><circle cy="-1.62" r=".17" /><path d="M0-1.4V-.75M-.52-.95L0-1.32L.52-.95M-.26 0L0-.75L.26 0" /></g>
+        <circle class="spot" id="scopeBall" r=".2" />
+      </svg>
+      <p id="scopeText"></p>
+    </div>
     <div class="meter focus" id="focus" aria-hidden="true"><span>Zaman bükme</span><i></i></div>
 
     <div class="call" id="call" role="status" aria-live="polite" hidden>
@@ -104,14 +114,14 @@
     <dialog id="helpBox">
       <h2>Nasıl oynanır</h2>
       <ol class="how">
-        <li><b>Çiz</b><span>Topa bas, kaleye doğru çiz ve bırak. Top, çizginin bittiği yere gider.</span></li>
+        <li><b>Çiz ve bırak</b><span>Parmağını toptan kaleye sürükle. Top, bıraktığın yere gider. Yukarıdaki küçük kale nereye gireceğini gösterir.</span></li>
         <li><b>Kavis ver</b><span>Çizgiyi yana aç, top aynı yolu izleyip barajın etrafından dolansın.</span></li>
-        <li><b>Hızlan</b><span>Hızlı çizersen sert gider. Oyalanırsan güç düşer, kaleci yetişir.</span></li>
+        <li><b>Rengi izle</b><span>Sarı yol gol olur, kırmızı baraja çarpar, turuncu dışarı gider. Acele etme, güç kendiliğinden ayarlanır. Tek hamlede hızla savurursan sert vurur.</span></li>
         <li><b>Zamanı bük</b><span>Top havadayken ekrana basılı tut. Zaman yavaşlar, parmağını kaydırdığın yöne top bükülür. Kaleci atladıktan sonra bükersen yetişemez.</span></li>
       </ol>
       <p>Üst üste goller puanı 5 kata kadar çarpar, üçüncü golde top alev alır. Oyna modunda üç canın var; art arda beş gol bir can geri verir.</p>
       <p>Yere çizilen sert vuruş, sıçrayan barajın altından geçebilir.</p>
-      <p class="keys">Klavye: <kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd> nişan, <kbd>A</kbd> <kbd>D</kbd> falso, <kbd>Boşluk</kbd> basılı tut ve bırak. Havada oklar topu büker.</p>
+      <p class="keys">Klavye: <kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd> nişan, <kbd>A</kbd> <kbd>D</kbd> falso, <kbd>Boşluk</kbd> vurur, basılı tutarsan sertleşir. Havada oklar topu büker.</p>
       <button class="go" id="helpClose"><b>Tamam</b></button>
     </dialog>
 

@@ -132,7 +132,7 @@ async function boot(): Promise<void> {
       const goal = f.outcome === 'goal';
       const n = hud.result(r, game);
       if (goal) world.celebrate(r.score.bonuses.some((b) => b.id === 'hedef'));
-      else world.cheer(0.12);
+      else world.cheer(0.2);
       for (let i = 0; goal && i < n; i++) setTimeout(() => sound.chime(i), 160 + i * 110);
       world.scoreboard(goal ? (r.topCorner ? 'DOKSAN!' : 'GOL!') : int(game.total), goal ? `+${int(r.score.total)} PUAN` : 'PUAN');
       if (f.outcome === 'saved' || (f.outcome === 'wide' && Math.abs(f.crossing?.x ?? 9) < 4.6) || (f.outcome === 'over' && (f.crossing?.y ?? 9) < 3.4)) sound.gasp();
@@ -282,8 +282,8 @@ async function boot(): Promise<void> {
     }
     const playing = game.phase !== 'menu' && game.phase !== 'over' && !blocked();
     sound.drums(game.streak, playing);
-    // İlk vuruşta çizmeyi, sonraki uçuşlarda bükmeyi öğretir
-    hud.lesson(game.phase === 'aim' && !saved.drawn && !game.stroke ? 'draw' : game.phase === 'flight' && !saved.bent && !bending && game.t < 0.8 && !game.flight!.events.some((e) => e.type === 'goal') ? 'bend' : null);
+    // İlk vuruşta ya da oyuncu durakladığında çizmeyi, sonraki uçuşlarda bükmeyi öğretir
+    hud.lesson(game.phase === 'aim' && !game.stroke && (!saved.drawn || game.age > 3.5) ? 'draw' : game.phase === 'flight' && !saved.bent && !bending && game.t < 0.8 && !game.flight!.events.some((e) => e.type === 'goal') ? 'bend' : null);
   };
   // Gölgelendiriciler ilk kareden önce derlenir, oyun başında takılma olmaz
   step(0);

@@ -26,10 +26,10 @@ Aynı ağdaki telefondan denemek için `npm run dev -- --host` ile açılan adre
 
 1. **Çiz:** Topa bas, kaleye doğru çiz ve bırak. Top çizginin bittiği yere gider.
 2. **Kavis ver:** Çizgiyi yana açarsan top da aynı yolu izler, barajın etrafından dolanır.
-3. **Hızlan:** Çizginin süresi güçtür. Hızlı çizilen sert gider, oyalanan yumuşar.
+3. **Acele etme:** Güç kendiliğinden ayarlanır, yavaş çizmek vuruşu zayıflatmaz. Tek hamlede hızla savrulan çizgi topu sertleştirir.
 4. **Zamanı bük:** Top havadayken ekrana basılı tut. Zaman beşte bire iner, parmağını kaydırdığın yöne top bükülür. Kaleci atlayacağı yere topun o anki yoluna bakarak karar verir; sonradan bükülen topa yetişemez. Göstergeyi goller doldurur.
 
-Çizerken topun yolu görünür: sarı kaleyi bulur, turuncu dışarı gider, kırmızı baraja takılır. Kılavuz kaleciyi hesaba katmaz, zorlaştıkça kısalır. Kale çizgisinin önüne çizilen top yerden gider ve sıçrayan barajın altından geçebilir.
+Çizerken topun yolu görünür: sarı kaleyi bulur, turuncu dışarı gider, kırmızı baraja takılır. Yukarıda açılan küçük kale topun gireceği yeri, hedefi ve kaleciyi yakından gösterir. Kılavuz kalecinin atlayışını hesaba katmaz. Kale çizgisinin önüne çizilen top yerden gider ve sıçrayan barajın altından geçebilir.
 
 ### Modlar
 
@@ -45,7 +45,7 @@ Aynı ağdaki telefondan denemek için `npm run dev -- --host` ile açılan adre
 
 | İşlem | Telefon | Bilgisayar |
 | --- | --- | --- |
-| Vuruş | Toptan kaleye çiz | Fareyle çiz veya oklar (nişan), A D (falso), Boşluk (güç) |
+| Vuruş | Toptan kaleye çiz | Fareyle çiz veya oklar (nişan), A D (falso), Boşluk (vuruş) |
 | Havada bükme | Basılı tut ve kaydır | Fareyle basılı tut ve sürükle veya oklar |
 | Tekrarı geç | Ekrana dokun | Tıkla veya Boşluk |
 | Duraklat | Sağ üstteki düğme | Sağ üstteki düğme veya Esc |
@@ -57,7 +57,7 @@ Gol 100 puandır, üstüne bonuslar eklenir ve toplam seri çarpanıyla çarpıl
 | Bonus | Puan |
 | --- | --- |
 | Hedef | 150, gezen hedef 250 |
-| Doksan | 200 |
+| Doksan (iki direğe de en çok 60 cm) | 200 |
 | Köşe | En fazla 70 |
 | Barajın altından | 250 |
 | Direkten içeri | 150 |
@@ -111,7 +111,7 @@ Sahnede 1 birim 1 metredir.
 - Fiziksel tabanlı malzemeler (PBR), HDR işleme hattı, parlama ve ACES ton eşleme
 - Projektörlü gece maçı: ışık huzmeleri, birden çok gölge, şehir ışıkları
 - Hız bulanıklığı, renk saçılması ve zaman bükülünce soğuyan renkler
-- Telefon flaşları yanan tribünler, kayan LED panolar ve canlı skor tabelası
+- Üç katlı kapalı çanak stat: dolu tribünler, Meksika dalgası, localar, kat kuşaklarında ve çatı halkasında LED ekranlar, skor ekranları
 - Top izi, alev, kıvılcım, çim ve konfeti parçacıkları
 - Biçme şeritli, yakında tek tek görünen çimler
 - Topun çarpmasıyla dalgalanan file
@@ -158,7 +158,7 @@ src/
   scene/       Saha, kale, ışık ve kamera
   actors/      Oyuncu, baraj ve kaleci
   input/       Dokunma, fare ve klavye
-  ui/          Skor, güç göstergesi ve menüler
+  ui/          Skor, kale yakın planı ve menüler
   fonts/       Yazı tipleri
 tests/         Fizik ve puanlama testleri
 tools/         Modelleri, klipleri ve dokuları üreten betikler

@@ -1,5 +1,5 @@
 import {
-  CanvasTexture, Color, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, NoColorSpace, PlaneGeometry, ShaderMaterial, UniformsLib, UniformsUtils, type Vector3,
+  CanvasTexture, Color, InstancedBufferAttribute, Group, InstancedBufferGeometry, Mesh, NoColorSpace, PlaneGeometry, ShaderMaterial, Sphere, UniformsLib, UniformsUtils, Vector3, type IUniform,
 } from 'three';
 import { makeRng } from '../physics/rng';
 
@@ -8,6 +8,10 @@ export interface Seat {
   /** Projektör ışığı 0..1 */
   sun: number;
   side: 'home' | 'away';
+  /** Çanağın çevresindeki yeri 0..1; Meksika dalgası bununla ilerler */
+  around: number;
+  /** Kale arkasında hep ayakta zıplayan tribün */
+  ultra: boolean;
 }
 
 const COLS = 8;
@@ -118,13 +122,20 @@ function atlas(): CanvasTexture {
   return t;
 }
 
-const HOME = ['#1796b8', '#12708f', '#3fc4e6', '#ffffff', '#eef4f8', '#d8ff3e'];
+const HOME = ['#ffffff', '#f3f6fa', '#e4eaf2', '#ffffff', '#1f55c4', '#d8ff3e'];
 const AWAY = ['#ff6a3d', '#f2502b', '#ff8a5c', '#ffffff', '#fbeee6', '#3a3f4a'];
 const PLAIN = ['#5b8fd6', '#f2c14b', '#e8eef2', '#d8637a', '#7fb069', '#38507a', '#f7a072', '#b9c6d3', '#ffffff', '#8d6cab'];
 
-/** Tek çizimde bütün seyirciler */
-export function makeCrowd(seats: Seat[]): Mesh {
+/** Seyirciler, görünmeyen bölümü çizilmesin diye dilim dilim */
+export function makeCrowd(sectors: Seat[][]): { group: Group; uniforms: Record<string, IUniform> } {
   const r = makeRng(1905);
+  const mat = material();
+  const group = new Group();
+  for (const s of sectors) if (s.length) group.add(sector(s, r, mat));
+  return { group, uniforms: mat.uniforms };
+}
+
+function sector(seats: Seat[], r: () => number, mat: ShaderMaterial): Mesh {
   const n = seats.length;
   const geo = new InstancedBufferGeometry();
   const quad = new PlaneGeometry(0.74, 1.11).translate(0, 0.52, 0);
@@ -133,36 +144,49 @@ export function makeCrowd(seats: Seat[]): Mesh {
   geo.setAttribute('uv', quad.getAttribute('uv'));
   const at = new Float32Array(n * 4);
   const col = new Float32Array(n * 3);
-  const rnd = new Float32Array(n * 2);
+  const rnd = new Float32Array(n * 4);
   const c = new Color();
   seats.forEach((s, i) => {
     at.set([s.p.x, s.p.y, s.p.z, s.sun], i * 4);
     const pal = r() < 0.36 ? PLAIN : s.side === 'home' ? HOME : AWAY;
     c.set(pal[Math.floor(r() * pal.length)]!).multiplyScalar(0.86 + r() * 0.18);
     col.set([c.r, c.g, c.b], i * 3);
-    rnd.set([r(), r()], i * 2);
+    rnd.set([r(), r(), s.around, s.ultra ? 1 : 0], i * 4);
   });
   geo.setAttribute('seat', new InstancedBufferAttribute(at, 4));
   geo.setAttribute('tint', new InstancedBufferAttribute(col, 3));
-  geo.setAttribute('rnd', new InstancedBufferAttribute(rnd, 2));
+  geo.setAttribute('rnd', new InstancedBufferAttribute(rnd, 4));
   geo.instanceCount = n;
+  geo.boundingSphere = new Sphere().setFromPoints(seats.map((s) => s.p));
+  geo.boundingSphere.radius += 2;
+  return new Mesh(geo, mat);
+}
+
+function material(): ShaderMaterial {
   const mat = new ShaderMaterial({
     uniforms: UniformsUtils.merge([UniformsLib.fog, { uTime: { value: 0 }, uHype: { value: 0 }, uMap: { value: null } }]),
     fog: true,
     alphaToCoverage: true,
     vertexShader: /* glsl */ `
-      attribute vec4 seat; attribute vec3 tint; attribute vec2 rnd;
+      attribute vec4 seat; attribute vec3 tint; attribute vec4 rnd;
       uniform float uTime, uHype;
       varying vec2 vUv, vCell; varying vec3 vTint; varying vec2 vRnd; varying float vSun; varying float vY;
       #include <fog_pars_vertex>
       void main(){ vCell = uv;
-        vTint = tint; vRnd = rnd; vSun = seat.w; vY = uv.y;
-        float up = step(rnd.y, uHype * 1.05 - .02); // coşku arttıkça daha çok kişi ayağa kalkar
-        float hop = abs(sin(uTime * (5. + rnd.x * 2.5) + rnd.y * 40.));
-        vec3 wp = seat.xyz; wp.y += up * (.24 + .2 * hop * uHype);
+        vTint = tint; vRnd = rnd.xy; vSun = seat.w; vY = uv.y;
+        // Coşku arttıkça daha çok kişi ayağa kalkar; kale arkası hep ayaktadır ve birlikte zıplar
+        float fan = rnd.w * step(fract(rnd.x * 3.1), .8);
+        float up = max(step(rnd.y, uHype * 1.05), fan);
+        float hop = mix(abs(sin(uTime * (5. + rnd.x * 2.5) + rnd.y * 40.)) * (.3 + uHype), abs(sin(uTime * 4.4 + rnd.x * .5)), fan);
+        // Çanağı dolaşan Meksika dalgası
+        float d = fract(rnd.z - uTime * .05 + (rnd.x - .5) * .006);
+        float wave = smoothstep(0., .022, d) * smoothstep(.075, .03, d) * (1. - fan);
+        up = max(up, step(.35, wave));
+        // Ayağa kalkanın yalnızca üstü yükselir, beli sırada kalır
+        vec3 wp = seat.xyz; wp.y += max(up * (.2 + .22 * hop), wave * .42) * step(.3, uv.y) - .16;
         vec4 mvPosition = viewMatrix * vec4(wp, 1.);
         float flip = fract(rnd.y * 31.7) < .5 ? -1. : 1.;
-        mvPosition.x += position.x * (.93 + rnd.x * .16) + sin(uTime * .9 + rnd.x * 30.) * .025 * uv.y;
+        mvPosition.x += position.x * (.93 + rnd.x * .16) + sin(uTime * (.9 + rnd.y) + rnd.x * 30.) * .05 * uv.y;
         mvPosition.y += position.y * (.9 + fract(rnd.y * 7.9) * .18);
         float cell = floor(fract(rnd.x * 13.7) * ${COLS}.);
         vec2 q = vec2(flip < 0. ? 1. - uv.x : uv.x, uv.y);
@@ -184,7 +208,7 @@ export function makeCrowd(seats: Seat[]): Mesh {
         vec3 hair = mix(vec3(.025,.02,.018), vec3(.30,.17,.07), pow(fract(vRnd.y * 5.3), 2.5));
         vec3 c = vTint * m.r + skin * m.g + hair * m.b;
         // Projektör ışığı aşağıda güçlü, yukarıda sönük; alt taraf öndeki sıranın gölgesinde kalır
-        vec3 light = mix(vec3(.018,.030,.075), vec3(.27,.31,.42), vSun * vSun);
+        vec3 light = mix(vec3(.03,.045,.09), vec3(.31,.345,.43), vSun * vSun);
         c *= light * (.45 + .55 * smoothstep(.12, .6, vY));
         // Telefon flaşları: coşkuyla çoğalır
         float beat = floor(uTime * 7. + vRnd.x * 91.);
@@ -199,7 +223,5 @@ export function makeCrowd(seats: Seat[]): Mesh {
       }`,
   });
   mat.uniforms.uMap!.value = atlas();
-  const m = new Mesh(geo, mat);
-  m.frustumCulled = false;
-  return m;
+  return mat;
 }

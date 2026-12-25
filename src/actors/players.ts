@@ -62,6 +62,25 @@ export class Kicker {
     rig.apply();
   }
 
+  /** Hareket yakalamanın üstüne gerçek bir şutun geriniş ve savruluşu eklenir. */
+  private swing(t: number): void {
+    const { rig } = this.c;
+    const back = smooth(-0.2, -0.09, t) * (1 - smooth(-0.07, -0.015, t));
+    const through = smooth(0.0, 0.13, t) * (1 - smooth(0.24, 0.6, t));
+    if (back < 0.01 && through < 0.01) return;
+    const X = V(1, 0, 0);
+    // Gövde önce geriye yaylanır, sonra topun üstüne kapanır ve kalça döner
+    rig.turn('spine', X, -0.22 * back + 0.2 * through);
+    rig.turn('hips', Y, -0.18 * back + 0.3 * through);
+    const hip = rig.pos[Rig.id('upperLegR')]!;
+    if (back > 0) rig.limb('leg', 'R', V(hip.x - 0.12, 0.62, hip.z - 0.62), V(-0.1, -0.2, 1), back * 0.75);
+    if (through > 0) rig.limb('leg', 'R', V(hip.x + 0.2, 0.55, hip.z + 0.84), V(0, 0.8, 1), through * 0.85);
+    // Karşı kol dengelemek için açılır
+    const arm = rig.pos[Rig.id('upperArmL')]!;
+    const k = Math.max(back, through * 0.8);
+    rig.limb('arm', 'L', V(arm.x + 0.46, arm.y + 0.08 + 0.1 * back, arm.z - 0.12 * back + 0.3 * through), V(0.3, -0.6, -0.6), k);
+  }
+
   /** t: temasa göre zaman (negatif = koşu) */
   update(t: number, clock: number, happy: boolean): void {
     const { rig, temp, clips } = this.c;
@@ -77,6 +96,7 @@ export class Kicker {
         rig.blend(temp, w);
       }
       rig.fk();
+      this.swing(t);
       if (t > 0.45) lookAt(rig, V(0, 1.5, 20), smooth(0.45, 0.8, t) * 0.8);
       rig.apply();
       return;
@@ -182,63 +202,108 @@ export class Keeper {
 
   update(t: number, clock: number, ball: Vector3): void {
     const { rig, clips } = this.c;
-    const k = this.plan && keeperPose(this.plan, t);
-    const active = this.plan ? smooth(this.plan.react - 0.06, this.plan.react + 0.14, t) : 0;
+    const plan = this.plan;
+    const k = plan && keeperPose(plan, t);
+    const active = plan ? smooth(plan.react - 0.06, plan.react + 0.1, t) : 0;
     const { x, z } = this.home;
-    // Hazır duruş: parmak uçlarında yaylanır
+    // Hazır duruş: çizgide sağa sola adımlar, vuruş anında küçük bir sıçrayışla yere basar
     clips.sample('ready', 80, rig);
-    const bob = Math.sin(clock * 5.2) * 0.018 + Math.sin(clock * 2.1) * 0.012;
-    const sway = Math.sin(clock * 1.7) * 0.05;
-    rig.root.set(x + sway, HIP_READY - 0.02 + bob, z);
+    const calm = 1 - smooth(-0.35, 0.02, t);
+    const pace = clock * 2.6;
+    const sway = Math.sin(pace) * 0.2 * calm;
+    const bob = Math.abs(Math.cos(pace * 2)) * 0.035 * calm + Math.sin(clock * 2.1) * 0.01;
+    const hop = Math.sin(Math.PI * clamp((t + 0.06) / 0.24, 0, 1));
+    const low = 0.07 * smooth(0.08, 0.24, t) * (1 - active);
+    rig.root.set(x + sway, HIP_READY - 0.02 + bob + hop * 0.09 - low, z);
     rig.fk();
     const ground = 0.095;
-    const plant = { L: V(x + 0.34, ground, z + 0.02), R: V(x - 0.34, ground, z + 0.02) };
-    const restHands = { L: V(x + sway + 0.42, 0.98 + bob, z + 0.42), R: V(x + sway - 0.42, 0.98 + bob, z + 0.42) };
+    // Adım atan ayak yerden kalkar
+    const step = { L: Math.max(0, Math.cos(pace)) * 0.09 * calm, R: Math.max(0, -Math.cos(pace)) * 0.09 * calm };
+    const wide = 0.34 + 0.05 * hop;
+    const plant = {
+      L: V(x + sway * 1.05 + wide, ground + step.L + hop * 0.07, z + 0.02),
+      R: V(x + sway * 1.05 - wide, ground + step.R + hop * 0.07, z + 0.02),
+    };
+    const handY = 0.98 + bob + hop * 0.12 - low;
+    const restHands = { L: V(x + sway + 0.42, handY, z + 0.42), R: V(x + sway - 0.42, handY, z + 0.42) };
+    // Havada geçen zamanın oranı ve kalkış
+    const s = plan && k!.side !== 0 ? clamp((t - plan.react) / Math.max(0.12, plan.arrive - plan.react), 0, 1) : 0;
+    const rise = k ? k.rise : 0;
 
     if (k && active > 0) {
       const lean = new Quaternion().setFromAxisAngle(V(0, 0, 1), -k.side * k.tilt);
-      // Uzandıkça gövde doğrulur, göğüs topa döner
-      const open = new Quaternion().setFromAxisAngle(Y, k.side * 0.35 * k.reach);
-      const crouch = new Quaternion().setFromAxisAngle(V(1, 0, 0), 0.35 * (1 - k.reach));
+      // Uzandıkça göğüs topa döner; yere değince omzunun üstünden hafifçe yuvarlanır
+      const open = new Quaternion().setFromAxisAngle(Y, k.side * (0.35 * k.reach - 0.75 * k.down * (1 - smooth(0.4, 1, rise))));
+      const bent = k.side === 0 ? 0.35 * (1 - k.reach) : 0.35 * (1 - k.reach) + 0.55 * Math.sin(Math.PI * smooth(0, 0.95, rise));
+      const crouch = new Quaternion().setFromAxisAngle(V(1, 0, 0), bent);
       const want = lean.multiply(open).multiply(crouch);
       rig.root.lerp(V(k.hip.x, k.hip.y, k.hip.z), active);
       rig.local[0]!.slerp(want, active);
+      // Gövde önce dalış yönüne yay gibi gerilir, yere değince toplanır
+      const arch = k.side * (-0.1 * k.reach * (1 - k.down) + 0.1 * k.down * (1 - rise));
+      const curl = 0.16 * k.down * (1 - rise);
       for (const b of ['spine', 'chest', 'upperChest', 'neck']) {
         const q = rig.local[Rig.id(b)]!;
-        q.slerp(new Quaternion().setFromAxisAngle(V(0, 0, 1), -k.side * 0.09 * k.reach * (1 - k.down)), active * k.reach);
+        q.slerp(new Quaternion().setFromAxisAngle(V(0, 0, 1), arch).multiply(new Quaternion().setFromAxisAngle(V(1, 0, 0), curl)), active * Math.max(k.reach, k.down));
       }
       rig.fk();
     }
     const up = V(0, 1, 0).applyQuaternion(rig.world[0]!);
     const right = V(1, 0, 0).applyQuaternion(rig.world[0]!);
+    const front = V(0, 0, 1).applyQuaternion(rig.world[0]!);
     const hip = rig.pos[0]!;
-    // Bacaklar: iten ayak yerde kalır, sonra gövdenin arkasından gelir
-    for (const s of ['L', 'R'] as const) {
-      const sg = s === 'L' ? 1 : -1;
-      const target = plant[s].clone();
+    for (const s2 of ['L', 'R'] as const) {
+      const sg = s2 === 'L' ? 1 : -1;
+      const target = plant[s2].clone();
       let pole = V(sg * 0.35, 0.1, 1);
+      let flat = 1;
       if (k && k.side !== 0) {
         const outer = sg === k.side; // dalış yönündeki bacak
-        const trail = hip.clone().addScaledVector(up, outer ? -0.52 : -0.84).addScaledVector(right, sg * 0.14);
-        trail.z += outer ? 0.22 : -0.12;
-        trail.y = Math.max(0.1, trail.y);
-        const leave = outer ? smooth(0.15, 0.5, k.reach) : smooth(0.62, 0.98, k.reach);
-        target.lerp(trail, leave * active);
-        pole = V(sg * 0.2, 0.1, 1).lerp(V(k.side * 0.5, 0.4, 0.9), leave);
+        if (outer) {
+          // İtiş adımı: dış ayak dalış yönüne açılır
+          const o = smooth(0, 0.3, s);
+          target.x += k.side * 0.32 * o;
+          target.y += Math.sin(Math.PI * o) * 0.07;
+        }
+        // Havada alttaki diz karna çekilir, üstteki bacak makas gibi açılır; yerde ikisi de bükülüp toplanır
+        const d = k.down;
+        const swing = Math.sin(Math.PI * smooth(0.45, 1, s)) * (1 - d);
+        const fly = hip.clone()
+          .addScaledVector(up, outer ? -0.5 - 0.12 * d : -0.86 + 0.16 * d)
+          .addScaledVector(right, sg * (outer ? 0.1 : 0.16 + 0.2 * swing) * (1 - 0.6 * d))
+          .addScaledVector(front, outer ? 0.26 - 0.06 * d : -0.16 * (1 - d) + 0.12 * d);
+        fly.y = Math.max(0.09, fly.y);
+        const leave = outer ? smooth(0.34, 0.62, s) : smooth(0.46, 0.8, s);
+        target.lerp(fly, leave * active);
+        pole = V(sg * 0.2, 0.1, 1).lerp(front.clone().addScaledVector(up, 0.35), leave);
+        flat = 1 - leave;
+        if (rise > 0) {
+          // Kalkarken önce dış ayak öne basar, arkasından öteki gelir
+          const r = outer ? smooth(0.05, 0.45, rise) : smooth(0.4, 0.95, rise);
+          const spot = V(hip.x + sg * 0.27, ground, hip.z + (outer ? 0.22 : -0.12 + 0.2 * r));
+          target.lerp(spot, r);
+          target.y += Math.sin(Math.PI * r) * 0.05;
+          pole.lerp(V(sg * 0.3, 0.1, 1), r);
+          flat = Math.max(flat, r);
+        }
       } else if (k) {
         target.x += (hip.x - x) * 0.85 * active;
+        target.y += Math.max(0, hip.y - HIP_READY) * active;
       }
-      rig.limb('leg', s, target, pole);
+      rig.limb('leg', s2, target, pole);
       // Ayak tabanı yere paralel
-      const foot = Rig.id('foot' + s);
+      const foot = Rig.id('foot' + s2);
       const level = new Quaternion().setFromAxisAngle(Y, sg * 0.35);
-      const flat = k && k.side !== 0 ? 1 - smooth(0.4, 0.9, k.reach) * active : 1;
       rig.setWorld(foot, rig.world[foot]!.clone().slerp(level, flat));
       rig.fk(foot);
-      const hand = restHands[s];
-      if (k) hand.lerp(s === 'L' ? V(k.handR.x, k.handR.y, k.handR.z) : V(k.handL.x, k.handL.y, k.handL.z), active);
-      rig.limb('arm', s, hand, V(sg * 0.7, -0.6, -0.3));
-      this.palm(s, k ? k.reach * active : 0);
+      const hand = restHands[s2];
+      if (k) {
+        hand.lerp(s2 === 'L' ? V(k.handR.x, k.handR.y, k.handR.z) : V(k.handL.x, k.handL.y, k.handL.z), active);
+        // Kollar uzanmadan önce aşağıdan hız alır
+        if (k.side !== 0) hand.y -= 0.22 * Math.sin(Math.PI * smooth(0, 0.6, s));
+      }
+      rig.limb('arm', s2, hand, V(sg * 0.7, -0.6, -0.3));
+      this.palm(s2, k ? k.reach * active * (1 - rise) : 0);
     }
     lookAt(rig, ball, 0.9);
     rig.apply();

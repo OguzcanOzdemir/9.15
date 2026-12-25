@@ -10,11 +10,13 @@ export interface Point {
 
 /** Bundan kısa çizgi vuruş sayılmaz, piksel */
 export const MIN_LENGTH = 36;
-const QUICK = 150;
-const LAZY = 1000;
+/** Her vuruşun olağan gücü */
+export const EVEN = 0.62;
+const QUICK = 220;
+const CALM = 420;
 
-/** Çizginin süresinden güç: hızlı çizen sert vurur, oyalanan yumuşatır. */
-export const powerFor = (ms: number): number => clamp(1 - (ms - QUICK) / (LAZY - QUICK), 0, 1);
+/** Olağan güç hep yeterlidir ve çizerken değişmez; yalnızca bir hamlede savrulan çizgi topu sertleştirir. */
+export const powerFor = (ms: number): number => EVEN + (1 - EVEN) * clamp(1 - (ms - QUICK) / (CALM - QUICK), 0, 1);
 
 /** Çizginin kavisi: iki ucunu birleştiren doğrudan en çok saptığı yer, boyuna oranla. Sağa kavis artıdır. */
 export function curveOf(pts: Point[]): number {
@@ -47,7 +49,7 @@ export function readStroke(pts: Point[], now: number, target: (x: number, y: num
   if (a.y - b.y < MIN_LENGTH) return null;
   const g = target(b.x, b.y);
   if (!g) return null;
-  // Süre parmak kıpırdayınca başlar; basıp düşünmek gücü düşürmez
+  // Süre parmak kıpırdayınca başlar; basıp düşünmek savruluşu bozmaz
   const from = pts.find((p) => Math.hypot(p.x - a.x, p.y - a.y) > 10)?.t ?? now;
   return { x: Math.sign(g.x) * ease(Math.abs(g.x), 3.4), y: ease(g.y, 2.2), curve: curveOf(pts), power: powerFor(now - from) };
 }

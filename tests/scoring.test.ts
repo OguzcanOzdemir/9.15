@@ -19,6 +19,10 @@ describe('puanlama', () => {
     expect(cornerness(-3.4, 0.15)).toBeGreaterThan(cornerness(0, 1.2));
     expect(isTopCorner(-3.4, 2.2)).toBe(true);
     expect(isTopCorner(0, 2.2)).toBe(false);
+    // Köşeye yalnızca yaklaşan gol doksan sayılmaz
+    expect(isTopCorner(2.8, 1.75)).toBe(false);
+    expect(isTopCorner(3.4, 1.6)).toBe(false);
+    expect(isTopCorner(2.7, 2.2)).toBe(false);
   });
   it('özel goller ek puan alır', () => {
     expect(ids(goal({ under: true, bent: 5, launchSpeed: 34 }))).toEqual(expect.arrayContaining(['alt', 'bukme', 'fuze']));

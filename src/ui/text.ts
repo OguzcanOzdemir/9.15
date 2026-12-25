@@ -1,4 +1,6 @@
-import type { BonusId } from '../core/scoring';
+import { isTopCorner, type BonusId } from '../core/scoring';
+import { GOAL_H } from '../physics/constants';
+import type { Preview } from '../physics/predict';
 import type { Setup } from '../physics/setup';
 import type { Outcome } from '../physics/simulate';
 
@@ -22,11 +24,20 @@ export function missCall(o: Exclude<Outcome, 'goal'>, c: { x: number; y: number 
   return CALLS[o];
 }
 
+/** Çizerken bu vuruşun ne olacağını söyler */
+export function aimHint(end: Preview['end'], at: { x: number; y: number }, target: { x: number; y: number; r: number }, keeper: number): string {
+  if (end === 'wall') return 'Baraja çarpar';
+  if (end === 'miss') return at.y > GOAL_H - 0.1 ? 'Üstten dışarı' : 'Yandan dışarı';
+  if (Math.hypot(at.x - target.x, at.y - target.y) < target.r) return 'Tam hedefe';
+  if (isTopCorner(at.x, at.y)) return 'Tam doksana';
+  return Math.abs(at.x - keeper) < 1.1 ? 'Kalecinin üstüne' : 'Gol yolu açık';
+}
+
 /** Kaçan atışın ardından bir sonrakini iyileştiren kısa öğüt */
 export function advice(o: Exclude<Outcome, 'goal'>, bent: boolean, low: boolean): string {
   if (o === 'saved') return bent ? 'Kaleci atladıktan sonra bük' : 'Havada basılı tut, topu ondan kaçır';
-  if (o === 'wall') return low ? 'Baraj sıçrarken daha sert vur' : 'Daha yükseğe çiz ya da kavis ver';
-  if (o === 'short') return 'Daha hızlı çiz';
+  if (o === 'wall') return low ? 'Tek hamlede savur, top altından geçsin' : 'Daha yükseğe çiz ya da kavis ver';
+  if (o === 'short') return 'Kaleye kadar çiz';
   return '';
 }
 

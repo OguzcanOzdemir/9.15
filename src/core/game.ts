@@ -29,7 +29,7 @@ export interface GameEvents {
   over: () => void;
 }
 
-export const RUNUP = 0.42;
+export const RUNUP = 0.58;
 export const LIVES = 3;
 export const REPLAY_SPEED = 0.5;
 /** Havada bükerken zamanın hızı */

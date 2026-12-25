@@ -76,16 +76,27 @@ body:not([data-phase='aim']) .twist { opacity: 0; }
 @keyframes trace { from { stroke-dashoffset: 1; opacity: .9; } 70% { stroke-dashoffset: 0; opacity: .9; } to { stroke-dashoffset: 0; opacity: 0; } }
 @keyframes follow { from { offset-distance: 0%; } 70% { offset-distance: 100%; opacity: 1; } to { offset-distance: 100%; opacity: 0; } }
 
+/* Kalenin yakın planı: çizerken topun nereye gireceği */
+.scope { --c: var(--volt); position: absolute; left: 50%; top: calc(var(--t) + 52px); translate: -50% 0; width: min(64vw, 270px); padding: 6px 8px 8px; border-radius: 14px; background: #060b18d9; text-align: center; pointer-events: none; opacity: 0; transition: opacity .12s; }
+.scope svg { display: block; width: 100%; }
+.scope path, .scope .ring { fill: none; stroke: #fff; stroke-width: .12; stroke-linecap: round; stroke-linejoin: round; }
+.scope .mesh { stroke: #ffffff2e; stroke-width: .03; }
+.scope .turf { stroke: #3fae62; stroke-width: .08; }
+.scope .ring { stroke: #ff5b7a; stroke-width: .09; }
+.scope .man path { stroke: #ff7a1a; stroke-width: .24; }
+.scope .man circle { fill: #ffb27a; }
+.scope .spot { fill: var(--c); stroke: #060b18; stroke-width: .06; }
+.scope p { margin: 3px 0 0; color: var(--c); font-weight: 750; font-size: 16px; line-height: 1.2; }
+.scope[data-end='miss'] { --c: #ffb13d; }
+.scope[data-end='wall'] { --c: #ff6b74; }
+body[data-draw] .scope { opacity: 1; }
+body[data-draw] .twist { opacity: 0; }
+
 /* Göstergeler */
 .meter { --v: 0; position: absolute; left: 50%; bottom: var(--b); translate: -50% 0; width: min(74vw, 330px); display: flex; align-items: center; gap: 11px; font-size: 14px; font-weight: 700; color: #e3eaf5; pointer-events: none; transition: opacity .15s; text-shadow: 0 1px 6px #000; }
 .meter span { white-space: nowrap; }
 .meter i { flex: 1; height: 8px; border-radius: 9px; background: #ffffff26; overflow: hidden; }
 .meter i::before { content: ''; display: block; height: 100%; border-radius: 9px; background: var(--sky); transform-origin: left; transform: scaleX(var(--v)); }
-.meter b { font: 850 24px/1 var(--tall); color: var(--ink); min-width: 1.4em; text-align: right; font-variant-numeric: tabular-nums; }
-#power { opacity: 0; }
-#power i { height: 12px; }
-#power i::before { background: linear-gradient(90deg, var(--sky), var(--volt) 55%, var(--ember)); transform: none; clip-path: inset(0 calc(100% - var(--v) * 100%) 0 0 round 9px); }
-body[data-draw] #power { opacity: 1; }
 body[data-draw] #focus { opacity: 0; }
 body[data-bend] #focus { color: #fff; width: min(84vw, 420px); }
 body[data-bend] #focus i { height: 13px; box-shadow: 0 0 24px #29d3ff80; }
@@ -179,12 +190,13 @@ kbd { font: 700 13px var(--text); background: #ffffff1f; border-radius: 5px; pad
 
 /* Yatay telefon ve bilgisayar */
 @media (min-aspect-ratio: 1/1) {
-  .twist { left: var(--l); translate: none; top: calc(var(--t) + 74px); }
+  .twist, .scope { left: var(--l); translate: none; top: calc(var(--t) + 74px); }
   .menu { padding-left: max(var(--l), 5vw); padding-right: max(var(--r), 2vw); }
   .title { align-self: center; margin: 0; }
   .title h1 { font-size: clamp(120px, 36vh, 330px); }
 }
 @media (max-height: 480px) {
+  .scope { left: var(--l); translate: none; top: calc(var(--t) + 62px); width: 210px; }
   .title h1 { font-size: 120px; }
   .title h1 + p { font-size: 22px; }
   .menu { grid-template: auto 1fr / 1fr minmax(300px, 420px); column-gap: 24px; }

@@ -2,8 +2,8 @@ import { LIVES, type Game, type Phase, type ShotResult } from '../core/game';
 import { BALLS, levelOf, missionOf, type MissionSpec } from '../core/progress';
 import { FIRE, kmh, multFor } from '../core/scoring';
 import type { Saved } from '../core/storage';
-import { SHOTS_PER_GAME, type Setup } from '../physics/setup';
-import { advice, BONUS, dec, int, missCall, twistBadge } from './text';
+import { SHOTS_PER_GAME, targetAt, type Setup } from '../physics/setup';
+import { advice, aimHint, BONUS, dec, int, missCall, twistBadge } from './text';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const all = (q: string) => document.querySelectorAll<HTMLElement>(q);
@@ -23,6 +23,13 @@ export type Lesson = 'draw' | 'bend' | null;
 export class Hud {
   private shownTotal = 0;
   private last = '';
+
+  constructor() {
+    let d = '';
+    for (let x = -3.6; x < 3.7; x += 0.4) d += `M${x.toFixed(1)} 0V-2.44`;
+    for (let y = 0.4; y < 2.4; y += 0.4) d += `M-3.66 ${-y.toFixed(1)}H3.66`;
+    $('scopeNet').setAttribute('d', d);
+  }
 
   phase(p: Phase): void {
     document.body.dataset.phase = p;
@@ -195,6 +202,29 @@ export class Hud {
     );
   }
 
+  /** Çizerken kalenin yakın planı: top, hedef, kaleci ve ne olacağının sözü */
+  private scope(game: Game): void {
+    const { preview, setup } = game;
+    const p = preview!;
+    const s = game.stroke!;
+    const end = p.path[p.path.length - 1]!;
+    // Baraja takılan top kaleye varmaz; nişan alınan yer gösterilir
+    const at = p.end === 'wall' ? s : end;
+    const g = targetAt(setup, game.age);
+    const move = (id: string, x: number, y: number) => {
+      const e = $(id);
+      e.setAttribute('cx', x.toFixed(2));
+      e.setAttribute('cy', (-y).toFixed(2));
+      return e;
+    };
+    move('scopeBall', Math.max(-4.3, Math.min(4.3, at.x)), Math.max(0.12, Math.min(2.9, at.y)));
+    move('scopeTarget', g.x, g.y).setAttribute('r', String(g.r));
+    $('scopeKeeper').setAttribute('transform', `translate(${setup.keeper.x.toFixed(2)} 0)`);
+    $('scope').dataset.end = p.end;
+    const text = aimHint(p.end, at, g, setup.keeper.x);
+    if ($('scopeText').textContent !== text) $('scopeText').textContent = text;
+  }
+
   frame(game: Game, dt: number): void {
     // Puan akarak artar
     if (this.shownTotal !== game.total) {
@@ -202,17 +232,14 @@ export class Hud {
       this.shownTotal = d < 3 ? game.total : this.shownTotal + Math.ceil(d * (1 - Math.exp(-dt * 7)));
       $('total').textContent = int(this.shownTotal);
     } else if (game.total === 0) $('total').textContent = '0';
-    const p = game.phase === 'aim' ? (game.stroke?.power ?? -1) : -1;
-    const key = `${p.toFixed(2)}|${game.focus.toFixed(3)}|${game.bending}`;
+    const drawing = game.phase === 'aim' && !!game.stroke && !!game.preview;
+    if (drawing) this.scope(game);
+    const key = `${drawing}|${game.focus.toFixed(3)}|${game.bending}`;
     if (key === this.last) return;
     this.last = key;
     const body = document.body;
-    body.toggleAttribute('data-draw', p >= 0);
+    body.toggleAttribute('data-draw', drawing);
     body.toggleAttribute('data-bend', game.bending);
-    if (p >= 0) {
-      $('power').style.setProperty('--v', p.toFixed(2));
-      $('powerText').textContent = String(Math.round(p * 100));
-    }
     $('focus').style.setProperty('--v', game.focus.toFixed(3));
   }
 }
