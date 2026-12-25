@@ -1,0 +1,138 @@
+# 9.15
+
+Telefonda ve bilgisayarda, tarayıcıdan oynanan gerçekçi 3D frikik oyunu.
+
+Adını, frikikte barajın topa olması gereken en az mesafeden alır: **9,15 metre**. 2000'lerin tarayıcı frikik oyunlarından esinlenir: topu sürüklemezsin, neresine ve ne sertlikte vuracağını seçersin.
+
+> **Durum:** Planlama aşamasında. Henüz oynanabilir sürüm yok; aşağıdakiler hedeflenen tasarımdır.
+
+## Kapsam
+
+| İlk sürümde var | Sonraya bırakıldı |
+| --- | --- |
+| Tek kişilik mod | Karşılıklı online mod |
+| Skor ve cihazda saklanan rekor | Üyelik ve sıralama tablosu |
+| Mobil ve masaüstü tarayıcı | App Store ve Google Play paketleri |
+| Gerçekçi saha, ışık ve top fiziği | Tribün, karakter ve takım seçimi |
+
+## Oynanış
+
+Bir oyun 10 frikikten oluşur. Her atışta topun yeri, barajın dizilişi ve kalecinin konumu değişir.
+
+1. **Yön:** Nişanı kaleye göre ayarla.
+2. **Temas noktası:** Ekrandaki büyük topun üzerinde vuracağın yeri seç.
+3. **Güç:** Düğmeye basılı tut, istediğin sertlikte bırak.
+
+| Temas noktası | Sonuç |
+| --- | --- |
+| Alt | Top yükselir, barajı aşar |
+| Üst | Top alçaktan gider |
+| Sol | Top sağa falso alır |
+| Sağ | Top sola falso alır |
+| Orta | Düz ve sert şut |
+
+### Kontroller
+
+| İşlem | Telefon | Bilgisayar |
+| --- | --- | --- |
+| Yön | Sahada parmağını kaydır | Fareyle sürükle veya ← → |
+| Temas noktası | Topa dokun | Topa tıkla |
+| Güç | Düğmeye basılı tut, bırak | Boşluk tuşuna basılı tut, bırak |
+
+### Puanlama
+
+Gol olmayan atış 0 puandır. Golün puanı zorluğuna göre artar:
+
+- **Mesafe:** Kaleden uzaklaştıkça
+- **Açı:** Kaleyi gören açı daraldıkça
+- **İsabet:** Top köşelere, özellikle doksana yaklaştıkça
+- **Seri:** Üst üste gol attıkça
+
+Kesin değerler oynanış denemelerinde belirlenecek.
+
+## Teknoloji
+
+| Alan | Seçim | Neden |
+| --- | --- | --- |
+| 3D | [Three.js](https://threejs.org), WebGL 2 | Tek kodla telefon ve bilgisayarda çalışır |
+| Dil | TypeScript | Fizik ve oyun durumunda hataları erken yakalar |
+| Geliştirme | [Vite](https://vite.dev) | Hızlı geliştirme sunucusu ve statik çıktı |
+| Fizik | Oyuna özel top simülasyonu | Falsoyu doğrudan ayarlayabilmek için |
+| Arayüz | HTML ve CSS | Her ekran boyutunda net yazı ve düğmeler |
+| Kayıt | `localStorage` | Rekor için sunucu gerekmez |
+
+İlk sürüm sunucu gerektirmez; statik dosya olarak yayınlanabilir.
+
+### Top fiziği
+
+Uçuş sırasında topa üç kuvvet etki eder:
+
+- **Yer çekimi**
+- **Hava direnci:** Hızın karesiyle artar ve topu yavaşlatır
+- **Magnus kuvveti:** Dönen topu yana veya aşağı büker, yani falsoyu oluşturur
+
+Simülasyon sabit zaman adımıyla çalışır. Böylece aynı vuruş 60 Hz ve 120 Hz ekranda aynı sonucu verir. Direk, baraj, kaleci, zemin ve file çarpışmaları ayrıca hesaplanır.
+
+### Saha ölçüleri
+
+Sahnede 1 birim 1 metredir.
+
+| Öğe | Ölçü |
+| --- | --- |
+| Kale | 7,32 × 2,44 m |
+| Baraj mesafesi | 9,15 m |
+| Ceza sahası | 40,32 × 16,5 m |
+| Penaltı noktası | 11 m |
+| Top çevresi | 68-70 cm |
+
+## Gerçekçi görüntü
+
+- Fiziksel tabanlı malzemeler (PBR) ve HDR ortam ışığı
+- Gece maçı: projektör ışığı ve yumuşak gölgeler
+- Biçme şeritli, yakında tek tek görünen çimler
+- Topun çarpmasıyla dalgalanan file
+- Hareket yakalama animasyonlu oyuncu, baraj ve kaleci
+- Golden sonra ağır çekim tekrar
+- Vuruş, direk, file ve seyirci sesleri
+
+### Performans hedefleri
+
+| | Telefon | Bilgisayar |
+| --- | --- | --- |
+| Kare hızı | Orta seviye cihazda 60 FPS, en az 30 FPS | 60 FPS |
+| İlk yükleme | En fazla 15 MB | En fazla 30 MB |
+
+Çim yoğunluğu, gölge ve çözünürlük cihazın gücüne göre otomatik ayarlanır. Modeller glTF, dokular KTX2 biçiminde sıkıştırılır. Ekran hem dikey hem yatay kullanımı destekler.
+
+## Yol haritası
+
+- [ ] **1. Temel:** Vite ve Three.js kurulumu, saha, kale, kamera
+- [ ] **2. Vuruş:** Yön, temas noktası, güç, top fiziği ve falso
+- [ ] **3. Rakip:** Baraj, kaleci ve çarpışmalar
+- [ ] **4. Oyun döngüsü:** 10 atış, puanlama, rekor, sonuç ekranı
+- [ ] **5. Görsellik:** Modeller, animasyonlar, ışık, çim, file, ses
+- [ ] **6. Yayın:** Mobil performans, gerçek cihaz testleri, web yayını
+- [ ] **Sonra:** Mağaza paketleri (Capacitor)
+- [ ] **Sonra:** Karşılıklı online mod
+
+Görsellik bilerek beşinci sırada: önce vuruş hissi basit modellerle oturmalı.
+
+## Planlanan klasör yapısı
+
+```text
+public/        Modeller, dokular ve sesler
+src/
+  core/        Oyun döngüsü ve atış durumları
+  physics/     Top uçuşu ve çarpışmalar
+  scene/       Saha, kale, ışık ve kamera
+  actors/      Oyuncu, baraj ve kaleci
+  input/       Dokunma, fare ve klavye
+  ui/          Skor, güç göstergesi ve menüler
+tests/         Fizik ve puanlama testleri
+```
+
+`physics` klasörü Three.js'e bağımlı olmayacak. Böylece ayrı test edilebilir ve ileride online modda sunucuda da çalıştırılabilir.
+
+## İçerik kuralı
+
+Oyunda gerçek kulüp, sponsor, futbolcu veya spiker adı, logosu ve sesi kullanılmaz. Dışarıdan alınan her model, doku ve sesin kaynağı ve lisansı repoda belirtilir.
