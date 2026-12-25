@@ -4,7 +4,9 @@ Telefonda ve bilgisayarda, tarayıcıdan oynanan gerçekçi 3D frikik oyunu.
 
 Adını, frikikte barajın topa olması gereken en az mesafeden alır: **9,15 metre**. 2000'lerin tarayıcı frikik oyunlarından esinlenir: topu sürüklemezsin, neresine ve ne sertlikte vuracağını seçersin.
 
-> **Durum:** İlk sürüm oynanabilir durumda. Gerçek telefonlarda kare hızı denemesi ve web yayını henüz yapılmadı.
+**[Oyna](https://oguzcanozdemir.github.io/9.15/)**
+
+> **Durum:** İlk sürüm oynanabilir durumda. Gerçek telefonlarda kare hızı denemesi henüz yapılmadı.
 
 ## Çalıştırma
 
