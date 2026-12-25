@@ -41,16 +41,16 @@ export interface KeeperPose {
 
 export const HIP_READY = 0.82;
 const BODY = 1.12; // kalçadan uzanmış ellere
-const REACH_MAX = 3.05;
+const REACH_MAX = 2.9;
 
 /** Kalecinin T saniyede elleriyle gidebileceği yatay uzaklık */
-export const reachIn = (T: number): number => Math.min(REACH_MAX, 0.7 + 4.5 * Math.max(0, T - 0.14));
+export const reachIn = (T: number): number => Math.min(REACH_MAX, 0.65 + 4.2 * Math.max(0, T - 0.14));
 
 export function planKeeper(setup: Setup, c: Crossing | null, r: Rng): KeeperPlan {
   const home = setup.keeper;
   // İlk atışlarda kaleci daha geç ve daha kısa uzanır, sona doğru ustalaşır
   const ease = 1 - 0.8 * (setup.index / (SHOTS_PER_GAME - 1));
-  const react = range(r, 0.24, 0.34) + 0.2 * ease;
+  const react = range(r, 0.27, 0.39) + 0.2 * ease;
   const errX = gauss(r) * 0.16;
   const errY = gauss(r) * 0.12;
   const fooled = range(r, 0, 0.32);

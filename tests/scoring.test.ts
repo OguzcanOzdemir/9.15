@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cornerness, isTopCorner, scoreGoal } from '../src/core/scoring';
+import { cornerness, hitsTarget, isTopCorner, scoreGoal } from '../src/core/scoring';
 import { makeSetup, viewAngle } from '../src/physics/setup';
 
 const at = (x: number, z: number) => ({ ...makeSetup(1, 0), ball: { x, z }, distance: Math.hypot(x, z), view: viewAngle(x, z) });
@@ -23,5 +23,11 @@ describe('puanlama', () => {
     expect(t(1).streak).toBe(1);
     expect(t(3).total).toBeGreaterThan(t(2).total);
     expect(t(10).streak).toBe(2);
+  });
+  it('hedeften geçen gol 100 puan ekler', () => {
+    const setup = makeSetup(3, 4);
+    const { x, y, r } = setup.target;
+    expect(scoreGoal({ setup, crossing: { x, y, t: 1 } }, 1).target).toBe(100);
+    expect(hitsTarget({ setup, crossing: { x: x + r + 0.2, y, t: 1 } })).toBe(false);
   });
 });

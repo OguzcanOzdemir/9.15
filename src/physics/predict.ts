@@ -41,8 +41,8 @@ export interface PowerZone {
   to: number;
 }
 
-const FIRST = 0.15;
-const STEPS = 34;
+const FIRST = 0.25;
+const STEPS = 30;
 
 /** Bu yön ve temas noktasıyla topu kaleye gönderen en geniş güç aralığı */
 export function powerZone(setup: Setup, aim: Omit<ShotInput, 'power'>): PowerZone | null {
@@ -64,6 +64,6 @@ export function powerZone(setup: Setup, aim: Omit<ShotInput, 'power'>): PowerZon
 /** Yeni atışta nişan, barajın kapatmadığı yarıya bakar. */
 export function openYaw(setup: Setup): number {
   const { x, z } = setup.ball;
-  const tx = -setup.wallSide * 2;
+  const tx = -setup.wallSide * 2.5;
   return Math.atan2(tx - x, z) - Math.atan2(-x, z);
 }

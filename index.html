@@ -31,16 +31,14 @@
     </header>
     <p class="range" id="range"></p>
 
+    <p class="streak" id="streak" hidden></p>
+
     <section class="pad" id="pad" aria-label="Vuruş">
-      <div class="contact">
-        <div class="ball" id="ball" role="group" aria-label="Temas noktası. Topun üzerinde dokun ya da W A S D tuşlarını kullan.">
-          <i id="dot"></i>
-        </div>
-        <p id="effect"></p>
+      <p class="hint" id="hint">Basılı tut</p>
+      <div class="power" id="power" role="group" aria-label="Topa bas ve basılı tut, kaydırarak yönlendir, bırakınca vurur. Klavyede yön okları, W A S D ve Boşluk.">
+        <div class="ball" id="ball"><i id="dot"></i></div>
       </div>
-      <button class="power" id="power" aria-label="Vur: basılı tut, bırak">
-        <span><b id="pct">Vur</b><small id="hint">basılı tut</small></span>
-      </button>
+      <p class="effect" id="effect"></p>
     </section>
 
     <div class="tip" id="tip" hidden></div>
@@ -84,10 +82,11 @@
     <dialog id="helpBox">
       <h2>Nasıl oynanır</h2>
       <ol class="how">
-        <li><b>Yön</b><span>Sahada parmağını kaydır. Klavyede <kbd>←</kbd> <kbd>→</kbd></span></li>
-        <li><b>Temas noktası</b><span>Büyük topta vuracağın yere dokun. Klavyede <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span></li>
-        <li><b>Güç</b><span>Vur düğmesine basılı tut, gösterge yeşil bölgedeyken bırak. Klavyede <kbd>Boşluk</kbd></span></li>
+        <li><b>Bas</b><span>Büyük topta vuracağın yere bas ve basılı tut. Klavyede <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> ve <kbd>Boşluk</kbd></span></li>
+        <li><b>Kaydır</b><span>Parmağını kaldırmadan sağa sola kaydırıp yönünü ver. Klavyede <kbd>←</kbd> <kbd>→</kbd></span></li>
+        <li><b>Bırak</b><span>Gösterge yeşil bölgedeyken bırak, top gitsin.</span></li>
       </ol>
+      <p>Kaledeki kırmızı beyaz hedeften geçen gol fazladan 100 puan getirir.</p>
       <p>Noktalar topun yolunu gösterir: beyaz kaleyi bulur, turuncu dışarı gider, kırmızı baraja takılır. Oyun ilerledikçe yol kısalır, kaleci hızlanır.</p>
       <table>
         <tr><th>Alt</th><td>Top yükselir, barajı aşar</td></tr>

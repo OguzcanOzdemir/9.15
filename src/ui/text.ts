@@ -14,6 +14,12 @@ export const CALLS: Record<Exclude<Outcome, 'goal'>, string> = {
   short: 'Kaleye ulaşmadı',
 };
 
+/** Az farkla kaçan topa özel söz */
+export function missCall(o: Exclude<Outcome, 'goal'>, c: { x: number; y: number } | null): string {
+  if (c && ((o === 'wide' && Math.abs(c.x) < 4.3 && c.y < 2.6) || (o === 'over' && c.y < 2.95 && Math.abs(c.x) < 3.7))) return 'Kıl payı!';
+  return CALLS[o];
+}
+
 /** Tek kelimelik sonuç: maç sonu listesi için */
 export const SHORT: Record<Outcome, string> = { goal: 'gol', saved: 'kaleci', wall: 'baraj', post: 'direk', over: 'üst', wide: 'yan', short: 'kısa' };
 

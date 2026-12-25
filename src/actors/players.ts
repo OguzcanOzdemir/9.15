@@ -32,14 +32,14 @@ function lookAt(rig: Rig, target: Vector3, w = 0.8): void {
 /** Frikiği kullanan oyuncu */
 export class Kicker {
   /** Koşunun başlangıcından temasa kadar geçen süre */
-  static readonly RUNUP = 1.15;
+  static readonly RUNUP = 0.55;
   private readonly from: number;
   private readonly contact: number;
   private readonly rate: number;
 
   constructor(readonly c: Character) {
     this.contact = c.clips.info.kick!.contact!;
-    this.from = 28;
+    this.from = this.contact - 52;
     this.rate = (this.contact - this.from) / FPS / Kicker.RUNUP;
   }
 
@@ -70,7 +70,7 @@ export class Kicker {
     const last = clips.info.kick!.frames - 1;
     if (f <= last) {
       clips.sample('kick', f, rig);
-      const w = 1 - smooth(-Kicker.RUNUP, -Kicker.RUNUP + 0.25, t);
+      const w = 1 - smooth(-Kicker.RUNUP, -Kicker.RUNUP + 0.16, t);
       if (w > 0) {
         const root = rig.root.clone();
         clips.sample('idle2', clock * FPS, temp, true);

@@ -16,6 +16,11 @@ function fail(text: string): void {
   $('loadText').textContent = text;
 }
 
+/** Destekleyen telefonlarda kısa titreşim */
+function buzz(pattern: number | number[]): void {
+  navigator.vibrate?.(pattern);
+}
+
 /** Temas seçicideki top görseli, sahnedeki topun kendisinden çizilir. */
 function ballPortrait(stage: Stage, ball: Mesh): string {
   const s = new Scene();
@@ -76,6 +81,7 @@ async function boot(): Promise<void> {
     hit: (e, replay) => {
       sound.hit(e.type, replay ? e.speed * 0.55 : e.speed);
       if (e.type === 'post') world.rig.kickShake(0.05);
+      if (!replay) buzz(e.type === 'kick' ? 18 : e.type === 'post' ? 45 : e.type === 'goal' ? [30, 50, 70] : 0);
       if (e.type === 'goal') {
         world.cheer(1);
         world.rig.kickShake(0.035);
@@ -84,6 +90,7 @@ async function boot(): Promise<void> {
     result: (r) => {
       hud.result(r, game);
       const o = r.flight.outcome;
+      if (o === 'goal') world.celebrate(r.score.target > 0);
       world.scoreboard(o === 'goal' ? (r.topCorner ? 'DOKSAN!' : 'GOL!') : `${game.total}`, o === 'goal' ? `+${r.score.total} PUAN` : 'PUAN');
       if (o !== 'goal') world.cheer(0.12);
       if (o === 'saved' || (o === 'wide' && Math.abs(r.flight.crossing?.x ?? 9) < 4.6) || (o === 'over' && (r.flight.crossing?.y ?? 9) < 3.4)) sound.gasp();
@@ -171,29 +178,17 @@ async function boot(): Promise<void> {
   hud.ballImage(ballPortrait(stage, world.ball));
 
   let clock = 0;
-  let yaw = 0;
-  let contact = game.contact;
-  let seen = game.setup;
+  let hot = false;
   const step = (dt: number) => {
     const d = blocked() ? 0 : dt;
     controls(d);
     game.update(d);
     const s = game.phase === 'replay' ? d * REPLAY_SPEED : d;
     clock += s;
-    if (game.setup !== seen) {
-      seen = game.setup;
-      yaw = game.yaw;
-    }
-    if (game.yaw !== yaw) {
-      hud.tipDone('aim');
-      yaw = game.yaw;
-    }
-    if (game.contact !== contact) {
-      contact = game.contact;
-      hud.tipDone('contact');
-    }
     world.update(game, d, s, clock);
     hud.frame(game);
+    if (hud.hot && !hot) buzz(9);
+    hot = hud.hot;
   };
   // Gölgelendiriciler ilk kareden önce derlenir, oyun başında takılma olmaz
   step(0);

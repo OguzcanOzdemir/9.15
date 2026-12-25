@@ -11,6 +11,7 @@ import { makeBallMesh } from './ball';
 import { CameraRig } from './camera';
 import { makeGoal, type Goal } from './goal';
 import { ShotGuide } from './guide';
+import { makeConfetti, Target, Trail } from './juice';
 import { makePitch, type Pitch } from './pitch';
 import { makeStadium, type Stadium } from './stadium';
 import type { Stage } from './stage';
@@ -30,6 +31,10 @@ export class World {
   private readonly wall: WallMan[];
   private readonly keeper: Keeper;
   private readonly guide = new ShotGuide();
+  private readonly target = new Target();
+  private readonly trail = new Trail();
+  private readonly confetti: ReturnType<typeof makeConfetti>;
+  private clock = 0;
   private flight: Flight | null = null;
   private readonly at = { p: { x: 0, y: BALL_R, z: 20 }, q: [0, 0, 0, 1] as [number, number, number, number] };
   private readonly spinRest = new Quaternion();
@@ -49,7 +54,8 @@ export class World {
     this.wall = looks.map((l, i) => new WallMan(new Character(assets, l, { ...AWAY, number: [5, 8, 6, 9, 4][i]! })));
     this.keeper = new Keeper(new Character(assets, 'keeper', { ...KEEPER, number: 1 }));
     scene.add(this.kicker.c.group, this.keeper.c.group, ...this.wall.map((w) => w.c.group));
-    scene.add(this.guide.mesh);
+    this.confetti = makeConfetti(calm ? 0 : q.name === 'low' ? 120 : 260);
+    scene.add(this.guide.mesh, this.target.group, this.trail.mesh, this.confetti.mesh);
     this.rig = new CameraRig(stage.camera, calm);
   }
 
@@ -58,6 +64,7 @@ export class World {
     this.pitch.setup(s);
     this.stage.focus(s.ball);
     this.keeper.place(s);
+    this.target.setup(s);
     this.wall.forEach((w, i) => w.place(s, i));
     this.goal.net.reset();
     this.at.p = { x: s.ball.x, y: BALL_R, z: s.ball.z };
@@ -82,6 +89,11 @@ export class World {
     this.stadium.board(big, small);
   }
 
+  celebrate(bullseye: boolean): void {
+    this.confetti.fire(this.clock);
+    if (bullseye) this.target.hit(this.clock);
+  }
+
   cheer(level: number): void {
     this.hypeTo = level;
   }
@@ -89,6 +101,7 @@ export class World {
   /** dt gerçek zaman, sdt sahne zamanı (ağır çekimde daha küçük) */
   update(game: Game, dt: number, sdt: number, clock: number): void {
     const { phase, setup, t } = game;
+    this.clock = clock;
     const f = this.flight;
     const aiming = phase === 'aim' || phase === 'charge';
     if (f && t >= 0) sampleFlight(f, t, this.at);
@@ -111,6 +124,9 @@ export class World {
     this.goal.net.update(sdt, p);
 
     this.guide.update(aiming ? game.preview : null, game.index);
+    this.target.update(clock);
+    this.trail.update(f, t, game.streak);
+    this.confetti.update(clock);
     this.hype += (this.hypeTo - this.hype) * (1 - Math.exp(-dt * 3));
     this.stadium.update(clock, this.hype);
     this.pitch.update(clock);

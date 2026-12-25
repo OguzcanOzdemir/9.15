@@ -24,15 +24,21 @@ export interface GameEvents {
   over: (total: number, goals: number) => void;
 }
 
-export const RUNUP = 1.15;
+export const RUNUP = 0.55;
 /** Güç göstergesinin dolma süresi; dolunca geri iner. */
-export const CHARGE_TIME = 1.7;
-export const REPLAY_SPEED = 0.38;
+export const CHARGE_TIME = 1.3;
+export const REPLAY_SPEED = 0.55;
+/** Gösterge buradan başlar; daha hafif vuruş kaleye zaten ulaşmaz. */
+const MIN_POWER = 0.25;
 
 export const chargeAt = (t: number): number => {
   const c = (t / CHARGE_TIME) % 2;
-  return c <= 1 ? c : 2 - c;
+  return MIN_POWER + (1 - MIN_POWER) * (c <= 1 ? c : 2 - c);
 };
+
+/** Dokunma gecikmesini telafi eder: yeşil bölgeyi kıl payı kaçıran güç kenarına çekilir. */
+export const forgive = (power: number, z: PowerZone | null): number =>
+  !z || power < z.from - 0.08 || power > z.to + 0.08 ? power : clamp(power, z.from, z.to);
 
 /** Oyunun kuralları ve zaman akışı. Çizimi ve arayüzü bilmez. */
 export class Game {
@@ -127,7 +133,11 @@ export class Game {
   release(): void {
     if (this.phase !== 'charge') return;
     // Kazara dokunuş vuruş sayılmaz
-    if (this.held < 0.08) return this.cancel();
+    if (this.held < 0.13) return this.cancel();
+    // Yön yeni değiştiyse bölge eski kalmasın
+    this.zoneWait = 0;
+    this.guide(0);
+    this.power = forgive(this.power, this.zone);
     const shot: ShotInput = { yaw: this.yaw, contact: { ...this.contact }, power: this.power };
     this.flight = simulate(this.setup, shot);
     this.cursor = 0;
@@ -180,10 +190,10 @@ export class Game {
       this.fire(false);
       if (!this.shown && this.t >= f.decided + (f.outcome === 'goal' ? 0.05 : 0.2)) this.finish(f);
       const goal = f.outcome === 'goal';
-      if (this.t >= f.decided + (goal ? 2.1 : 2)) {
+      if (this.t >= f.decided + (goal ? 1.35 : 0.95)) {
         if (!goal) this.advance();
         else {
-          this.t = -0.3;
+          this.t = -0.12;
           this.cursor = 0;
           this.on.replay(f);
           this.go('replay');
@@ -192,7 +202,7 @@ export class Game {
     } else if (this.phase === 'replay' && f) {
       this.t += dt * REPLAY_SPEED;
       this.fire(true);
-      if (this.t >= f.decided + 0.75) this.advance();
+      if (this.t >= f.decided + 0.45) this.advance();
     }
   }
 

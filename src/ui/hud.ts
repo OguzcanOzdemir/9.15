@@ -1,7 +1,7 @@
 import type { Game, Phase, ShotResult } from '../core/game';
 import type { Saved } from '../core/storage';
 import { SHOTS_PER_GAME, type Setup } from '../physics/setup';
-import { CALLS, dec, describeContact, int, SHORT } from './text';
+import { dec, describeContact, int, missCall, SHORT } from './text';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const SOUND_ON = '<svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5zM15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>';
@@ -11,7 +11,9 @@ const SOUND_OFF = '<svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.
 export class Hud {
   private readonly pips: HTMLElement[];
   private last = '';
-  private tips: string[] = [];
+  private tip = '';
+  /** Gösterge yeşil bölgeye girdi mi */
+  hot = false;
 
   constructor() {
     this.pips = Array.from({ length: SHOTS_PER_GAME }, () => $('pips').appendChild(document.createElement('li')));
@@ -30,7 +32,6 @@ export class Hud {
     if (p !== 'charge') $('power').classList.remove('on');
     if (p === 'charge') {
       $('power').classList.add('on');
-      if (this.tips.length === 1) this.tips = [];
     }
     this.showTip(p);
   }
@@ -59,14 +60,16 @@ export class Hud {
 
   score(game: Game): void {
     $('total').textContent = int(game.total);
+    $('streak').hidden = game.streak < 1;
+    $('streak').textContent = `Seri ${game.streak}, sıradaki gol ×${dec(Math.min(2, 1 + 0.2 * game.streak))}`;
   }
 
   result(r: ShotResult, game: Game): void {
     const goal = r.flight.outcome === 'goal';
     const s = r.score;
-    $('callTitle').textContent = goal ? (r.topCorner ? 'Doksan!' : 'Gol!') : CALLS[r.flight.outcome as keyof typeof CALLS];
+    $('callTitle').textContent = goal ? (r.topCorner ? 'Doksan!' : s.target ? 'Tam isabet!' : 'Gol!') : missCall(r.flight.outcome as Exclude<typeof r.flight.outcome, 'goal'>, r.flight.crossing);
     const rows: [string, string][] = goal
-      ? ([['Gol', s.base], ['Mesafe', s.distance], ['Açı', s.angle], ['İsabet', s.accuracy]] as [string, number][]).filter((x) => x[1] > 0).map(([a, b]) => [a, `+${int(b)}`])
+      ? ([['Gol', s.base], ['Mesafe', s.distance], ['Açı', s.angle], ['İsabet', s.accuracy], ['Hedef', s.target]] as [string, number][]).filter((x) => x[1] > 0).map(([a, b]) => [a, `+${int(b)}`])
       : [];
     if (s.streak > 1) rows.push(['Seri', `×${dec(s.streak)}`]);
     $('callRows').replaceChildren(
@@ -92,7 +95,7 @@ export class Hud {
   over(game: Game, goals: number, record: boolean, saved: Saved): void {
     $('overTag').textContent = record ? 'Yeni rekor' : saved.best ? `Rekorun ${int(saved.best)}` : '';
     $('overTotal').textContent = int(game.total);
-    $('overLine').textContent = goals === 0 ? 'Bu sefer gol yok. Kaleci günündeydi.' : `${SHOTS_PER_GAME} frikikte ${goals} gol.`;
+    $('overLine').textContent = goals === 0 ? 'Bu sefer gol yok. Kaleci günündeydi.' : `${SHOTS_PER_GAME} frikikte ${goals} gol.${!record && saved.best > game.total ? ` Rekoruna ${int(saved.best - game.total)} puan kaldı.` : ''}`;
     $('overList').replaceChildren(
       ...game.results.map((r) => {
         const li = document.createElement('li');
@@ -106,25 +109,18 @@ export class Hud {
     );
   }
 
-  /** İlk oyunda sırayla üç ipucu */
+  /** İlk oyunda, ilk vuruşa kadar görünen tek ipucu */
   startTips(): void {
-    const touch = matchMedia('(pointer: coarse)').matches;
-    this.tips = touch
-      ? ['Yön için sahada parmağını kaydır', 'Topta vuracağın yere dokun', 'Vur düğmesine basılı tut, yeşilde bırak']
-      : ['Yön için sahayı sürükle ya da ← → kullan', 'Topta vuracağın yere tıkla', 'Boşluk tuşuna basılı tut, yeşilde bırak'];
-  }
-
-  tipDone(step: 'aim' | 'contact'): void {
-    const need = step === 'aim' ? 3 : 2;
-    if (this.tips.length !== need) return;
-    this.tips.shift();
-    this.showTip(document.body.dataset.phase as Phase);
+    this.tip = matchMedia('(pointer: coarse)').matches
+      ? 'Topa bas ve basılı tut. Kaydırıp yönünü ver, yeşilde bırak.'
+      : 'Topa basılı tut, sürükleyip yönünü ver, yeşilde bırak. Klavyede oklar ve Boşluk.';
   }
 
   private showTip(p: Phase): void {
+    if (p === 'run') this.tip = '';
     const t = $('tip');
-    t.hidden = p !== 'aim' || !this.tips.length;
-    if (this.tips.length) t.textContent = this.tips[0]!;
+    t.hidden = !this.tip || (p !== 'aim' && p !== 'charge');
+    t.textContent = this.tip;
   }
 
   frame(game: Game): void {
@@ -143,8 +139,8 @@ export class Hud {
     b.style.setProperty('--a', (z?.from ?? 0).toFixed(3));
     b.style.setProperty('--b', (z?.to ?? 0).toFixed(3));
     b.classList.toggle('hot', inside);
-    const hint = z ? (game.phase === 'charge' ? (inside ? 'bırak!' : 'bekle') : 'basılı tut') : game.preview?.end === 'wall' ? 'baraj önde' : 'kale dışı';
+    this.hot = inside && game.phase === 'charge';
+    const hint = z ? (game.phase === 'charge' ? (inside ? 'Bırak!' : 'Bekle') : 'Basılı tut') : game.preview?.end === 'wall' ? 'Baraja çarpar' : 'Dışarı gider';
     if ($('hint').textContent !== hint) $('hint').textContent = hint;
-    $('pct').textContent = game.phase === 'charge' ? `${Math.round(p * 100)}` : 'Vur';
   }
 }

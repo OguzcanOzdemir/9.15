@@ -14,6 +14,8 @@ export interface Setup {
   /** Barajın kapattığı taraf: -1 sol, +1 sağ */
   wallSide: -1 | 1;
   keeper: { x: number; z: number };
+  /** Kaledeki bonus hedefi: kale düzleminde merkez ve yarıçap */
+  target: { x: number; y: number; r: number };
 }
 
 export const SHOTS_PER_GAME = 10;
@@ -62,6 +64,8 @@ export function makeSetup(gameSeed: number, index: number): Setup {
     const s = (i - 0.55) * 0.5;
     return { x: cx + ax * s, z: cz + az * s, jump: jump && r() < 0.92, delay: range(r, 0.08, 0.2) };
   });
-  const keeper = { x: clamp(-wallSide * range(r, 0.35, 0.95) + (x / dist) * 0.7, -1.7, 1.7), z: range(r, 0.35, 0.8) };
-  return { index, seed, ball: { x, z }, distance: dist, view, wall, wallSide, keeper };
+  const keeper = { x: clamp(-wallSide * range(r, 0.1, 0.65) + (x / dist) * 0.7, -1.7, 1.7), z: range(r, 0.35, 0.8) };
+  // Hedef hep kenarda durur ve oyun ilerledikçe küçülür
+  const target = { x: (r() < 0.5 ? -1 : 1) * range(r, 2.35, 2.85), y: r() < 0.5 ? range(r, 0.65, 0.85) : range(r, 1.55, 1.8), r: lerp(0.52, 0.38, t) };
+  return { index, seed, ball: { x, z }, distance: dist, view, wall, wallSide, keeper, target };
 }

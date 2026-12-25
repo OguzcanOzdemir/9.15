@@ -35,11 +35,13 @@ Aynı ağdaki telefondan denemek için `npm run dev -- --host` ile açılan adre
 
 Bir oyun 10 frikikten oluşur. Her atışta topun yeri, barajın dizilişi ve kalecinin konumu değişir.
 
-1. **Yön:** Nişanı kaleye göre ayarla.
-2. **Temas noktası:** Ekrandaki büyük topun üzerinde vuracağın yeri seç.
-3. **Güç:** Düğmeye basılı tut, gösterge yeşil bölgedeyken bırak.
+Vuruş tek parmak hareketidir:
 
-Nişan alırken noktalar topun yolunu gösterir: beyaz kaleyi bulur, turuncu dışarı gider, kırmızı baraja takılır. Düğmenin çevresindeki yeşil bölge kaleyi bulan güçtür. Kılavuz kaleciyi hesaba katmaz; köşeye göndermek yine oyuncunun işidir. İlk üç atışta yolun tamamı görünür, sonra kısalır. Kaleci de ilk atışlarda daha yavaştır, sona doğru ustalaşır.
+1. **Bas (temas noktası):** Büyük topta vuracağın yere bas ve basılı tut.
+2. **Kaydır (yön):** Parmağını kaldırmadan sağa sola kaydır.
+3. **Bırak (güç):** Gösterge yeşil bölgedeyken bırak.
+
+Nişan alırken noktalar topun yolunu gösterir: beyaz kaleyi bulur, turuncu dışarı gider, kırmızı baraja takılır. Topun çevresindeki yeşil bölge kaleyi bulan güçtür. Kılavuz kaleciyi hesaba katmaz; köşeye göndermek yine oyuncunun işidir. İlk üç atışta yolun tamamı görünür, sonra kısalır. Kaleci de ilk atışlarda daha yavaştır, sona doğru ustalaşır.
 
 | Temas noktası | Sonuç |
 | --- | --- |
@@ -53,9 +55,9 @@ Nişan alırken noktalar topun yolunu gösterir: beyaz kaleyi bulur, turuncu dı
 
 | İşlem | Telefon | Bilgisayar |
 | --- | --- | --- |
-| Yön | Sahada parmağını kaydır | Fareyle sürükle veya ← → |
-| Temas noktası | Topa dokun | Topa tıkla veya W A S D |
-| Güç | Düğmeye basılı tut, bırak | Düğmeye ya da Boşluk tuşuna basılı tut, bırak |
+| Yön | Basılı tutarken veya sahada kaydır | Fareyle sürükle veya ← → |
+| Temas noktası | Topun o yerine bas | Topun o yerine bas veya W A S D |
+| Güç | Basılı tut, bırak | Topa ya da Boşluk tuşuna basılı tut, bırak |
 | Tekrarı geç | Ekrana dokun | Tıkla veya Boşluk |
 | Duraklat | Sağ üstteki düğme | Sağ üstteki düğme veya Esc |
 
@@ -66,6 +68,7 @@ Gol olmayan atış 0 puandır. Golün puanı zorluğuna göre artar:
 - **Mesafe:** Kaleden uzaklaştıkça
 - **Açı:** Kaleyi gören açı daraldıkça
 - **İsabet:** Top köşelere, özellikle doksana yaklaştıkça
+- **Hedef:** Kaledeki kırmızı beyaz hedeften geçince
 - **Seri:** Üst üste gol attıkça
 
 | Bileşen | Puan |
@@ -74,6 +77,7 @@ Gol olmayan atış 0 puandır. Golün puanı zorluğuna göre artar:
 | Mesafe | 17 metreden sonra her metre için 9, en fazla 120 |
 | Açı | Kaleyi gören açı 23 derecenin altına indikçe her derece için 9, en fazla 100 |
 | İsabet | Doksanda 150, alt köşede en fazla 105, köşeden uzaklaştıkça 0 |
+| Hedef | 100 |
 | Seri | Üst üste her golde çarpan 0,2 artar, en fazla 2 kat |
 
 Bileşenler 5'e yuvarlanır. Değerler `src/core/scoring.ts` içindedir.

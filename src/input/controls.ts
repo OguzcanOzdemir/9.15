@@ -29,37 +29,33 @@ export function bindControls(game: Game, onGesture: () => void, blocked: () => b
   canvas.addEventListener('pointerup', end);
   canvas.addEventListener('pointercancel', end);
 
-  let picking = -1;
-  const pick = (e: PointerEvent) => {
+  // Tek hareketle vuruş: basılan yer temas noktası, kaydırma yön, süre güç
+  let hold: { id: number; x: number; free: boolean } | null = null;
+  power.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || hold) return;
+    onGesture();
+    hold = { id: e.pointerId, x: e.clientX, free: false };
+    power.setPointerCapture(e.pointerId);
     const r = ball.getBoundingClientRect();
     game.setContact(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2);
-  };
-  ball.addEventListener('pointerdown', (e) => {
-    onGesture();
-    picking = e.pointerId;
-    ball.setPointerCapture(e.pointerId);
-    pick(e);
-  });
-  ball.addEventListener('pointermove', (e) => {
-    if (picking === e.pointerId) pick(e);
-  });
-  for (const t of ['pointerup', 'pointercancel'] as const) ball.addEventListener(t, () => (picking = -1));
-
-  let holding = -1;
-  power.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return;
-    onGesture();
-    holding = e.pointerId;
-    power.setPointerCapture(e.pointerId);
     game.press();
   });
+  power.addEventListener('pointermove', (e) => {
+    if (hold?.id !== e.pointerId) return;
+    // Basarken parmağın titremesi yönü bozmasın
+    if (!hold.free && Math.abs(e.clientX - hold.x) < 7) return;
+    if (hold.free) game.aim(((e.clientX - hold.x) / Math.min(innerWidth, 900)) * 0.55);
+    hold.free = true;
+    hold.x = e.clientX;
+  });
   power.addEventListener('pointerup', (e) => {
-    if (e.pointerId !== holding) return;
-    holding = -1;
+    if (hold?.id !== e.pointerId) return;
+    hold = null;
     game.release();
   });
-  power.addEventListener('pointercancel', () => {
-    holding = -1;
+  power.addEventListener('pointercancel', (e) => {
+    if (hold?.id !== e.pointerId) return;
+    hold = null;
     game.cancel();
   });
   document.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -88,7 +84,7 @@ export function bindControls(game: Game, onGesture: () => void, blocked: () => b
   });
   const drop = () => {
     keys.clear();
-    holding = -1;
+    hold = null;
     game.cancel();
   };
   addEventListener('blur', drop);
