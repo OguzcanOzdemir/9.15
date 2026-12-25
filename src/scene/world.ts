@@ -3,7 +3,6 @@ import { Character, type Look } from '../actors/character';
 import { Keeper, Kicker, WallMan } from '../actors/players';
 import { HOME, RIVALS } from '../actors/teams';
 import type { Game } from '../core/game';
-import { RUNUP } from '../core/strike';
 import type { BallSkin } from '../core/progress';
 import { BALL_R } from '../physics/constants';
 import type { Setup } from '../physics/setup';
@@ -88,13 +87,9 @@ export class World {
   }
 
   /** Topun ekrandaki yeri, piksel */
-  /** Topun ekrandaki yeri ve yarıçapı, piksel */
-  ballOnScreen(): { x: number; y: number; r: number } {
-    const { camera } = this.stage;
-    const b = this.ball.mesh.position;
-    const r = (BALL_R * innerHeight) / (2 * Math.tan((camera.fov * Math.PI) / 360) * camera.position.distanceTo(b));
-    const p = b.clone().project(camera);
-    return { r, x: (p.x * 0.5 + 0.5) * innerWidth, y: (0.5 - p.y * 0.5) * innerHeight };
+  ballOnScreen(): { x: number; y: number } {
+    const p = this.ball.mesh.position.clone().project(this.stage.camera);
+    return { x: (p.x * 0.5 + 0.5) * innerWidth, y: (0.5 - p.y * 0.5) * innerHeight };
   }
 
   /** Ekrandaki noktanın kale düzlemindeki karşılığı. Kalenin önüne, yere düşen nokta topun oradan geçip gideceği yere uzatılır. */
@@ -176,15 +171,18 @@ export class World {
   }
 
   /** Çarpma anlarının görüntüsü: çim, kıvılcım, sarsıntı */
-  impact(e: FlightEvent, replay: boolean, fire: boolean, sweet = false): void {
-    const k = Math.min(1, e.speed / 30);
+  impact(e: FlightEvent, replay: boolean, fire: boolean): void {
+    // Sakin vuruşta 0, en sert vuruşta 1
+    const hard = clamp((e.speed - 27) / 9, 0, 1);
     const back = { x: 0, y: 0.6, z: 0.5 };
     if (e.type === 'kick') {
-      this.bits.burst('grass', e.p, 46, { x: -e.p.x / 40, y: 0.8, z: -0.7 });
+      this.bits.burst('grass', e.p, 40 + Math.round(40 * hard), { x: -e.p.x / 40, y: 0.8, z: -0.7 });
       if (fire) this.bits.burst('spark', e.p, 30, back, '#ff8a2a');
-      if (sweet) this.bits.burst('spark', e.p, 44, back, '#d8ff3e');
-      if (!replay) this.rig.kick((sweet ? 0.07 : 0.03) + 0.04 * k, (sweet ? 9 : 5) * k);
-      if (sweet && !replay) this.jolt = 0.7;
+      if (hard > 0.4) this.bits.burst('spark', e.p, Math.round(40 * hard), back);
+      if (!replay) {
+        this.rig.kick(0.05 + 0.06 * hard, 5 + 6 * hard);
+        this.jolt = 0.25 + 0.6 * hard;
+      }
       this.rush = 1;
     } else if (e.type === 'post') {
       this.bits.burst('spark', e.p, 60, back);
@@ -237,8 +235,8 @@ export class World {
     if (!f) this.yaw += (want - this.yaw) * (1 - Math.exp(-dt * 12));
     this.kicker.place(setup, this.yaw);
     const scored = !!f && f.outcome === 'goal' && t > f.decided;
-    if (f && t > -RUNUP) this.kicker.update(t, clock, scored || phase === 'replay');
-    else this.kicker.idle(clock);
+    if (f) this.kicker.update(t, clock, scored || phase === 'replay', phase === 'replay');
+    else this.kicker.aim(game.armed, dt, clock);
     // Kamera topun peşine takılırken vuranın içinden geçmez
     const k = this.kicker.c.group;
     k.visible = !f || t < 0.12 || Math.hypot(eye.x - k.position.x, eye.z - k.position.z) > 5;

@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <title>9.15 · Frikik</title>
-    <meta name="description" content="Tarayıcıda oynanan 3D frikik oyunu. Vuruşunu seç, çiz, tam anında vur, topu havada bük, doksana as." />
+    <meta name="description" content="Tarayıcıda oynanan 3D frikik oyunu. Vuruşunu çiz, zamanı yavaşlat, topu havada bük, doksana as." />
     <meta name="theme-color" content="#060b18" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="manifest" href="./manifest.webmanifest" />
@@ -31,9 +31,6 @@
       <p id="coachText"></p>
     </div>
 
-    <div class="kinds" id="kinds" role="group" aria-label="Vuruş türü"></div>
-    <div class="ring" id="ring" aria-hidden="true" hidden><i class="mark"></i><i class="close"></i><b id="ringWord"></b></div>
-
     <div class="meter focus" id="focus" aria-hidden="true"><span>Zaman bükme</span><i></i></div>
 
     <div class="call" id="call" role="status" aria-live="polite" hidden>
@@ -53,7 +50,7 @@
       <button class="icon sound" data-sound aria-label="Ses"></button>
       <div class="title">
         <h1>9.15</h1>
-        <p>Çiz. Vur. Doksana as.</p>
+        <p>Çiz. Bük. Doksana as.</p>
       </div>
       <div class="dock">
         <button class="go" id="play"><b>Oyna</b><small id="bestSonsuz"></small></button>
@@ -106,14 +103,14 @@
     <dialog id="helpBox">
       <h2>Nasıl oynanır</h2>
       <ol class="how">
-        <li><b>Vuruşunu seç</b><span>Plase bol falso alır. Füze sert ve düz gider. Yaprak barajın üstünden aşıp birden düşer.</span></li>
-        <li><b>Çiz ve bırak</b><span>Parmağını toptan kaleye sürükle. Çizgiyi yana açarsan top kavis alır. Sarı yol gol olur, kırmızı baraja çarpar, turuncu dışarı gider.</span></li>
-        <li><b>Topa vur</b><span>Oyuncu koşarken topun çevresinde bir halka kapanır. Yeşil banda oturunca dokun. Erken dokunursan top yükselir, geç dokunursan zayıf kalır.</span></li>
+        <li><b>Çiz ve bırak</b><span>Parmağını toptan kaleye sürükle. Top, bıraktığın yere gider. İlk atışlarda yolun tamamı görünür, sonra ucunu sen kestirirsin.</span></li>
+        <li><b>Kavis ver</b><span>Çizgiyi yana aç, top aynı yolu izleyip barajın etrafından dolansın.</span></li>
+        <li><b>Rengi izle</b><span>Sarı yol gol olur, kırmızı baraja çarpar, turuncu dışarı gider. Parmağını ne kadar hızlı savurup bırakırsan top o kadar sert çıkar; durup bırakırsan sakin gider.</span></li>
         <li><b>Zamanı bük</b><span>Top havadayken ekrana basılı tut. Zaman yavaşlar, parmağını kaydırdığın yöne top bükülür. Kaleci atladıktan sonra bükersen yetişemez.</span></li>
       </ol>
       <p>Üst üste goller puanı 5 kata kadar çarpar, üçüncü golde top alev alır. Oyna modunda üç canın var; art arda beş gol bir can geri verir.</p>
-      <p>Yere çizilen Füze, sıçrayan barajın altından geçebilir.</p>
-      <p class="keys">Klavye: <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> vuruş türü, <kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd> nişan, <kbd>A</kbd> <kbd>D</kbd> falso. <kbd>Boşluk</kbd> koşuyu başlatır, halka oturunca bir daha basınca topa vurur. Havada oklar topu büker.</p>
+      <p>Yere çizilen sert vuruş, sıçrayan barajın altından geçebilir.</p>
+      <p class="keys">Klavye: <kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd> nişan, <kbd>A</kbd> <kbd>D</kbd> falso, <kbd>Boşluk</kbd> vurur, basılı tutarsan sertleşir. Havada oklar topu büker.</p>
       <button class="go" id="helpClose"><b>Tamam</b></button>
     </dialog>
 

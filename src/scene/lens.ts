@@ -34,7 +34,8 @@ export class LensEffect extends Effect {
         c = mix(c, c * c * (3. - 2. * min(c, 1.)), .22 * step(l, 1.));
         c *= 1. - (.34 + .32 * uFocus) * smoothstep(.35, 1.15, r);
         c += (grain(uv + .5) - .5) * .018 * (.4 + l);
-        outputColor = vec4(max(c, 0.), inputColor.a);
+        // Ekran hep opaktır: seyircilerin yarı saydam kenarlarından sayfa sızmaz
+        outputColor = vec4(max(c, 0.), 1.);
       }`,
       {
         blendFunction: BlendFunction.SRC,

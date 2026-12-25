@@ -166,11 +166,6 @@ export class FlightSim {
       setup, shot, samples: this.data, frames: 0, duration: 0, events: [{ t: 0, type: 'kick', speed: launchSpeed, p: { ...this.b.p } }],
       outcome: 'short', decided: Infinity, crossing: null, launchSpeed, keeper: waitKeeper(setup, this.rng), under: false, bent: 0, age,
     };
-    // Tam vuruşta kaleci bir an geç kalır
-    if (shot.touch === 'tam') {
-      this.flight.keeper.react += 0.04;
-      this.flight.keeper.arrive += 0.04;
-    }
     this.record();
   }
 
@@ -236,10 +231,7 @@ export class FlightSim {
 
     if (!this.planned && t >= f.keeper.react - 0.07) {
       this.planned = true;
-      const c = touched.wall ? null : predict(b, setup.keeper.z, setup.wind, t);
-      // Yaprağın düşeceğini tam okuyamaz, topu olduğundan yüksek sanır
-      if (c && b.swerve && b.swerve.y < 0) c.y += 0.05 * -b.swerve.y * (c.t - t) ** 2 * (1 - 0.9 * Math.min(1, setup.skill));
-      f.keeper = planKeeper(setup, c, this.rng, f.keeper);
+      f.keeper = planKeeper(setup, touched.wall ? null : predict(b, setup.keeper.z, setup.wind, t), this.rng, f.keeper);
     }
     if (Math.abs(b.p.z - this.wallZ) < this.wallNear) {
       for (const c of wallCapsules(setup, t)) {

@@ -2,10 +2,8 @@ import { LIVES, type Game, type Phase, type ShotResult } from '../core/game';
 import { BALLS, levelOf, missionOf, type MissionSpec } from '../core/progress';
 import { FIRE, kmh, multFor } from '../core/scoring';
 import type { Saved } from '../core/storage';
-import { canTap, KINDS, ringAt, RUNUP, TAP_AT, windowOf } from '../core/strike';
 import { SHOTS_PER_GAME, type Setup } from '../physics/setup';
-import type { Kind, Touch } from '../physics/shot';
-import { advice, BONUS, dec, int, missCall, TOUCH, twistBadge } from './text';
+import { advice, BONUS, dec, int, missCall, twistBadge } from './text';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const all = (q: string) => document.querySelectorAll<HTMLElement>(q);
@@ -19,60 +17,12 @@ function el(tag: string, text = '', cls = ''): HTMLElement {
   return e;
 }
 
-export type Lesson = 'draw' | 'strike' | 'bend' | null;
-const LESSONS = { draw: 'Toptan kaleye çiz ve bırak', strike: 'Halka topa oturunca dokun', bend: 'Ekrana basılı tut, kaydırıp topu bük' };
-/** Türlerin yandan görünen yolu */
-const PATHS: Record<Kind, string> = { plase: 'M4 19C14 21 24 14 29 5', fuze: 'M4 17L30 7M4 11l9-3.500M8 21l9-3.500', yaprak: 'M4 20C10 2 21 0 28 19' };
+export type Lesson = 'draw' | 'bend' | null;
 
 /** HTML arayüzü. Oyunun durumunu yalnızca okur. */
 export class Hud {
   private shownTotal = 0;
   private last = '';
-  /** Dokunuştan sonra halkanın kaldığı büyüklük */
-  private frozen = 1;
-
-  /** Vuruş türü düğmeleri */
-  kinds(pick: (k: Kind) => void): void {
-    $('kinds').replaceChildren(
-      ...Object.values(KINDS).map((k) => {
-        const b = el('button') as HTMLButtonElement;
-        b.dataset.kind = k.id;
-        b.innerHTML = `<svg viewBox="0 0 34 24" aria-hidden="true"><path d="${PATHS[k.id]}"/></svg>`;
-        b.append(el('b', k.name), el('small', k.hint));
-        b.addEventListener('click', () => pick(k.id));
-        return b;
-      }),
-    );
-  }
-
-  kind(k: Kind): void {
-    for (const b of all('#kinds button')) b.setAttribute('aria-pressed', String(b.dataset.kind === k));
-  }
-
-  /** Dokunuşun sonucu halkanın üstünde kalır. */
-  touch(q: Touch, t: number | null): void {
-    this.frozen = ringAt(t ?? 0);
-    const r = $('ring');
-    r.dataset.touch = q;
-    $('ringWord').textContent = t === null ? 'Vurmadın' : TOUCH[q];
-  }
-
-  /** Topun çevresinde kapanan halka; yeşil bant tam vuruş aralığıdır. */
-  private ring(game: Game, ball: { x: number; y: number; r: number }): void {
-    const r = $('ring');
-    const on = game.phase === 'run' || (game.phase === 'flight' && game.t < 0.22);
-    if (r.hidden === on) r.hidden = !on;
-    if (!on) return;
-    if (game.phase === 'run') {
-      if (!game.touch) delete r.dataset.touch;
-      const size = Math.max(40, ball.r * 1.7);
-      const band = size * (ringAt(TAP_AT - windowOf(game.stroke?.kind ?? 'plase', game.setup.skill)) - 1) * 2;
-      r.style.cssText = `--x:${ball.x.toFixed(1)}px;--y:${ball.y.toFixed(1)}px;--r:${size.toFixed(1)}px;--w:${band.toFixed(1)}px`;
-      const s = game.touch ? this.frozen : ringAt(Math.max(-RUNUP, game.t));
-      r.style.setProperty('--s', s.toFixed(3));
-      r.toggleAttribute('data-live', !game.touch && canTap(game.t));
-    }
-  }
 
   phase(p: Phase): void {
     document.body.dataset.phase = p;
@@ -170,7 +120,7 @@ export class Hud {
       $('callSub').textContent = `${kmh(f)} km/s, ${dec(f.setup.distance)} metreden`;
     } else {
       $('callTitle').textContent = missCall(f.outcome, f.crossing);
-      $('callSub').textContent = advice(f.outcome, f.bent > 1, f.shot.low, game.touch, game.tapped !== null);
+      $('callSub').textContent = advice(f.outcome, f.bent > 1, f.shot.low);
     }
     const rows: [string, string, boolean][] = s.bonuses.map((b) => [BONUS[b.id], `+${int(b.points)}`, false]);
     if (s.gold) rows.push(['Altın top', '×2', true]);
@@ -218,10 +168,10 @@ export class Hud {
 
   lesson(l: Lesson): void {
     const c = $('coach');
-    const text = l ? LESSONS[l] : '';
+    const text = l === 'draw' ? 'Toptan kaleye çiz ve bırak' : l === 'bend' ? 'Ekrana basılı tut, kaydırıp topu bük' : '';
     if (c.hidden === !l && $('coachText').textContent === text) return;
     c.hidden = !l;
-    c.classList.toggle('bend', l !== 'draw');
+    c.classList.toggle('bend', l === 'bend');
     $('coachText').textContent = text;
   }
 
@@ -245,8 +195,7 @@ export class Hud {
     );
   }
 
-  frame(game: Game, dt: number, ball: { x: number; y: number; r: number }): void {
-    this.ring(game, ball);
+  frame(game: Game, dt: number): void {
     // Puan akarak artar
     if (this.shownTotal !== game.total) {
       const d = game.total - this.shownTotal;

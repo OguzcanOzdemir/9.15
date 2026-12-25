@@ -115,6 +115,11 @@ export class Sound {
     if (streak >= 3 && s % 2) this.burst('highpass', 6000, 0.035 * g, 0.001, 0.03);
   }
 
+  /** Ayağın havayı yaran savruluşu */
+  swing(): void {
+    if (this.ctx?.state === 'running') this.burst('bandpass', 620, 0.16, 0.09, 0.07);
+  }
+
   /** Bonus sesi; her bonus bir öncekinden tiz */
   chime(i: number): void {
     if (!this.ctx || this.ctx.state !== 'running') return;
@@ -167,9 +172,12 @@ export class Sound {
     const k = Math.min(1, speed / 26);
     switch (type) {
       case 'kick':
-        this.tone('sine', 170, 48, 0.13, this.env(0.5 + 0.5 * k, 0.003, 0.16));
-        this.burst('bandpass', 1500, 0.35 * k + 0.1, 0.001, 0.05);
-        this.burst('bandpass', 900 + 900 * k, 0.2 * k, 0.05, 0.4);
+        // Dolgun gövde, derinin şaklaması, ardından topun ıslığı
+        this.tone('sine', 150 + 70 * k * k, 42, 0.14, this.env(0.55 + 0.45 * k, 0.002, 0.2));
+        this.tone('triangle', 330, 90, 0.05, this.env(0.3 * k, 0.001, 0.06));
+        this.burst('lowpass', 520, 0.55 * k, 0.001, 0.07);
+        this.burst('highpass', 2600, 0.3 * k * k, 0.001, 0.022);
+        this.burst('bandpass', 700 + 1300 * k, 0.26 * k * k, 0.07, 0.42);
         break;
       case 'post':
         for (const [f, g] of [[398, 0.3], [1064, 0.24], [1790, 0.16], [2710, 0.1]] as const) this.tone('sine', f, f * 0.997, 0.9, this.env(g * (0.4 + k), 0.002, 0.85));

@@ -1,5 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
-import { RUNUP } from '../core/strike';
+import { RUNUP } from '../core/game';
 import { JUMP_TIME, TAKEOFF, jumpHeight } from '../physics/bodies';
 import { HIP_READY, keeperPose, type KeeperPlan } from '../physics/keeper';
 import { makeRng, range } from '../physics/rng';
@@ -30,16 +30,22 @@ function lookAt(rig: Rig, target: Vector3, w = 0.8): void {
   rig.fk(HEAD);
 }
 
+/** Topa geliş hareketinin süresi ve ayağın gerili beklediği an, temasa göre s */
+const APPROACH = 0.58;
+const COCKED = -0.12;
+
 /** Frikiği kullanan oyuncu */
 export class Kicker {
   private readonly from: number;
   private readonly contact: number;
   private readonly rate: number;
+  /** 0 bekliyor, 1 ayağı gerili */
+  private wind = 0;
 
   constructor(readonly c: Character) {
     this.contact = c.clips.info.kick!.contact!;
     this.from = this.contact - 52;
-    this.rate = (this.contact - this.from) / FPS / RUNUP;
+    this.rate = (this.contact - this.from) / FPS / APPROACH;
   }
 
   place(setup: Setup, yaw: number): void {
@@ -81,14 +87,32 @@ export class Kicker {
     rig.limb('arm', 'L', V(arm.x + 0.46, arm.y + 0.08 + 0.1 * back, arm.z - 0.12 * back + 0.3 * through), V(0.3, -0.6, -0.6), k);
   }
 
-  /** t: temasa göre zaman (negatif = koşu) */
-  update(t: number, clock: number, happy: boolean): void {
+  /** Nişan sırasında: parmak topa değince topa girer ve ayağını gerer, çizim bitene dek öyle süzülür. */
+  aim(armed: boolean, dt: number, clock: number): void {
+    this.wind += ((armed ? 1 : 0) - this.wind) * (1 - Math.exp(-dt * (armed ? 9 : 6)));
+    if (this.wind < 0.01) return this.idle(clock);
+    this.pose(this.cocked(clock), clock, false);
+  }
+
+  private cocked(clock: number): number {
+    return -APPROACH + (APPROACH + COCKED) * this.wind + 0.008 * Math.sin(clock * 2.6) * this.wind;
+  }
+
+  /** t: temasa göre zaman. Koşu payı, ayağın o an gerildiği yerden topa iner. */
+  update(t: number, clock: number, happy: boolean, replay: boolean): void {
+    if (t < 0 && !replay) return this.pose(this.cocked(clock) * clamp(-t / RUNUP, 0, 1), clock, happy);
+    if (t >= 0) this.wind = 0;
+    this.pose(t, clock, happy);
+  }
+
+  /** t: vuruş hareketinin zamanı (negatif = geliş) */
+  private pose(t: number, clock: number, happy: boolean): void {
     const { rig, temp, clips } = this.c;
     const f = t < 0 ? this.contact + t * FPS * this.rate : this.contact + t * FPS;
     const last = clips.info.kick!.frames - 1;
     if (f <= last) {
       clips.sample('kick', f, rig);
-      const w = 1 - smooth(-RUNUP, -RUNUP + 0.12, t);
+      const w = 1 - smooth(-APPROACH, -APPROACH + 0.12, t);
       if (w > 0) {
         const root = rig.root.clone();
         clips.sample('idle2', clock * FPS, temp, true);
