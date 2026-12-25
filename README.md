@@ -37,7 +37,9 @@ Bir oyun 10 frikikten oluşur. Her atışta topun yeri, barajın dizilişi ve ka
 
 1. **Yön:** Nişanı kaleye göre ayarla.
 2. **Temas noktası:** Ekrandaki büyük topun üzerinde vuracağın yeri seç.
-3. **Güç:** Düğmeye basılı tut, istediğin sertlikte bırak.
+3. **Güç:** Düğmeye basılı tut, gösterge yeşil bölgedeyken bırak.
+
+Nişan alırken noktalar topun yolunu gösterir: beyaz kaleyi bulur, turuncu dışarı gider, kırmızı baraja takılır. Düğmenin çevresindeki yeşil bölge kaleyi bulan güçtür. Kılavuz kaleciyi hesaba katmaz; köşeye göndermek yine oyuncunun işidir. İlk üç atışta yolun tamamı görünür, sonra kısalır. Kaleci de ilk atışlarda daha yavaştır, sona doğru ustalaşır.
 
 | Temas noktası | Sonuç |
 | --- | --- |
@@ -114,7 +116,8 @@ Sahnede 1 birim 1 metredir.
 ## Gerçekçi görüntü
 
 - Fiziksel tabanlı malzemeler (PBR) ve HDR ortam ışığı
-- Gece maçı: projektör ışığı ve yumuşak gölgeler
+- Güneşli gündüz maçı: mavi gökyüzü, bulutlar ve yumuşak gölgeler
+- Dolu tribünler, dalgalanan bayraklar ve canlı skor tabelası
 - Biçme şeritli, yakında tek tek görünen çimler
 - Topun çarpmasıyla dalgalanan file
 - Hareket yakalama animasyonlu oyuncu, baraj ve kaleci

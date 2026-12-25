@@ -1,4 +1,5 @@
 import { makeSetup, SHOTS_PER_GAME, type Setup } from '../physics/setup';
+import { openYaw, powerZone, predict, type PowerZone, type Preview } from '../physics/predict';
 import { MAX_YAW, type ShotInput } from '../physics/shot';
 import { simulate, type Flight, type FlightEvent } from '../physics/simulate';
 import { clamp } from '../physics/vec';
@@ -25,7 +26,7 @@ export interface GameEvents {
 
 export const RUNUP = 1.15;
 /** Güç göstergesinin dolma süresi; dolunca geri iner. */
-export const CHARGE_TIME = 1.15;
+export const CHARGE_TIME = 1.7;
 export const REPLAY_SPEED = 0.38;
 
 export const chargeAt = (t: number): number => {
@@ -47,6 +48,13 @@ export class Game {
   /** Atış zamanı: temas anı 0 */
   t = -RUNUP;
   flight: Flight | null = null;
+  /** Seçili yön ve temas noktasında kaleyi bulan güçler */
+  zone: PowerZone | null = null;
+  /** Topun tahmini yolu; nişan ve güç değiştikçe yenilenir */
+  preview: Preview | null = null;
+  private zoneKey = '';
+  private zoneWait = 0;
+  private pathKey = '';
   private seed: number;
   private held = 0;
   private shown = false;
@@ -80,10 +88,13 @@ export class Game {
   private next(): void {
     this.setup = makeSetup(this.seed, this.index);
     this.flight = null;
-    this.yaw = 0;
+    this.yaw = clamp(openYaw(this.setup), -MAX_YAW, MAX_YAW);
     this.power = 0;
     this.t = -RUNUP;
     this.shown = false;
+    this.zoneKey = this.pathKey = '';
+    this.zoneWait = 0;
+    this.guide(0);
     this.on.setup(this.setup);
     this.go('aim');
   }
@@ -137,8 +148,26 @@ export class Game {
     this.on.over(this.total, this.results.filter((r) => r.flight.outcome === 'goal').length);
   }
 
+  /** Nişan kılavuzunu tazeler. Güç taraması pahalı olduğu için seyrek yapılır. */
+  private guide(dt: number): void {
+    const aim = { yaw: this.yaw, contact: this.contact };
+    const key = `${aim.yaw.toFixed(4)}|${aim.contact.x.toFixed(3)}|${aim.contact.y.toFixed(3)}`;
+    this.zoneWait -= dt;
+    if (key !== this.zoneKey && this.zoneWait <= 0) {
+      this.zoneKey = key;
+      this.zoneWait = 0.09;
+      this.zone = powerZone(this.setup, aim);
+    }
+    const power = this.phase === 'charge' ? this.power : this.zone ? (this.zone.from + this.zone.to) / 2 : 0.6;
+    const path = `${key}|${power.toFixed(3)}`;
+    if (path === this.pathKey) return;
+    this.pathKey = path;
+    this.preview = predict(this.setup, { ...aim, power });
+  }
+
   update(dt: number): void {
     const f = this.flight;
+    if (this.phase === 'aim' || this.phase === 'charge') this.guide(dt);
     if (this.phase === 'charge') {
       this.held += dt;
       this.power = chargeAt(this.held);

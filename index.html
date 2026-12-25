@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <title>9.15 · Frikik</title>
     <meta name="description" content="Tarayıcıda oynanan gerçekçi 3D frikik oyunu. Yönünü ver, topun neresine vuracağını seç, gücünü ayarla." />
-    <meta name="theme-color" content="#070c16" />
+    <meta name="theme-color" content="#0b4a4d" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="manifest" href="./manifest.webmanifest" />
   </head>
@@ -39,7 +39,7 @@
         <p id="effect"></p>
       </div>
       <button class="power" id="power" aria-label="Vur: basılı tut, bırak">
-        <span><b id="pct">Vur</b><small>basılı tut</small></span>
+        <span><b id="pct">Vur</b><small id="hint">basılı tut</small></span>
       </button>
     </section>
 
@@ -86,8 +86,9 @@
       <ol class="how">
         <li><b>Yön</b><span>Sahada parmağını kaydır. Klavyede <kbd>←</kbd> <kbd>→</kbd></span></li>
         <li><b>Temas noktası</b><span>Büyük topta vuracağın yere dokun. Klavyede <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span></li>
-        <li><b>Güç</b><span>Vur düğmesine basılı tut, istediğin sertlikte bırak. Klavyede <kbd>Boşluk</kbd></span></li>
+        <li><b>Güç</b><span>Vur düğmesine basılı tut, gösterge yeşil bölgedeyken bırak. Klavyede <kbd>Boşluk</kbd></span></li>
       </ol>
+      <p>Noktalar topun yolunu gösterir: beyaz kaleyi bulur, turuncu dışarı gider, kırmızı baraja takılır. Oyun ilerledikçe yol kısalır, kaleci hızlanır.</p>
       <table>
         <tr><th>Alt</th><td>Top yükselir, barajı aşar</td></tr>
         <tr><th>Üst</th><td>Top alçaktan gider</td></tr>

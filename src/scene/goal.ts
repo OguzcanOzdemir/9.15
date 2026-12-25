@@ -95,7 +95,7 @@ class Net {
     this.geo.setAttribute('position', new BufferAttribute(this.view, 3));
     this.geo.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
     this.geo.setIndex(idx);
-    const mat = new MeshBasicMaterial({ map: netTexture(), color: 0xc4ccd0, transparent: true, side: DoubleSide, depthWrite: false });
+    const mat = new MeshBasicMaterial({ map: netTexture(), color: 0xffffff, transparent: true, side: DoubleSide, depthWrite: false });
     this.mesh = new Mesh(this.geo, mat);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 3;

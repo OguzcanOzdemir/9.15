@@ -69,6 +69,7 @@ async function boot(): Promise<void> {
     setup: (s) => {
       world.setSetup(s);
       hud.setup(s, game);
+      world.scoreboard(`${game.total}`, `PUAN · ${s.index + 1}. ATIŞ`);
       sound.whistle();
     },
     shot: (f) => world.shoot(f),
@@ -83,6 +84,7 @@ async function boot(): Promise<void> {
     result: (r) => {
       hud.result(r, game);
       const o = r.flight.outcome;
+      world.scoreboard(o === 'goal' ? (r.topCorner ? 'DOKSAN!' : 'GOL!') : `${game.total}`, o === 'goal' ? `+${r.score.total} PUAN` : 'PUAN');
       if (o !== 'goal') world.cheer(0.12);
       if (o === 'saved' || (o === 'wide' && Math.abs(r.flight.crossing?.x ?? 9) < 4.6) || (o === 'over' && (r.flight.crossing?.y ?? 9) < 3.4)) sound.gasp();
     },
@@ -105,6 +107,7 @@ async function boot(): Promise<void> {
   const toMenu = () => {
     game.toMenu();
     hud.menu(saved);
+    world.scoreboard('9.15', 'ON FRİKİK');
   };
   const click = (id: string, f: () => void) =>
     $(id).addEventListener('click', () => {
@@ -170,14 +173,19 @@ async function boot(): Promise<void> {
   let clock = 0;
   let yaw = 0;
   let contact = game.contact;
+  let seen = game.setup;
   const step = (dt: number) => {
     const d = blocked() ? 0 : dt;
     controls(d);
     game.update(d);
     const s = game.phase === 'replay' ? d * REPLAY_SPEED : d;
     clock += s;
+    if (game.setup !== seen) {
+      seen = game.setup;
+      yaw = game.yaw;
+    }
     if (game.yaw !== yaw) {
-      if (Math.abs(game.yaw) > 0.02) hud.tipDone('aim');
+      hud.tipDone('aim');
       yaw = game.yaw;
     }
     if (game.contact !== contact) {

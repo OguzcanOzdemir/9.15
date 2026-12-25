@@ -1,7 +1,7 @@
 import type { Capsule } from './bodies';
 import { GRAVITY } from './constants';
 import { gauss, range, type Rng } from './rng';
-import type { Setup } from './setup';
+import { SHOTS_PER_GAME, type Setup } from './setup';
 import { add, clamp, lerp, mix, scale, smooth, sub, v3, type Vec3 } from './vec';
 
 /** Topun kaleci hizasından geçeceği nokta */
@@ -48,7 +48,9 @@ export const reachIn = (T: number): number => Math.min(REACH_MAX, 0.7 + 4.5 * Ma
 
 export function planKeeper(setup: Setup, c: Crossing | null, r: Rng): KeeperPlan {
   const home = setup.keeper;
-  const react = range(r, 0.24, 0.34);
+  // İlk atışlarda kaleci daha geç ve daha kısa uzanır, sona doğru ustalaşır
+  const ease = 1 - 0.8 * (setup.index / (SHOTS_PER_GAME - 1));
+  const react = range(r, 0.24, 0.34) + 0.2 * ease;
   const errX = gauss(r) * 0.16;
   const errY = gauss(r) * 0.12;
   const fooled = range(r, 0, 0.32);
@@ -66,7 +68,7 @@ export function planKeeper(setup: Setup, c: Crossing | null, r: Rng): KeeperPlan
   const side = Math.abs(dx) < 0.32 ? 0 : dx < 0 ? -1 : 1;
   // Köşeler yan uzanışı kısaltır
   const vertical = Math.abs(y - 1.15);
-  const max = reachIn(T) * Math.sqrt(Math.max(0.3, 1 - (vertical / 2.35) ** 2));
+  const max = reachIn(T) * (1 - 0.26 * ease) * Math.sqrt(Math.max(0.3, 1 - (vertical / 2.35) ** 2));
   const hx = clamp(Math.abs(dx), 0, max);
   const hy = lerp(1.15, y, clamp(T / 0.42, 0, 1));
   const target = v3(home.x + Math.sign(dx) * hx, hy, Math.max(0.18, home.z - 0.1));

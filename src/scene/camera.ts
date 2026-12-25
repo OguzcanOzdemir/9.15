@@ -72,12 +72,12 @@ export class CameraRig {
       rate = 9;
     } else {
       const flying = phase === 'flight' ? smooth(0, 1.1, t) : 0;
-      const back = (tall ? 5.4 : 5.3) - flying * (tall ? 3.5 : 3.8);
+      const back = (tall ? 6.6 : 7.4) - flying * (tall ? 4.4 : 5.4);
       const off = 0.95;
-      p.set(x - dir.x * back + rx * off, (tall ? 1.72 : 1.9) + flying * 0.4, z - dir.z * back + rz * off);
+      p.set(x - dir.x * back + rx * off, (tall ? 3.3 : 3.2) - flying * 0.7, z - dir.z * back + rz * off);
       const dist = Math.hypot(x, z);
       // Panelin üstünde kalması için dikey ekranda biraz aşağı bakılır
-      l.set(x + dir.x * dist, tall ? -1.1 : 0.2, z + dir.z * dist);
+      l.set(x + dir.x * dist, tall ? -2.5 + flying : -0.7 + flying, z + dir.z * dist);
       if (flying > 0) {
         const g = new Vector3(clamp(ball.x, -5, 5), clamp(ball.y, 0.3, 4), Math.max(-1, ball.z));
         l.lerp(g, flying * 0.62);

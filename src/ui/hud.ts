@@ -110,8 +110,8 @@ export class Hud {
   startTips(): void {
     const touch = matchMedia('(pointer: coarse)').matches;
     this.tips = touch
-      ? ['Yön için sahada parmağını kaydır', 'Topta vuracağın yere dokun', 'Vur düğmesine basılı tut ve bırak']
-      : ['Yön için sahayı sürükle ya da ← → kullan', 'Topta vuracağın yere tıkla', 'Boşluk tuşuna basılı tut ve bırak'];
+      ? ['Yön için sahada parmağını kaydır', 'Topta vuracağın yere dokun', 'Vur düğmesine basılı tut, yeşilde bırak']
+      : ['Yön için sahayı sürükle ya da ← → kullan', 'Topta vuracağın yere tıkla', 'Boşluk tuşuna basılı tut, yeşilde bırak'];
   }
 
   tipDone(step: 'aim' | 'contact'): void {
@@ -130,7 +130,7 @@ export class Hud {
   frame(game: Game): void {
     const { x, y } = game.contact;
     const p = game.phase === 'charge' ? game.power : 0;
-    const key = `${x.toFixed(3)}|${y.toFixed(3)}|${p.toFixed(3)}|${game.phase}`;
+    const key = `${x.toFixed(3)}|${y.toFixed(3)}|${p.toFixed(3)}|${game.phase}|${game.zone?.from}|${game.zone?.to}`;
     if (key === this.last) return;
     this.last = key;
     $('dot').style.transform = `translate(${x * 50}cqw, ${-y * 50}cqw)`;
@@ -138,7 +138,13 @@ export class Hud {
     if ($('effect').textContent !== text) $('effect').textContent = text;
     const b = $('power');
     b.style.setProperty('--p', p.toFixed(3));
-    b.style.setProperty('--c', p > 0.88 ? 'var(--brick)' : 'var(--lime)');
+    const z = game.zone;
+    const inside = !!z && p >= z.from && p <= z.to;
+    b.style.setProperty('--a', (z?.from ?? 0).toFixed(3));
+    b.style.setProperty('--b', (z?.to ?? 0).toFixed(3));
+    b.classList.toggle('hot', inside);
+    const hint = z ? (game.phase === 'charge' ? (inside ? 'bırak!' : 'bekle') : 'basılı tut') : game.preview?.end === 'wall' ? 'baraj önde' : 'kale dışı';
+    if ($('hint').textContent !== hint) $('hint').textContent = hint;
     $('pct').textContent = game.phase === 'charge' ? `${Math.round(p * 100)}` : 'Vur';
   }
 }

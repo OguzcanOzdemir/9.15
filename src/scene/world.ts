@@ -1,23 +1,23 @@
-import { Mesh, PlaneGeometry, Quaternion, ShaderMaterial, Vector3 } from 'three';
+import { Quaternion, Vector3, type Mesh } from 'three';
 import { Character, type Look } from '../actors/character';
 import type { Kit } from '../actors/kit';
 import { Keeper, Kicker, WallMan } from '../actors/players';
 import { RUNUP, type Game } from '../core/game';
 import { BALL_R } from '../physics/constants';
 import type { Setup } from '../physics/setup';
-import { goalDir, turn } from '../physics/shot';
 import { sampleFlight, type Flight } from '../physics/simulate';
 import type { Assets } from './assets';
 import { makeBallMesh } from './ball';
 import { CameraRig } from './camera';
 import { makeGoal, type Goal } from './goal';
+import { ShotGuide } from './guide';
 import { makePitch, type Pitch } from './pitch';
 import { makeStadium, type Stadium } from './stadium';
 import type { Stage } from './stage';
 
 const HOME: Omit<Kit, 'number'> = { shirt: '#12a5a0', trim: '#f3f6f4', shorts: '#f3f6f4', socks: '#12a5a0', boots: '#e6f24b', ink: '#f3f6f4', pattern: 'sash', accent: '#0b6f73' };
 const AWAY: Omit<Kit, 'number'> = { shirt: '#d24a2c', trim: '#1b1d22', shorts: '#1b1d22', socks: '#d24a2c', boots: '#f0f0ec', ink: '#f7f3ea' };
-const KEEPER: Omit<Kit, 'number'> = { shirt: '#c9dc2f', trim: '#20262c', shorts: '#20262c', socks: '#c9dc2f', boots: '#14181d', ink: '#20262c', gloves: '#f4f5f1' };
+const KEEPER: Omit<Kit, 'number'> = { shirt: '#e0368c', trim: '#ffffff', shorts: '#8f1d5c', socks: '#e0368c', boots: '#ffffff', ink: '#ffffff', gloves: '#e6f24b' };
 
 /** Bütün sahne: tek bir "atış zamanı"ndan her şeyin duruşunu üretir. */
 export class World {
@@ -29,7 +29,7 @@ export class World {
   private readonly kicker: Kicker;
   private readonly wall: WallMan[];
   private readonly keeper: Keeper;
-  private readonly arrow: Mesh;
+  private readonly guide = new ShotGuide();
   private flight: Flight | null = null;
   private readonly at = { p: { x: 0, y: BALL_R, z: 20 }, q: [0, 0, 0, 1] as [number, number, number, number] };
   private readonly spinRest = new Quaternion();
@@ -49,8 +49,7 @@ export class World {
     this.wall = looks.map((l, i) => new WallMan(new Character(assets, l, { ...AWAY, number: [5, 8, 6, 9, 4][i]! })));
     this.keeper = new Keeper(new Character(assets, 'keeper', { ...KEEPER, number: 1 }));
     scene.add(this.kicker.c.group, this.keeper.c.group, ...this.wall.map((w) => w.c.group));
-    this.arrow = makeArrow();
-    scene.add(this.arrow);
+    scene.add(this.guide.mesh);
     this.rig = new CameraRig(stage.camera, calm);
   }
 
@@ -77,6 +76,10 @@ export class World {
   startReplay(f: Flight): void {
     this.goal.net.reset();
     this.rig.chooseReplay(f);
+  }
+
+  scoreboard(big: string, small: string): void {
+    this.stadium.board(big, small);
   }
 
   cheer(level: number): void {
@@ -107,41 +110,10 @@ export class World {
     this.keeper.update(pre, clock, this.ball.position);
     this.goal.net.update(sdt, p);
 
-    this.arrow.visible = aiming;
-    if (aiming) {
-      const d = turn(goalDir(setup.ball), game.yaw);
-      this.arrow.position.set(setup.ball.x, 0.045, setup.ball.z);
-      this.arrow.rotation.y = Math.atan2(-d.x, -d.z);
-      (this.arrow.material as ShaderMaterial).uniforms.uT!.value = clock;
-    }
+    this.guide.update(aiming ? game.preview : null, game.index);
     this.hype += (this.hypeTo - this.hype) * (1 - Math.exp(-dt * 3));
     this.stadium.update(clock, this.hype);
     this.pitch.update(clock);
     this.rig.update(phase, dt, clock, setup, f ? f.shot.yaw : game.yaw, t, this.ball.position);
   }
-}
-
-/** Yerdeki nişan şeridi */
-function makeArrow(): Mesh {
-  const L = 6.4;
-  const g = new PlaneGeometry(0.34, L).rotateX(-Math.PI / 2).translate(0, 0, -L / 2 - 0.36);
-  const m = new ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    uniforms: { uT: { value: 0 } },
-    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: /* glsl */ `varying vec2 vUv; uniform float uT;
-      void main(){
-        float y = vUv.y * ${L.toFixed(1)}; float x = abs(vUv.x - .5) * .34;
-        float c = fract((y - x * 1.1) / .8 - uT * .55); // ileri akan ok uçları
-        float aa = fwidth(c) + .02;
-        float a = smoothstep(.0, aa, c) * (1. - smoothstep(.42, .42 + aa, c)) * (1. - smoothstep(.12, .13, x));
-        a *= (1. - vUv.y * .85) * smoothstep(0., .04, vUv.y);
-        gl_FragColor = vec4(vec3(.9, .95, .29), a * .85);
-        #include <colorspace_fragment>
-      }`,
-  });
-  const mesh = new Mesh(g, m);
-  mesh.renderOrder = 2;
-  return mesh;
 }
