@@ -8,9 +8,11 @@ export interface Ball {
   w: Vec3;
   /** Yönelim (x, y, z, w) */
   q: [number, number, number, number];
+  /** Vuruşun falsosu: yönü değişmeyen yatay ivme, m/s². İlk çarpmada biter. */
+  swerve: Vec3 | null;
 }
 
-export const makeBall = (p: Vec3, v: Vec3 = v3(), w: Vec3 = v3()): Ball => ({ p, v, w, q: [0, 0, 0, 1] });
+export const makeBall = (p: Vec3, v: Vec3 = v3(), w: Vec3 = v3()): Ball => ({ p, v, w, q: [0, 0, 0, 1], swerve: null });
 
 /** Sürüklenme katsayısı: yavaş topta sınır tabaka laminer kalır ve direnç artar. */
 export const dragCoef = (speed: number): number => 0.2 + 0.22 / (1 + Math.exp((speed - 11) / 1.8));
@@ -39,8 +41,9 @@ export function airAccel(ground: Vec3, w: Vec3, wind = 0): Vec3 {
 export function flyStep(b: Ball, dt = STEP, wind = 0): void {
   const a1 = airAccel(b.v, b.w, wind);
   const a = airAccel(add(b.v, a1, dt / 2), b.w, wind);
-  b.p = add(add(b.p, b.v, dt), a, (dt * dt) / 2);
-  b.v = add(b.v, a, dt);
+  const f = b.swerve ? add(a, b.swerve) : a;
+  b.p = add(add(b.p, b.v, dt), f, (dt * dt) / 2);
+  b.v = add(b.v, f, dt);
   b.w = scale(b.w, 1 - 0.14 * dt);
 }
 

@@ -29,8 +29,8 @@ export function curveOf(pts: Point[]): number {
     const off = (dx * (p.y - a.y) - dy * (p.x - a.x)) / l;
     if (Math.abs(off) > Math.abs(best)) best = off;
   }
-  // Düz çizmeye çalışan elin titremesi falso sayılmaz
-  const k = Math.max(0, Math.abs(best) / l - 0.035) / 0.17;
+  // Oran, topun ekrandaki kavisi çizilenle örtüşsün diye ölçülerek seçildi; elin titremesi falso sayılmaz
+  const k = Math.max(0, Math.abs(best) / l - 0.02) / 0.3;
   return Math.sign(best) * Math.min(1, k);
 }
 

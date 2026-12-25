@@ -56,8 +56,6 @@ export function waitKeeper(setup: Setup, r: Rng): KeeperPlan {
 /** Tepki anında topun gideceği yeri okuyup atlar. Sonradan bükülen topa kanar. */
 export function planKeeper(setup: Setup, c: Crossing | null, r: Rng, wait = waitKeeper(setup, r)): KeeperPlan {
   const { home, react } = wait;
-  // Acemi kaleci daha kısa uzanır
-  const ease = 1 - 0.8 * setup.skill;
   const errX = gauss(r) * 0.16;
   const errY = gauss(r) * 0.12;
   const fooled = range(r, 0, 0.32);
@@ -70,9 +68,9 @@ export function planKeeper(setup: Setup, c: Crossing | null, r: Rng, wait = wait
   const T = c.t - react;
   const dx = x - home.x;
   const side = Math.abs(dx) < 0.32 ? 0 : dx < 0 ? -1 : 1;
-  // Köşeler yan uzanışı kısaltır
+  // Acemi kaleci daha kısa, usta daha uzun uzanır; köşeler yan uzanışı kısaltır
   const vertical = Math.abs(y - 1.15);
-  const max = reachIn(T) * (1 - 0.26 * ease) * Math.sqrt(Math.max(0.3, 1 - (vertical / 2.35) ** 2));
+  const max = reachIn(T) * (0.79 + 0.31 * setup.skill) * Math.sqrt(Math.max(0.3, 1 - (vertical / 2.35) ** 2));
   const hx = clamp(Math.abs(dx), 0, max);
   const hy = lerp(1.15, y, clamp(T / 0.42, 0, 1));
   const target = v3(home.x + Math.sign(dx) * hx, hy, Math.max(0.18, home.z - 0.1));

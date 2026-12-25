@@ -8,8 +8,8 @@ const flat = (x: number, y: number) => ({ x: (x - 100) / 30, y: (320 - y) / 20 }
 
 describe('çizgiyi okuma', () => {
   it('kavisin yönü ve miktarı falsoyu verir, el titremesi vermez', () => {
-    expect(curveOf(line(60))).toBeGreaterThan(0.8);
-    expect(curveOf(line(-60))).toBeLessThan(-0.8);
+    expect(curveOf(line(100))).toBeGreaterThan(0.9);
+    expect(curveOf(line(-100))).toBeLessThan(-0.9);
     expect(curveOf(line(25))).toBeGreaterThan(0.1);
     expect(curveOf(line(25))).toBeLessThan(0.5);
     expect(curveOf(line(6))).toBeCloseTo(0);

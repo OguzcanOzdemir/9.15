@@ -41,6 +41,9 @@ describe('top uçuşu', () => {
     expect(r.side).toBeGreaterThan(0.8);
     expect(l.side).toBeCloseTo(-r.side, 1);
   });
+  it('falso sert vuruşta da yavaş vuruşta da belirgindir', () => {
+    for (const power of [0, 0.5, 1]) expect(fly({ x: 0, y: 1.6, curve: 1, power }).side).toBeGreaterThan(2);
+  });
   it('köşeye giden top barajı aşar, yere çizilen top yerden gider', () => {
     const z = spot.z - WALL_DIST;
     expect(fly({ x: 3, y: 2.1, curve: 0, power: 0.6 }, z).y).toBeGreaterThan(2.1);

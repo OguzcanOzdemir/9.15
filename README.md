@@ -27,7 +27,7 @@ Aynı ağdaki telefondan denemek için `npm run dev -- --host` ile açılan adre
 1. **Çiz:** Topa bas, kaleye doğru çiz ve bırak. Top çizginin bittiği yere gider.
 2. **Kavis ver:** Çizgiyi yana açarsan top da aynı yolu izler, barajın etrafından dolanır.
 3. **Hızlan:** Çizginin süresi güçtür. Hızlı çizilen sert gider, oyalanan yumuşar.
-4. **Zamanı bük:** Top havadayken ekrana basılı tut. Zaman dörtte bire iner, parmağını kaydırdığın yöne top bükülür. Kaleci atlayacağı yere topun o anki yoluna bakarak karar verir; sonradan bükülen topa yetişemez. Göstergeyi goller doldurur.
+4. **Zamanı bük:** Top havadayken ekrana basılı tut. Zaman beşte bire iner, parmağını kaydırdığın yöne top bükülür. Kaleci atlayacağı yere topun o anki yoluna bakarak karar verir; sonradan bükülen topa yetişemez. Göstergeyi goller doldurur.
 
 Çizerken topun yolu görünür: sarı kaleyi bulur, turuncu dışarı gider, kırmızı baraja takılır. Kılavuz kaleciyi hesaba katmaz, zorlaştıkça kısalır. Kale çizgisinin önüne çizilen top yerden gider ve sıçrayan barajın altından geçebilir.
 
@@ -89,7 +89,8 @@ Uçuş sırasında topa üç kuvvet etki eder:
 
 - **Yer çekimi**
 - **Hava direnci:** Hızın karesiyle artar ve topu yavaşlatır
-- **Magnus kuvveti:** Dönen topu yana veya aşağı büker, yani falsoyu oluşturur
+- **Magnus kuvveti:** Dönen topu yana veya aşağı büker
+- **Falso desteği:** Gerçekte sert vuruşta falso az görünür. Top, çizilen kavisi izlesin diye uçuş süresine göre ek bir yana çekiş alır
 
 Simülasyon sabit zaman adımıyla çalışır. Böylece aynı vuruş 60 Hz ve 120 Hz ekranda aynı sonucu verir. Direk, baraj, kaleci, zemin ve file çarpışmaları ayrıca hesaplanır. Çizilen noktaya giden yön ve çıkış açısı Newton yöntemiyle bulunur (`src/physics/shot.ts`). Uçuş oyun sırasında adım adım ilerler, havada verilen falso bu adımlara eklenir (`src/physics/simulate.ts`).
 

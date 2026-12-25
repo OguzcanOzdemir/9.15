@@ -33,9 +33,9 @@ export const RUNUP = 0.42;
 export const LIVES = 3;
 export const REPLAY_SPEED = 0.5;
 /** Havada bükerken zamanın hızı */
-export const SLOW = 0.24;
+export const SLOW = 0.2;
 /** Dolu göstergenin gerçek zamanda yettiği süre */
-const FOCUS_TIME = 1.5;
+const FOCUS_TIME = 4;
 
 /** Oyunun kuralları ve zaman akışı. Çizimi ve arayüzü bilmez. */
 export class Game {
@@ -255,8 +255,8 @@ export class Game {
         life = true;
       }
     }
-    if (goal) this.focus = Math.min(1, this.focus + 0.3 + 0.12 * score.bonuses.length);
-    else this.focus = Math.min(1, this.focus + 0.2);
+    if (goal) this.focus = Math.min(1, this.focus + 0.7 + 0.12 * score.bonuses.length);
+    else this.focus = Math.min(1, this.focus + 0.7);
     const r: ShotResult = { flight: f, score, topCorner: goal && !!f.crossing && isTopCorner(f.crossing.x, f.crossing.y), life };
     this.results.push(r);
     this.on.result(r);

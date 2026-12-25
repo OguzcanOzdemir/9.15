@@ -44,8 +44,8 @@ export interface Flight {
 }
 
 /** Uçan topa verilebilecek en büyük yan ve dikey ivme, m/s² */
-export const BEND_X = 34;
-export const BEND_Y = 20;
+export const BEND_X = 20;
+export const BEND_Y = 13;
 
 const POSTS: Capsule[] = [
   { a: v3(-POST_X, 0, -POST_R), b: v3(-POST_X, BAR_Y, -POST_R) },
@@ -65,6 +65,7 @@ export function hitCapsule(b: Ball, c: Capsule): number {
   if (dist >= R || dist < 1e-6) return 0;
   const n = scale(d, 1 / dist);
   b.p = add(q, n, R);
+  b.swerve = null;
   return bounce(b, n, c.v, c.e, c.mu);
 }
 
@@ -251,6 +252,7 @@ export class FlightSim {
         this.emit(t, 'post', s);
       }
     }
+    if (this.outcome) b.swerve = null;
     const n = netStep(b, prev, this.panels, this.outcome === 'goal');
     if (n > 0) this.emit(t, 'net', n);
 

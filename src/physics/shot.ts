@@ -27,7 +27,9 @@ export interface ShotInput extends Stroke {
 
 export const MIN_SPEED = 18.5;
 export const MAX_SPEED = 36;
-const MAX_YAW = 0.75;
+/** Tam kavisin topu topla hedef arasındaki doğrudan açtığı uzaklık, m. Topun dönüşü buna biraz daha ekler. */
+const MAX_SAG = 1.7;
+const MAX_YAW = 0.95;
 const MAX_LOFT = 0.72;
 /** Bunun altına çizilen vuruş yerden gider ve sıçrayan barajın altından geçebilir. */
 export const LOW_Y = 0.3;
@@ -51,7 +53,14 @@ export function launch(spot: { x: number; z: number }, shot: Pick<ShotInput, 'ya
   // Sert vuruşta ayak topun üstünü sıyırır: top barajı aşınca dalar
   const top = shot.low ? 10 : lerp(6, 46, shot.power);
   const w = add(v3(0, 105 * shot.curve, 0), cross(v3(0, 1, 0), dir), top);
-  return makeBall(v3(spot.x, BALL_R, spot.z), v, w);
+  const b = makeBall(v3(spot.x, BALL_R, spot.z), v, w);
+  // Falso uçuş süresine göre ayarlanır: sert vuruş da yavaş vuruş da çizilen kavisi izler
+  const ahead = shot.speed * Math.cos(shot.loft) * Math.max(0.3, Math.cos(shot.yaw)) * (shot.low ? 0.75 : 0.88);
+  const time = Math.hypot(spot.x, spot.z) / ahead;
+  const g = goalDir(spot);
+  const pull = (8 * MAX_SAG * shot.curve) / (time * time);
+  if (pull) b.swerve = v3(g.z * pull, 0, -g.x * pull);
+  return b;
 }
 
 const DT = 1 / 120;
@@ -76,15 +85,15 @@ function arrive(spot: Setup['ball'], shot: Parameters<typeof launch>[1]): { x: n
 export function solveShot(spot: Setup['ball'], stroke: Stroke): ShotInput {
   const x = clamp(stroke.x, -9, 9);
   const y = clamp(stroke.y, 0.1, 6);
-  const curve = clamp(stroke.curve, -1, 1);
+  let curve = clamp(stroke.curve, -1, 1);
   const power = clamp(stroke.power, 0, 1);
   const low = y < LOW_Y;
-  const base = { x, y, curve, power, low };
-  let shot: ShotInput = { ...base, yaw: 0, loft: 0, speed: MIN_SPEED };
-  // Seçilen hız oraya yetmiyorsa vuruş biraz sertleşir
-  for (let speed = lerp(MIN_SPEED, MAX_SPEED, power); speed < 44; speed *= 1.07) {
+  let shot: ShotInput = { x, y, curve, power, low, yaw: 0, loft: 0, speed: MIN_SPEED };
+  // Seçilen hız oraya yetmiyorsa vuruş biraz sertleşir; dar açıya sığmayan kavis de azalır
+  for (let speed = lerp(MIN_SPEED, MAX_SPEED, power), n = 0; n < 12; speed = Math.min(44, speed * 1.07), curve *= 0.85, n++) {
+    const base = { x, y, curve, power, low };
     const d = Math.hypot(spot.x, spot.z);
-    let yaw = Math.atan2(x - spot.x, spot.z) - Math.atan2(-spot.x, spot.z) + curve * 0.14;
+    let yaw = Math.atan2(x - spot.x, spot.z) - Math.atan2(-spot.x, spot.z) + Math.atan((curve * 4 * (MAX_SAG + 0.7)) / d);
     let loft = low ? 0.02 : (y + 6.2 * (d / speed) ** 2) / d;
     const at = (a: number, l: number) => arrive(spot, { ...base, yaw: a, loft: l, speed });
     for (let i = 0; i < 9; i++) {
