@@ -143,7 +143,9 @@ Derlenen oyunun tamamı yaklaşık 5,5 MB'dir, yani ilk yükleme iki hedefin de 
 
 ### Web yayını
 
-`dist/` klasörü herhangi bir statik sunucuya konabilir. GitHub Pages için hazır iş akışı `.github/workflows/pages.yml` dosyasındadır: depo ayarlarında **Settings → Pages → Source** altında **GitHub Actions** seçilir, sonra **Actions → Yayın** elle çalıştırılır. Kendiliğinden yayın yapmaz.
+`dist/` klasörü herhangi bir statik sunucuya konabilir. GitHub Pages için hazır iş akışı `.github/workflows/pages.yml` dosyasındadır: `main` dalına her gönderimde testleri çalıştırır, oyunu derler ve yayınlar. İlk yayından önce depo ayarlarında **Settings → Pages → Source** altında bir kez **GitHub Actions** seçilmelidir.
+
+Yayın adresi: <https://oguzcanozdemir.github.io/9.15/>
 
 ## Klasör yapısı
 
