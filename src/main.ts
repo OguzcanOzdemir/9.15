@@ -205,7 +205,8 @@ async function boot(): Promise<void> {
     const ms = Math.max(0, now - last);
     last = now;
     stage.adapt(ms);
-    step(Math.min(ms / 1000, 0.05));
+    // Atış önceden hesaplandığı için uzun kare sonucu bozmaz; yavaş telefonda da tempo gerçek zamanlı kalır
+    step(Math.min(ms / 1000, 0.12));
     stage.render();
     requestAnimationFrame(loop);
   };
