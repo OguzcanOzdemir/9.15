@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <title>9.15 · Frikik</title>
+    <meta name="description" content="Tarayıcıda oynanan gerçekçi 3D frikik oyunu. Yönünü ver, topun neresine vuracağını seç, gücünü ayarla." />
+    <meta name="theme-color" content="#070c16" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+  </head>
+  <body data-phase="load">
+    <canvas id="stage" aria-label="Frikik sahası"></canvas>
+
+    <svg class="defs" aria-hidden="true">
+      <filter id="spray" x="-5%" y="-15%" width="110%" height="130%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="3" seed="9" result="n" />
+        <feDisplacementMap in="SourceGraphic" in2="n" scale="13" result="d" />
+        <feTurbulence type="fractalNoise" baseFrequency="0.22" numOctaves="4" seed="15" result="g" />
+        <feColorMatrix in="g" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 -9 7.1" result="m" />
+        <feComposite in="d" in2="m" operator="in" />
+      </filter>
+    </svg>
+
+    <header class="bar" id="bar">
+      <p class="total"><b id="total">0</b><span>puan</span></p>
+      <ol class="pips" id="pips" aria-label="Atışlar"></ol>
+      <button class="icon" id="pause" aria-label="Duraklat">
+        <svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" /></svg>
+      </button>
+    </header>
+    <p class="range" id="range"></p>
+
+    <section class="pad" id="pad" aria-label="Vuruş">
+      <div class="contact">
+        <div class="ball" id="ball" role="group" aria-label="Temas noktası. Topun üzerinde dokun ya da W A S D tuşlarını kullan.">
+          <i id="dot"></i>
+        </div>
+        <p id="effect"></p>
+      </div>
+      <button class="power" id="power" aria-label="Vur: basılı tut, bırak">
+        <span><b id="pct">Vur</b><small>basılı tut</small></span>
+      </button>
+    </section>
+
+    <div class="tip" id="tip" hidden></div>
+
+    <div class="call" id="call" role="status" aria-live="polite" hidden>
+      <h2 id="callTitle"></h2>
+      <dl id="callRows"></dl>
+      <p id="callSum"></p>
+    </div>
+    <p class="slow" id="slow" hidden>Tekrar<span>geçmek için dokun</span></p>
+
+    <main class="cover" id="menu" hidden>
+      <h1><span>9.15</span></h1>
+      <p class="lead">On frikik. Baraj 9 metre 15 santim uzakta.</p>
+      <div class="row">
+        <button class="go" id="play">Oyna</button>
+        <button class="ghost" id="help">Nasıl oynanır</button>
+      </div>
+      <p class="best" id="best"></p>
+      <button class="icon sound" data-sound aria-label="Ses"></button>
+    </main>
+
+    <section class="cover end" id="over" hidden>
+      <p class="kicker" id="overTag"></p>
+      <p class="sum" id="overTotal"></p>
+      <p class="lead" id="overLine"></p>
+      <ol class="card" id="overList"></ol>
+      <div class="row">
+        <button class="go" id="again">Yeniden oyna</button>
+        <button class="ghost" id="home">Ana menü</button>
+      </div>
+    </section>
+
+    <dialog id="pauseBox">
+      <h2>Duraklatıldı</h2>
+      <button class="go" id="resume">Devam et</button>
+      <button class="ghost" data-sound></button>
+      <button class="ghost" id="quit">Oyunu bitir</button>
+    </dialog>
+
+    <dialog id="helpBox">
+      <h2>Nasıl oynanır</h2>
+      <ol class="how">
+        <li><b>Yön</b><span>Sahada parmağını kaydır. Klavyede <kbd>←</kbd> <kbd>→</kbd></span></li>
+        <li><b>Temas noktası</b><span>Büyük topta vuracağın yere dokun. Klavyede <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span></li>
+        <li><b>Güç</b><span>Vur düğmesine basılı tut, istediğin sertlikte bırak. Klavyede <kbd>Boşluk</kbd></span></li>
+      </ol>
+      <table>
+        <tr><th>Alt</th><td>Top yükselir, barajı aşar</td></tr>
+        <tr><th>Üst</th><td>Top alçaktan gider</td></tr>
+        <tr><th>Sol</th><td>Top sağa falso alır</td></tr>
+        <tr><th>Sağ</th><td>Top sola falso alır</td></tr>
+        <tr><th>Orta</th><td>Düz ve sert şut</td></tr>
+      </table>
+      <p>Uzaktan, dar açıdan ve köşeye atılan gol daha çok puan getirir. Üst üste goller puanını katlar.</p>
+      <button class="go" id="helpClose">Tamam</button>
+    </dialog>
+
+    <div class="load" id="load"><p>9.15</p><i><b id="loadBar"></b></i><span id="loadText">Saha hazırlanıyor</span></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

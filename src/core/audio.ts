@@ -1,0 +1,210 @@
+import type { EventType } from '../physics/simulate';
+
+/** Bütün sesler çalışma anında üretilir; dışarıdan ses dosyası kullanılmaz. */
+export class Sound {
+  private ctx: AudioContext | null = null;
+  private master!: GainNode;
+  private noise!: AudioBuffer;
+  private crowd!: GainNode;
+  private roar!: GainNode;
+  constructor(public muted: boolean) {}
+
+  /** Tarayıcılar sesi ancak kullanıcı dokunuşundan sonra açar. */
+  unlock(): void {
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended') void this.ctx.resume();
+      return;
+    }
+    try {
+      this.ctx = new AudioContext();
+    } catch {
+      return;
+    }
+    const c = this.ctx;
+    this.master = c.createGain();
+    this.master.gain.value = this.muted ? 0 : 0.8;
+    const comp = c.createDynamicsCompressor();
+    this.master.connect(comp).connect(c.destination);
+    this.noise = c.createBuffer(1, c.sampleRate * 4, c.sampleRate);
+    const d = this.noise.getChannelData(0);
+    let low = 0;
+    for (let i = 0; i < d.length; i++) {
+      const w = Math.random() * 2 - 1;
+      low = low * 0.97 + w * 0.03;
+      d[i] = w * 0.35 + low * 3;
+    }
+    this.crowd = c.createGain();
+    this.crowd.gain.value = 0;
+    this.crowd.gain.linearRampToValueAtTime(0.16, c.currentTime + 2);
+    this.crowd.connect(this.master);
+    this.roar = c.createGain();
+    this.roar.gain.value = 0.0001;
+    this.roar.connect(this.master);
+    // Uğultu: birbirinden bağımsız dalgalanan üç bant
+    for (const [f, q, g, rate] of [[320, 0.7, 0.9, 0.13], [640, 0.9, 0.6, 0.21], [1250, 1.1, 0.22, 0.34]] as const) {
+      const lfo = c.createOscillator();
+      lfo.frequency.value = rate;
+      const depth = c.createGain();
+      depth.gain.value = g * 0.35;
+      const band = this.band(f, q, g, this.crowd, true);
+      lfo.connect(depth).connect(band.gain);
+      lfo.start();
+    }
+    for (const [f, q, g] of [[520, 0.8, 1], [980, 1, 0.9], [1700, 1.3, 0.45]] as const) this.band(f, q, g, this.roar, true);
+  }
+
+  private band(freq: number, q: number, gain: number, out: AudioNode, loop: boolean): GainNode {
+    const c = this.ctx!;
+    const s = c.createBufferSource();
+    s.buffer = this.noise;
+    s.loop = loop;
+    const f = c.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.value = freq;
+    f.Q.value = q;
+    const g = c.createGain();
+    g.gain.value = gain;
+    s.connect(f).connect(g).connect(out);
+    s.start(0, Math.random() * 3);
+    if (!loop) s.stop(c.currentTime + 1.5);
+    return g;
+  }
+
+  setMuted(m: boolean): void {
+    this.muted = m;
+    if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.8, this.ctx.currentTime, 0.05);
+  }
+
+  suspend(hidden: boolean): void {
+    if (!this.ctx) return;
+    void (hidden ? this.ctx.suspend() : this.ctx.resume());
+  }
+
+  private env(peak: number, attack: number, decay: number): GainNode {
+    const c = this.ctx!;
+    const g = c.createGain();
+    const t = c.currentTime;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
+    g.connect(this.master);
+    return g;
+  }
+
+  private tone(type: OscillatorType, from: number, to: number, time: number, out: AudioNode): void {
+    const c = this.ctx!;
+    const o = c.createOscillator();
+    o.type = type;
+    o.frequency.setValueAtTime(from, c.currentTime);
+    o.frequency.exponentialRampToValueAtTime(to, c.currentTime + time);
+    o.connect(out);
+    o.start();
+    o.stop(c.currentTime + time + 0.1);
+  }
+
+  private burst(type: BiquadFilterType, freq: number, peak: number, attack: number, decay: number): void {
+    const c = this.ctx!;
+    const s = c.createBufferSource();
+    s.buffer = this.noise;
+    const f = c.createBiquadFilter();
+    f.type = type;
+    f.frequency.value = freq;
+    s.connect(f).connect(this.env(peak, attack, decay));
+    s.start(0, Math.random() * 2);
+    s.stop(c.currentTime + attack + decay + 0.1);
+  }
+
+  hit(type: EventType, speed: number): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    const k = Math.min(1, speed / 26);
+    switch (type) {
+      case 'kick':
+        this.tone('sine', 170, 48, 0.13, this.env(0.5 + 0.5 * k, 0.003, 0.16));
+        this.burst('bandpass', 1500, 0.35 * k + 0.1, 0.001, 0.05);
+        break;
+      case 'post':
+        for (const [f, g] of [[398, 0.3], [1064, 0.24], [1790, 0.16], [2710, 0.1]] as const) this.tone('sine', f, f * 0.997, 0.9, this.env(g * (0.4 + k), 0.002, 0.85));
+        this.burst('highpass', 2500, 0.25 * k, 0.001, 0.04);
+        this.gasp();
+        break;
+      case 'net':
+        this.burst('highpass', 2600, 0.16 + 0.3 * k, 0.012, 0.34);
+        this.burst('bandpass', 700, 0.15 * k, 0.01, 0.2);
+        break;
+      case 'wall':
+      case 'keeper':
+        this.tone('triangle', 120, 55, 0.08, this.env(0.3 + 0.4 * k, 0.003, 0.11));
+        this.burst('lowpass', 900, 0.35 * k + 0.1, 0.002, 0.08);
+        break;
+      case 'catch':
+        this.burst('lowpass', 1300, 0.3, 0.004, 0.09);
+        break;
+      case 'ground':
+        this.tone('sine', 95, 50, 0.06, this.env(0.12 * k + 0.03, 0.003, 0.08));
+        break;
+      case 'goal':
+        this.cheer();
+        break;
+    }
+  }
+
+  cheer(): void {
+    const c = this.ctx!;
+    const g = this.roar.gain;
+    const t = c.currentTime;
+    g.cancelScheduledValues(t);
+    g.setTargetAtTime(0.85, t, 0.12);
+    g.setTargetAtTime(0.4, t + 1.6, 0.7);
+    g.setTargetAtTime(0.0001, t + 3.2, 0.9);
+    this.voices(1.6, 230, 262, 0.05, [700, 1150]);
+  }
+
+  /** Kaçan gol: "ooo" */
+  gasp(): void {
+    if (!this.ctx) return;
+    this.voices(1.1, 205, 148, 0.06, [430, 820]);
+    const t = this.ctx.currentTime;
+    this.roar.gain.cancelScheduledValues(t);
+    this.roar.gain.setTargetAtTime(0.22, t, 0.1);
+    this.roar.gain.setTargetAtTime(0.0001, t + 0.6, 0.4);
+  }
+
+  private voices(time: number, from: number, to: number, peak: number, formants: number[]): void {
+    const c = this.ctx!;
+    const out = this.env(peak, 0.16, time);
+    for (const f of formants) {
+      const b = c.createBiquadFilter();
+      b.type = 'bandpass';
+      b.frequency.value = f;
+      b.Q.value = 3;
+      b.connect(out);
+      for (let i = 0; i < 9; i++) {
+        const d = 0.72 + Math.random() * 0.75;
+        this.tone('sawtooth', from * d, to * d, time, b);
+      }
+    }
+  }
+
+  whistle(): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    const c = this.ctx;
+    const g = this.env(0.07, 0.01, 0.42);
+    const o = c.createOscillator();
+    o.type = 'square';
+    o.frequency.value = 2850;
+    const trill = c.createOscillator();
+    trill.frequency.value = 38;
+    const d = c.createGain();
+    d.gain.value = 190;
+    trill.connect(d).connect(o.frequency);
+    const f = c.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.value = 2850;
+    f.Q.value = 4;
+    o.connect(f).connect(g);
+    for (const n of [o, trill]) {
+      n.start();
+      n.stop(c.currentTime + 0.5);
+    }
+  }
+}

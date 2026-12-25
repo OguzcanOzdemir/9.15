@@ -301,7 +301,10 @@ def build(name, race, skin, hair, brow, extra=(), keeper=False, height=1.82, mus
 
     # --- çorap: baldır yüzeyinin 5 mm dışı
     shin = lambda f: all(legw[c[0]] > 0.9 and v[c[0], 1] < sockTop + 0.05 and v[c[0], 1] > ankleY - 0.045 for c in f)
-    q = v + n * (0.0055 * np.clip((v[:, 1:2] - ankleY + 0.02) / 0.08, 0.05, 1))
+    # ayakkabının içinde kalan kısım gövdeye gömülür; yoksa ayak bükülünce üstten taşar
+    instep = np.clip((v[:, 2] - J[IDX["footL"], 2] - 0.035) / 0.03, 0, 1) * np.clip((ankleY + 0.045 - v[:, 1]) / 0.02, 0, 1)
+    off = np.interp(v[:, 1], [ankleY - 0.03, ankleY + 0.005, ankleY + 0.06], [-0.012, 0.0, 0.0055])
+    q = v + n * (off * (1 - instep) - 0.016 * instep)[:, None]
     sock = clip(soup(q, n, WEIGHTS, BASE_T, bodyF, shin), 1, sockTop, False)
     s = sock.reshape(-1, sock.shape[-1])
     c = np.where(s[:, 0] > 0, J[IDX["lowerLegL"], 0], J[IDX["lowerLegR"], 0])

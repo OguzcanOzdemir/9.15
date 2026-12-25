@@ -74,11 +74,15 @@ const makePanels = (): Panel[] => [
   { n: v3(0, -1, 0), d: BAR_Y, inside: (p) => inZ(p) && p.z > -GOAL_D && Math.abs(p.x) < POST_X, side: 0 },
 ];
 
-function netStep(b: Ball, prev: Vec3, panels: Panel[]): number {
+/** captured: top gol oldu; köşelerde bile bütün paneller onu içeride tutar. */
+function netStep(b: Ball, prev: Vec3, panels: Panel[], captured: boolean): number {
   let hit = 0;
   for (const p of panels) {
     const now = dot(b.p, p.n) + p.d;
-    if (p.side === 0) {
+    if (captured) {
+      if (now < 0 && p.side === 0) hit = Math.max(hit, Math.abs(dot(b.v, p.n)));
+      p.side = 1;
+    } else if (p.side === 0) {
       const was = dot(prev, p.n) + p.d;
       if (was > 0 === now > 0 || !p.inside(b.p)) continue;
       p.side = was > 0 ? 1 : -1;
@@ -201,7 +205,7 @@ export function simulate(setup: Setup, shot: ShotInput): Flight {
         emit(t, 'post', s);
       }
     }
-    const n = netStep(b, prev, panels);
+    const n = netStep(b, prev, panels, outcome === 'goal');
     if (n > 0) emit(t, 'net', n);
 
     if (!crossing && prev.z > 0 && b.p.z <= 0) crossing = { x: b.p.x, y: b.p.y, t };

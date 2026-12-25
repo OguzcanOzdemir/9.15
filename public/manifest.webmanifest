@@ -1,0 +1,11 @@
+{
+  "name": "9.15",
+  "short_name": "9.15",
+  "description": "Gerçekçi 3D frikik oyunu",
+  "lang": "tr",
+  "start_url": "./",
+  "display": "fullscreen",
+  "background_color": "#070c16",
+  "theme_color": "#070c16",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

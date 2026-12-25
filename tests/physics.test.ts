@@ -120,7 +120,7 @@ describe('kaleci', () => {
 });
 
 describe('atış simülasyonu', () => {
-  const shots = Array.from({ length: 120 }, (_, i) => {
+  const shots = Array.from({ length: 400 }, (_, i) => {
     const r = makeRng(i + 1);
     const setup = makeSetup(i, i % 10);
     return simulate(setup, { yaw: (r() - 0.5) * 0.4, contact: { x: r() * 1.6 - 0.8, y: -r() * 0.8 }, power: 0.4 + r() * 0.5 });
@@ -150,6 +150,7 @@ describe('atış simülasyonu', () => {
       sampleFlight(f, f.duration, o);
       expect(o.p.z).toBeLessThan(0.3);
       expect(o.p.z).toBeGreaterThan(-3);
+      expect(Math.abs(o.p.x)).toBeLessThan(POST_X + 0.6);
     }
   });
   it('kayıt okuma ekran hızından bağımsızdır', () => {
