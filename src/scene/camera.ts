@@ -100,6 +100,12 @@ export class CameraRig {
       l.set(p.x + d.x * 20 - rx * off * 0.7, high - down, p.z + d.z * 20 - rz * off * 0.7);
       fov = tall ? clamp((2 * Math.atan(Math.tan(11.6 * deg) / aspect)) / deg, 36, 52) : 32;
       rate = 8;
+      if (phase === 'run') {
+        // Koşuda topa sokulur: halka okunur, kale kadrajda kalır
+        p.set(x - d.x * (tall ? 4.6 : 4.9) + rx * (tall ? 0.5 : 0.9), tall ? 1.95 : 1.8, z - d.z * (tall ? 4.6 : 4.9) + rz * (tall ? 0.5 : 0.9));
+        l.set(x + d.x * 5, 0.72, z + d.z * 5);
+        rate = 3.4;
+      }
       if (phase === 'flight') {
         // Topun peşine takılır; zaman bükülünce iyice yaklaşır
         const k = smooth(0, 0.55, t);

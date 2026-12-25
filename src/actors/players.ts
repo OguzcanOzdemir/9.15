@@ -1,5 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
-import { RUNUP } from '../core/game';
+import { RUNUP } from '../core/strike';
 import { JUMP_TIME, TAKEOFF, jumpHeight } from '../physics/bodies';
 import { HIP_READY, keeperPose, type KeeperPlan } from '../physics/keeper';
 import { makeRng, range } from '../physics/rng';

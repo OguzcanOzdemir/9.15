@@ -3,7 +3,7 @@ import { targetAt } from '../physics/setup';
 import type { Flight } from '../physics/simulate';
 import { clamp } from '../physics/vec';
 
-export type BonusId = 'hedef' | 'doksan' | 'kose' | 'alt' | 'direk' | 'bukme' | 'fuze' | 'falso' | 'uzak' | 'aci';
+export type BonusId = 'tam' | 'hedef' | 'doksan' | 'kose' | 'alt' | 'direk' | 'bukme' | 'fuze' | 'falso' | 'uzak' | 'aci';
 
 export interface Bonus {
   id: BonusId;
@@ -52,6 +52,7 @@ export function scoreGoal(f: Flight, streak: number): Score {
   const bonuses: Bonus[] = [];
   const add = (id: BonusId, points: number) => points > 0 && bonuses.push({ id, points });
   const c = f.crossing;
+  if (f.shot.touch === 'tam') add('tam', 50);
   if (hitsTarget(f)) add('hedef', f.setup.twist === 'moving' ? 250 : 150);
   if (c && isTopCorner(c.x, c.y)) add('doksan', 200);
   else if (c) add('kose', round5(100 * clamp(cornerness(c.x, c.y) - 0.3, 0, 1)));

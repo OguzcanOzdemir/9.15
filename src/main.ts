@@ -5,6 +5,7 @@ import { daySeed, Game, type Mode } from './core/game';
 import { BALLS, fillMissions, levelOf, missionOf, trackMissions } from './core/progress';
 import { load, save, today } from './core/storage';
 import { bindControls } from './input/controls';
+import type { Kind } from './physics/shot';
 import { Assets } from './scene/assets';
 import { guessQuality } from './scene/quality';
 import { Stage } from './scene/stage';
@@ -122,10 +123,22 @@ async function boot(): Promise<void> {
         save(saved);
       }
     },
+    touch: (q) => {
+      hud.touch(q, game.tapped);
+      if (q === 'tam') {
+        sound.chime(4);
+        buzz(35);
+        // Öğretme, ilk tam vuruşla biter
+        if (!saved.struck) {
+          saved.struck = true;
+          save(saved);
+        }
+      }
+    },
     hit: (e, replay) => {
       sound.hit(e.type, replay ? e.speed * 0.55 : e.speed);
-      world.impact(e, replay, game.fire);
-      if (!replay) buzz(e.type === 'kick' ? 18 : e.type === 'post' ? 45 : e.type === 'goal' ? [30, 50, 70] : 0);
+      world.impact(e, replay, game.fire, e.type === 'kick' && game.touch === 'tam');
+      if (!replay) buzz(e.type === 'kick' ? (game.touch === 'tam' ? 30 : 14) : e.type === 'post' ? 45 : e.type === 'goal' ? [30, 50, 70] : 0);
     },
     result: (r) => {
       const f = r.flight;
@@ -157,7 +170,17 @@ async function boot(): Promise<void> {
   const boxes = ['pauseBox', 'helpBox', 'ballsBox'].map((id) => $<HTMLDialogElement>(id));
   const [pauseBox, helpBox, ballsBox] = boxes as [HTMLDialogElement, HTMLDialogElement, HTMLDialogElement];
   const blocked = () => boxes.some((b) => b.open);
-  const controls = bindControls(game, world, { gesture: () => sound.unlock(), blocked });
+  const setKind = (k: Kind) => {
+    game.kind = k;
+    hud.kind(k);
+  };
+  hud.kinds((k) => {
+    sound.unlock();
+    setKind(k);
+    (document.activeElement as HTMLElement | null)?.blur();
+  });
+  setKind(game.kind);
+  const controls = bindControls(game, world, { gesture: () => sound.unlock(), blocked, kind: setKind });
 
   /** Biten görevlerin yerine yenileri gelir. */
   const renew = () => {
@@ -271,10 +294,11 @@ async function boot(): Promise<void> {
   const step = (dt: number) => {
     const d = blocked() ? 0 : dt;
     controls(d);
+    game.teach = !saved.struck;
     const s = game.update(d);
     clock += s;
     world.update(game, d, s, clock);
-    hud.frame(game, d);
+    hud.frame(game, d, world.ballOnScreen());
     if (bending !== game.bending) {
       bending = game.bending;
       sound.slow(bending);
@@ -283,7 +307,7 @@ async function boot(): Promise<void> {
     const playing = game.phase !== 'menu' && game.phase !== 'over' && !blocked();
     sound.drums(game.streak, playing);
     // İlk vuruşta ya da oyuncu durakladığında çizmeyi, sonraki uçuşlarda bükmeyi öğretir
-    hud.lesson(game.phase === 'aim' && !game.stroke && (!saved.drawn || game.age > 3.5) ? 'draw' : game.phase === 'flight' && !saved.bent && !bending && game.t < 0.8 && !game.flight!.events.some((e) => e.type === 'goal') ? 'bend' : null);
+    hud.lesson(game.phase === 'aim' && !game.stroke && (!saved.drawn || game.age > 3.5) ? 'draw' : game.phase === 'run' && game.teach && !game.touch ? 'strike' : game.phase === 'flight' && !saved.bent && !bending && game.t > 0.22 && game.t < 0.9 && !game.flight!.events.some((e) => e.type === 'goal') ? 'bend' : null);
   };
   // Gölgelendiriciler ilk kareden önce derlenir, oyun başında takılma olmaz
   step(0);

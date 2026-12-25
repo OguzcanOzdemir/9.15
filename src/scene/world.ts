@@ -2,7 +2,8 @@ import { Quaternion, Raycaster, Vector2, Vector3, type Texture } from 'three';
 import { Character, type Look } from '../actors/character';
 import { Keeper, Kicker, WallMan } from '../actors/players';
 import { HOME, RIVALS } from '../actors/teams';
-import { RUNUP, type Game } from '../core/game';
+import type { Game } from '../core/game';
+import { RUNUP } from '../core/strike';
 import type { BallSkin } from '../core/progress';
 import { BALL_R } from '../physics/constants';
 import type { Setup } from '../physics/setup';
@@ -87,9 +88,13 @@ export class World {
   }
 
   /** Topun ekrandaki yeri, piksel */
-  ballOnScreen(): { x: number; y: number } {
-    const p = this.ball.mesh.position.clone().project(this.stage.camera);
-    return { x: (p.x * 0.5 + 0.5) * innerWidth, y: (0.5 - p.y * 0.5) * innerHeight };
+  /** Topun ekrandaki yeri ve yarıçapı, piksel */
+  ballOnScreen(): { x: number; y: number; r: number } {
+    const { camera } = this.stage;
+    const b = this.ball.mesh.position;
+    const r = (BALL_R * innerHeight) / (2 * Math.tan((camera.fov * Math.PI) / 360) * camera.position.distanceTo(b));
+    const p = b.clone().project(camera);
+    return { r, x: (p.x * 0.5 + 0.5) * innerWidth, y: (0.5 - p.y * 0.5) * innerHeight };
   }
 
   /** Ekrandaki noktanın kale düzlemindeki karşılığı. Kalenin önüne, yere düşen nokta topun oradan geçip gideceği yere uzatılır. */
@@ -171,13 +176,15 @@ export class World {
   }
 
   /** Çarpma anlarının görüntüsü: çim, kıvılcım, sarsıntı */
-  impact(e: FlightEvent, replay: boolean, fire: boolean): void {
+  impact(e: FlightEvent, replay: boolean, fire: boolean, sweet = false): void {
     const k = Math.min(1, e.speed / 30);
     const back = { x: 0, y: 0.6, z: 0.5 };
     if (e.type === 'kick') {
       this.bits.burst('grass', e.p, 46, { x: -e.p.x / 40, y: 0.8, z: -0.7 });
       if (fire) this.bits.burst('spark', e.p, 30, back, '#ff8a2a');
-      if (!replay) this.rig.kick(0.03 + 0.04 * k, 5 * k);
+      if (sweet) this.bits.burst('spark', e.p, 44, back, '#d8ff3e');
+      if (!replay) this.rig.kick((sweet ? 0.07 : 0.03) + 0.04 * k, (sweet ? 9 : 5) * k);
+      if (sweet && !replay) this.jolt = 0.7;
       this.rush = 1;
     } else if (e.type === 'post') {
       this.bits.burst('spark', e.p, 60, back);

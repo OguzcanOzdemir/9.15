@@ -3,6 +3,11 @@ import { BALL_R } from './constants';
 import type { Setup } from './setup';
 import { add, clamp, cross, lerp, scale, v3, type Vec3 } from './vec';
 
+/** Plase: falsolu yerleştirme. Füze: sert ve düz. Yaprak: barajın üstünden aşıp birden düşen top. */
+export type Kind = 'plase' | 'fuze' | 'yaprak';
+/** Ayağın topa ne zaman değdiği */
+export type Touch = 'tam' | 'iyi' | 'erken' | 'gec';
+
 /** Oyuncunun çizdiği vuruş */
 export interface Stroke {
   /** Kale düzleminde nişan alınan yer */
@@ -10,8 +15,10 @@ export interface Stroke {
   y: number;
   /** Çizginin kavisi -1..1; + ise top önce sağa açılır, sonra sola döner */
   curve: number;
-  /** Çizginin hızı 0..1 */
+  /** Vuruşun sertliği 0..1 */
   power: number;
+  kind?: Kind;
+  touch?: Touch;
 }
 
 /** Çözülmüş vuruş: topun ayaktan çıkışı */
@@ -29,6 +36,8 @@ export const MIN_SPEED = 18.5;
 export const MAX_SPEED = 36;
 /** Tam kavisin topu topla hedef arasındaki doğrudan açtığı uzaklık, m. Topun dönüşü buna biraz daha ekler. */
 const MAX_SAG = 1.7;
+/** Yaprak vuruşta topu aşağı çeken ek ivme, m/s² */
+export const LEAF = 8;
 const MAX_YAW = 0.95;
 const MAX_LOFT = 0.72;
 /** Bunun altına çizilen vuruş yerden gider ve sıçrayan barajın altından geçebilir. */
@@ -47,7 +56,7 @@ export function turn(d: Vec3, yaw: number): Vec3 {
 }
 
 /** Vuruşu topun ilk hızına ve dönüşüne çevirir. */
-export function launch(spot: { x: number; z: number }, shot: Pick<ShotInput, 'yaw' | 'loft' | 'speed' | 'curve' | 'power' | 'low'>): Ball {
+export function launch(spot: { x: number; z: number }, shot: Pick<ShotInput, 'yaw' | 'loft' | 'speed' | 'curve' | 'power' | 'low' | 'kind'>): Ball {
   const dir = turn(goalDir(spot), shot.yaw);
   const v = add(scale(dir, shot.speed * Math.cos(shot.loft)), v3(0, shot.speed * Math.sin(shot.loft), 0));
   // Sert vuruşta ayak topun üstünü sıyırır: top barajı aşınca dalar
@@ -59,7 +68,8 @@ export function launch(spot: { x: number; z: number }, shot: Pick<ShotInput, 'ya
   const time = Math.hypot(spot.x, spot.z) / ahead;
   const g = goalDir(spot);
   const pull = (8 * MAX_SAG * shot.curve) / (time * time);
-  if (pull) b.swerve = v3(g.z * pull, 0, -g.x * pull);
+  const drop = shot.kind === 'yaprak' && !shot.low ? LEAF : 0;
+  if (pull || drop) b.swerve = v3(g.z * pull, -drop, -g.x * pull);
   return b;
 }
 
@@ -88,10 +98,11 @@ export function solveShot(spot: Setup['ball'], stroke: Stroke): ShotInput {
   let curve = clamp(stroke.curve, -1, 1);
   const power = clamp(stroke.power, 0, 1);
   const low = y < LOW_Y;
-  let shot: ShotInput = { x, y, curve, power, low, yaw: 0, loft: 0, speed: MIN_SPEED };
+  const { kind, touch } = stroke;
+  let shot: ShotInput = { x, y, curve, power, low, kind, touch, yaw: 0, loft: 0, speed: MIN_SPEED };
   // Seçilen hız oraya yetmiyorsa vuruş biraz sertleşir; dar açıya sığmayan kavis de azalır
   for (let speed = lerp(MIN_SPEED, MAX_SPEED, power), n = 0; n < 12; speed = Math.min(44, speed * 1.07), curve *= 0.85, n++) {
-    const base = { x, y, curve, power, low };
+    const base = { x, y, curve, power, low, kind, touch };
     const d = Math.hypot(spot.x, spot.z);
     let yaw = Math.atan2(x - spot.x, spot.z) - Math.atan2(-spot.x, spot.z) + Math.atan((curve * 4 * (MAX_SAG + 0.7)) / d);
     let loft = low ? 0.02 : (y + 6.2 * (d / speed) ** 2) / d;

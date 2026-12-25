@@ -8,7 +8,7 @@ export interface Ball {
   w: Vec3;
   /** Yönelim (x, y, z, w) */
   q: [number, number, number, number];
-  /** Vuruşun falsosu: yönü değişmeyen yatay ivme, m/s². İlk çarpmada biter. */
+  /** Vuruşun falsosu ve yaprağın düşüşü: yönü değişmeyen ivme, m/s². İlk çarpmada biter. */
   swerve: Vec3 | null;
 }
 

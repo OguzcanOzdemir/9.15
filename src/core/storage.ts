@@ -11,8 +11,9 @@ export interface Saved {
   missions: MissionState[];
   nextMission: number;
   muted: boolean;
-  /** Öğretilen adımlar: çizme ve havada bükme */
+  /** Öğretilen adımlar: çizme, topa vurma ve havada bükme */
   drawn: boolean;
+  struck: boolean;
   bent: boolean;
 }
 
@@ -34,7 +35,7 @@ export function repair(raw: unknown): Saved {
     }
   const s: Saved = {
     best: { sonsuz: num(best.sonsuz), on: num(best.on), gunluk: num(best.gunluk) }, day: typeof o.day === 'string' ? o.day : '', games: num(o.games), xp: num(o.xp),
-    ball: BALLS[0]!.id, missions, nextMission: num(o.nextMission), muted: o.muted === true, drawn: o.drawn === true, bent: o.bent === true,
+    ball: BALLS[0]!.id, missions, nextMission: num(o.nextMission), muted: o.muted === true, drawn: o.drawn === true, struck: o.struck === true, bent: o.bent === true,
   };
   const ball = BALLS.find((b) => b.id === o.ball);
   if (ball && ball.level <= levelOf(s.xp).level) s.ball = ball.id;

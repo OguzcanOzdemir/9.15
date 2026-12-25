@@ -1,11 +1,15 @@
 import type { BonusId } from '../core/scoring';
 import type { Setup } from '../physics/setup';
+import type { Touch } from '../physics/shot';
 import type { Outcome } from '../physics/simulate';
 
 const nf = new Intl.NumberFormat('tr-TR');
 const nf1 = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 });
 export const int = (x: number): string => nf.format(x);
 export const dec = (x: number): string => nf1.format(x);
+
+/** Vuruş anında halkanın yanında çıkan söz */
+export const TOUCH: Record<Touch, string> = { tam: 'Tam!', iyi: 'İyi', erken: 'Erken', gec: 'Geç' };
 
 const CALLS: Record<Exclude<Outcome, 'goal'>, string> = {
   saved: 'Kurtardı',
@@ -23,15 +27,18 @@ export function missCall(o: Exclude<Outcome, 'goal'>, c: { x: number; y: number 
 }
 
 /** Kaçan atışın ardından bir sonrakini iyileştiren kısa öğüt */
-export function advice(o: Exclude<Outcome, 'goal'>, bent: boolean, low: boolean): string {
+export function advice(o: Exclude<Outcome, 'goal'>, bent: boolean, low: boolean, touch: Touch | null, tapped: boolean): string {
+  if (!tapped) return 'Halka topa oturunca dokun';
+  if (touch === 'erken') return 'Erken vurdun, top yükseldi';
+  if (touch === 'gec') return 'Geç vurdun, top zayıf kaldı';
   if (o === 'saved') return bent ? 'Kaleci atladıktan sonra bük' : 'Havada basılı tut, topu ondan kaçır';
-  if (o === 'wall') return low ? 'Tek hamlede savur, top altından geçsin' : 'Daha yükseğe çiz ya da kavis ver';
+  if (o === 'wall') return low ? 'Yere çizerken Füze seç, altından geçsin' : 'Kavis ver ya da Yaprak seç';
   if (o === 'short') return 'Kaleye kadar çiz';
   return '';
 }
 
 export const BONUS: Record<BonusId, string> = {
-  hedef: 'Tam hedef', doksan: 'Doksan', kose: 'Köşe', alt: 'Baraj altı', direk: 'Direkten içeri', bukme: 'Havada büktü', fuze: 'Füze', falso: 'Falso', uzak: 'Uzak', aci: 'Dar açı',
+  tam: 'Tam vuruş', hedef: 'Tam hedef', doksan: 'Doksan', kose: 'Köşe', alt: 'Baraj altı', direk: 'Direkten içeri', bukme: 'Havada büktü', fuze: 'Füze', falso: 'Falso', uzak: 'Uzak', aci: 'Dar açı',
 };
 
 const ICON = {

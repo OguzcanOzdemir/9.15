@@ -65,7 +65,8 @@ export function planKeeper(setup: Setup, c: Crossing | null, r: Rng, wait = wait
   const fooled = range(r, 0, 0.32);
   if (!c) return wait;
   // Falsoyu tam okuyamaz: tahmini, düz çizgiye doğru kayar
-  const x = lerp(c.x, c.straightX, fooled) + errX;
+  // Yavaş topta yanılgısını düzeltmeye vakti kalır
+  const x = lerp(c.x, c.straightX, fooled * clamp(1.55 - (c.t - react), 0.25, 1)) + errX;
   const y = clamp(c.y + errY, 0.12, 2.75);
   // Açıkça dışarı giden topa atlamaz
   if (Math.abs(x) > 4.6 || c.y > 3.3) return { ...wait, arrive: Math.max(c.t, react + 0.2) };

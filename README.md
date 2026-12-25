@@ -1,6 +1,6 @@
 # 9.15
 
-Telefonda ve bilgisayarda, tarayıcıdan oynanan 3D frikik oyunu. Vuruşunu parmağınla çizersin, top havadayken zamanı yavaşlatıp onu bükersin.
+Telefonda ve bilgisayarda, tarayıcıdan oynanan 3D frikik oyunu. Vuruşunu seçip parmağınla çizersin, tam anında dokunup topa vurursun, top havadayken zamanı yavaşlatıp onu bükersin.
 
 Adını, frikikte barajın topa olması gereken en az mesafeden alır: **9,15 metre**.
 
@@ -24,9 +24,10 @@ Aynı ağdaki telefondan denemek için `npm run dev -- --host` ile açılan adre
 
 ## Oynanış
 
-1. **Çiz:** Topa bas, kaleye doğru çiz ve bırak. Top çizginin bittiği yere gider.
-2. **Kavis ver:** Çizgiyi yana açarsan top da aynı yolu izler, barajın etrafından dolanır.
-3. **Acele etme:** Güç kendiliğinden ayarlanır, yavaş çizmek vuruşu zayıflatmaz. Tek hamlede hızla savrulan çizgi topu sertleştirir.
+1. **Vuruşunu seç:** Plase bol falso alır. Füze sert ve düz gider. Yaprak barajın üstünden aşıp birden düşer.
+2. **Çiz:** Topa bas, kaleye doğru çiz ve bırak. Top çizginin bittiği yere gider.
+Çizgiyi yana açarsan top kavis alır, barajın etrafından dolanır.
+3. **Vur:** Oyuncu koşarken topun çevresinde bir halka kapanır. Yeşil banda oturunca dokun: tam vuruş çizdiğin yere gider, biraz sertleşir ve kaleciyi bir an geç bırakır. Erken dokunuş topu yükseltir, geç dokunuş zayıflatır ve ortaya kaçırır (`src/core/strike.ts`).
 4. **Zamanı bük:** Top havadayken ekrana basılı tut. Zaman beşte bire iner, parmağını kaydırdığın yöne top bükülür. Kaleci atlayacağı yere topun o anki yoluna bakarak karar verir; sonradan bükülen topa yetişemez. Göstergeyi goller doldurur.
 
 Çizerken topun yolu görünür: sarı kaleyi bulur, turuncu dışarı gider, kırmızı baraja takılır. İlk atışlarda yolun tamamı görünür, zorlaştıkça ucu kaybolur. Kılavuz kalecinin atlayışını hesaba katmaz. Kale çizgisinin önüne çizilen top yerden gider ve sıçrayan barajın altından geçebilir.
@@ -45,7 +46,9 @@ Aynı ağdaki telefondan denemek için `npm run dev -- --host` ile açılan adre
 
 | İşlem | Telefon | Bilgisayar |
 | --- | --- | --- |
-| Vuruş | Toptan kaleye çiz | Fareyle çiz veya oklar (nişan), A D (falso), Boşluk (vuruş) |
+| Vuruş türü | Alttaki düğmeler | Düğmeler veya 1 2 3 |
+| Nişan | Toptan kaleye çiz | Fareyle çiz veya oklar (nişan), A D (falso), Boşluk (koşuyu başlatır) |
+| Vurma | Halka oturunca dokun | Tıkla veya Boşluk |
 | Havada bükme | Basılı tut ve kaydır | Fareyle basılı tut ve sürükle veya oklar |
 | Tekrarı geç | Ekrana dokun | Tıkla veya Boşluk |
 | Duraklat | Sağ üstteki düğme | Sağ üstteki düğme veya Esc |
@@ -56,6 +59,7 @@ Gol 100 puandır, üstüne bonuslar eklenir ve toplam seri çarpanıyla çarpıl
 
 | Bonus | Puan |
 | --- | --- |
+| Tam vuruş | 50 |
 | Hedef | 150, gezen hedef 250 |
 | Doksan (iki direğe de en çok 60 cm) | 200 |
 | Köşe | En fazla 70 |
@@ -165,7 +169,7 @@ tests/         Fizik ve puanlama testleri
 tools/         Modelleri, klipleri ve dokuları üreten betikler
 ```
 
-`physics` klasörü Three.js'e bağımlı değildir. Böylece ayrı test edilir ve ileride online modda sunucuda da çalıştırılabilir. Bir atışın tamamı vuruş anında hesaplanır; ekran ve tekrar yalnızca bu kaydı oynatır.
+`physics` klasörü Three.js'e bağımlı değildir. Böylece ayrı test edilir ve ileride online modda sunucuda da çalıştırılabilir. Topun yolu, dokunuşun zamanı belli olunca hesaplanır; ekran ve tekrar yalnızca bu kaydı oynatır.
 
 `tools/` yalnızca varlıkları yeniden üretmek için gerekir; oyunu çalıştırmak veya derlemek için kullanılmaz.
 

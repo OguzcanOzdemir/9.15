@@ -67,7 +67,7 @@ body:not([data-phase='aim']) .twist { opacity: 0; }
 @keyframes drop { from { opacity: 0; transform: translateY(-22px) scale(.9); } }
 
 /* Öğretmen: parmağın yolunu gösterir */
-.coach { position: absolute; left: 50%; bottom: calc(var(--b) + 44px); translate: -50% 0; width: min(90vw, 360px); text-align: center; pointer-events: none; }
+.coach { position: absolute; left: 50%; bottom: calc(var(--b) + 72px); translate: -50% 0; width: min(90vw, 360px); text-align: center; pointer-events: none; }
 .coach svg { position: absolute; left: 50%; bottom: calc(100% + 14px); width: 104px; translate: -50% 0; overflow: visible; }
 .coach path { fill: none; stroke: #fff; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 1; animation: trace 1.7s infinite cubic-bezier(.5, 0, .2, 1); }
 .coach circle { fill: #ffffffe0; offset-path: path('M52 186C92 140 100 80 70 22'); animation: follow 1.7s infinite cubic-bezier(.5, 0, .2, 1); }
@@ -76,7 +76,32 @@ body:not([data-phase='aim']) .twist { opacity: 0; }
 @keyframes trace { from { stroke-dashoffset: 1; opacity: .9; } 70% { stroke-dashoffset: 0; opacity: .9; } to { stroke-dashoffset: 0; opacity: 0; } }
 @keyframes follow { from { offset-distance: 0%; } 70% { offset-distance: 100%; opacity: 1; } to { offset-distance: 100%; opacity: 0; } }
 
+/* Vuruşta söz halkanın üstünde, sahanın boş yerinde durur */
+body[data-phase='run'] .coach { bottom: auto; top: 54%; }
 body[data-draw] .twist { opacity: 0; }
+
+/* Vuruş türü */
+.kinds { position: absolute; left: 50%; bottom: var(--b); translate: -50% 0; width: min(100vw - var(--l) - var(--r), 400px); display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; transition: opacity .15s; }
+.kinds button { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: center; min-height: 54px; padding: 6px 10px; border-radius: 12px; background: var(--glass); color: var(--ink); text-align: left; }
+.kinds svg { grid-row: 1 / 3; width: 27px; fill: none; stroke: currentColor; stroke-width: 2.8; stroke-linecap: round; }
+.kinds b { font-size: 16px; line-height: 1.1; align-self: end; }
+.kinds small { font-size: 12px; line-height: 1.15; align-self: start; white-space: nowrap; opacity: .82; }
+.kinds [aria-pressed='true'] { background: var(--volt); color: #10160a; }
+body:not([data-phase='aim']) .kinds { display: none; }
+body[data-draw] .kinds { opacity: 0; pointer-events: none; }
+body:is([data-phase='aim'], [data-phase='run']) #focus { display: none; }
+
+/* Vuruş anı: beyaz halka topa kapanır, yeşil bant tam vuruş aralığıdır */
+.ring { --c: #fff; position: absolute; left: 0; top: 0; translate: var(--x) var(--y); pointer-events: none; }
+.ring i { position: absolute; left: calc(var(--r) * -1); top: calc(var(--r) * -1); width: calc(var(--r) * 2); height: calc(var(--r) * 2); border-radius: 50%; }
+.ring .mark { inset: auto; left: calc(var(--r) * -1 - var(--w) / 2); top: calc(var(--r) * -1 - var(--w) / 2); width: calc(var(--r) * 2 + var(--w)); height: calc(var(--r) * 2 + var(--w)); border: var(--w) solid #d8ff3e8c; }
+.ring .close { left: calc(var(--r) * var(--s) * -1 - 2px); top: calc(var(--r) * var(--s) * -1 - 2px); width: calc(var(--r) * var(--s) * 2 + 4px); height: calc(var(--r) * var(--s) * 2 + 4px); border: 4px solid var(--c); box-shadow: 0 0 14px #0008, inset 0 0 10px #0004; opacity: .55; }
+.ring[data-live] .close, .ring[data-touch] .close { opacity: 1; }
+.ring b { position: absolute; left: 0; bottom: calc(var(--r) * 1.7 + 8px); translate: -50% 0; font: 900 clamp(44px, 13vmin, 76px)/.9 var(--tall); color: var(--c); white-space: nowrap; text-shadow: 0 2px 16px #000b; display: none; }
+.ring[data-touch] b { display: block; animation: slam .22s var(--spring) both; }
+.ring[data-touch='tam'] { --c: var(--volt); }
+.ring[data-touch='tam'] .mark { background: #d8ff3e55; box-shadow: 0 0 40px #d8ff3e; }
+.ring[data-touch='erken'], .ring[data-touch='gec'] { --c: #ff7a5c; }
 
 /* Göstergeler */
 .meter { --v: 0; position: absolute; left: 50%; bottom: var(--b); translate: -50% 0; width: min(74vw, 330px); display: flex; align-items: center; gap: 11px; font-size: 14px; font-weight: 700; color: #e3eaf5; pointer-events: none; transition: opacity .15s; text-shadow: 0 1px 6px #000; }
@@ -193,6 +218,11 @@ kbd { font: 700 13px var(--text); background: #ffffff1f; border-radius: 5px; pad
   .sum { font-size: 90px; margin-bottom: 8px; }
   .call { top: 8%; }
   .coach svg { width: 62px; }
+  .coach { bottom: calc(var(--b) - 8px); }
+  body[data-phase='run'] .coach { top: 47%; }
+  /* Alçak ekranda türler topun üstüne gelmesin diye sağda alt alta durur */
+  .kinds { left: auto; right: var(--r); translate: none; width: 150px; grid-template-columns: 1fr; }
+  .kinds button { min-height: 48px; }
 }
 @media (min-width: 900px) and (min-height: 600px) {
   :root { --l: 34px; --r: 34px; --t: 26px; --b: 32px; }

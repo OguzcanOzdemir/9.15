@@ -1,10 +1,11 @@
 import { RECORD_DT } from '../physics/constants';
 import { predict, type Preview } from '../physics/predict';
 import { endlessLevel, makeSetup, SHOTS_PER_GAME, type Setup } from '../physics/setup';
-import { solveShot, type ShotInput, type Stroke } from '../physics/shot';
+import { solveShot, type Kind, type Stroke, type Touch } from '../physics/shot';
 import { FlightSim, type Flight, type FlightEvent } from '../physics/simulate';
 import { clamp } from '../physics/vec';
 import { FIRE, isTopCorner, NO_SCORE, scoreGoal, type Score } from './scoring';
+import { applyTouch, canTap, judgeTap, RUNUP } from './strike';
 
 export type Phase = 'menu' | 'aim' | 'run' | 'flight' | 'replay' | 'over';
 /** sonsuz: üç can, bitene kadar. on: on atış. gunluk: herkese aynı on atış. */
@@ -21,7 +22,10 @@ export interface ShotResult {
 export interface GameEvents {
   phase: (p: Phase) => void;
   setup: (s: Setup) => void;
+  /** Koşu başlarken ve ayak topa değerken gelir; ikincisi gerçek uçuştur */
   shot: (f: Flight) => void;
+  /** Oyuncu topa vurdu ya da vurmayı kaçırdı */
+  touch: (q: Touch) => void;
   /** Uçuş sırasındaki çarpma anları (tekrarda da gelir) */
   hit: (e: FlightEvent, replay: boolean) => void;
   result: (r: ShotResult) => void;
@@ -29,7 +33,6 @@ export interface GameEvents {
   over: () => void;
 }
 
-export const RUNUP = 0.58;
 export const LIVES = 3;
 export const REPLAY_SPEED = 0.5;
 /** Havada bükerken zamanın hızı */
@@ -52,6 +55,14 @@ export class Game {
   focus = 1;
   /** Şu an zaman bükülüyor mu */
   bending = false;
+  /** Seçili vuruş türü; atıştan atışa kalır */
+  kind: Kind = 'plase';
+  /** Bu atışta topa nasıl vurulduğu ve dokunuşun zamanı */
+  touch: Touch | null = null;
+  tapped: number | null = null;
+  /** Vurmayı öğrenirken halka topa yaklaşınca zaman ağırlaşır */
+  teach = false;
+  private late = 0;
   /** Atış zamanı: temas anı 0 */
   t = -RUNUP;
   /** Dizilişin yaşı; gezen hedef buna göre yer değiştirir */
@@ -61,7 +72,6 @@ export class Game {
   preview: Preview | null = null;
   flight: Flight | null = null;
   private sim: FlightSim | null = null;
-  private shot: ShotInput | null = null;
   private dirty = false;
   private seed: number;
   private shown = false;
@@ -105,7 +115,7 @@ export class Game {
   }
 
   private clear(): void {
-    this.flight = this.sim = this.shot = this.stroke = this.preview = null;
+    this.flight = this.sim = this.stroke = this.preview = this.touch = this.tapped = null;
     this.bending = this.shown = this.dirty = false;
     this.freeze = this.wait = 0;
     this.t = -RUNUP;
@@ -127,18 +137,37 @@ export class Game {
     if (!s) this.preview = null;
   }
 
-  /** Çizilen vuruşu yapar. */
+  /** Çizilen vuruş için oyuncuyu topa koşturur. */
   shoot(s: Stroke | null = this.stroke): boolean {
     if (this.phase !== 'aim' || !s) return false;
     this.stroke = s;
-    this.shot = solveShot(this.setup.ball, s);
-    this.sim = new FlightSim(this.setup, this.shot, this.age + RUNUP);
-    this.flight = this.sim.flight;
+    this.touch = this.tapped = null;
     this.cursor = 0;
     this.t = -RUNUP;
-    this.on.shot(this.flight);
+    this.fly(s, this.age + RUNUP);
     this.go('run');
     return true;
+  }
+
+  private fly(s: Stroke, age: number): void {
+    this.sim = new FlightSim(this.setup, solveShot(this.setup.ball, s), age);
+    this.flight = this.sim.flight;
+    this.on.shot(this.flight);
+  }
+
+  /** Koşu sırasında topa vurma anı; her atışta bir kez. */
+  strike(): boolean {
+    if (this.phase !== 'run' || this.touch || !canTap(this.t)) return false;
+    this.tapped = this.t;
+    this.meet(this.t);
+    return true;
+  }
+
+  private meet(t: number | null): void {
+    const { touch, late } = judgeTap(t, this.stroke!.kind ?? 'plase', this.setup.skill);
+    this.touch = touch;
+    this.late = late;
+    this.on.touch(touch);
   }
 
   /** Top havadayken zamanı yavaşlatıp büker; x sağ, y yukarı, -1..1. */
@@ -168,6 +197,7 @@ export class Game {
   get speed(): number {
     if (this.freeze > 0) return 0.02;
     if (this.phase === 'replay') return REPLAY_SPEED;
+    if (this.phase === 'run' && this.teach && !this.touch && this.t > -0.55) return 0.4;
     if (this.phase !== 'flight') return 1;
     if (this.bending) return SLOW;
     // Gol anı kısa bir ağır çekimle vurgulanır
@@ -192,9 +222,12 @@ export class Game {
     if (this.phase === 'run') {
       this.t += sdt;
       if (this.t >= 0) {
+        if (!this.touch) this.meet(null);
+        // Topun gerçek yolu dokunuşla belli olur
+        this.fly(applyTouch(this.stroke!, this.touch!, this.late), this.age);
         this.sim!.advance(this.t + RECORD_DT * 2);
         // Temas anında kısacık donma vuruşu hissettirir
-        this.freeze = 0.05;
+        this.freeze = this.touch === 'tam' ? 0.11 : 0.05;
         this.go('flight');
         this.fireEvents(false);
       }
