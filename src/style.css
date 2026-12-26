@@ -227,6 +227,7 @@ dialog .note { margin: 10px; }
 dialog h3 { font: 850 25px/1.1 var(--tall); margin: 20px 0 8px; }
 dialog > .link, .fine { font-size: 15px; }
 dialog > .fine { color: var(--dim); margin-top: 16px; }
+dialog > .fine a { color: inherit; }
 #duelText:empty { display: none; }
 #duelTable:not(:empty) { margin-top: 14px; }
 #duelBox { text-align: left; }
