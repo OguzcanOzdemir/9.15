@@ -199,7 +199,15 @@ export class Sound {
         this.burst('lowpass', 900, 0.35 * k + 0.1, 0.002, 0.08);
         break;
       case 'catch':
-        this.burst('lowpass', 1300, 0.3, 0.004, 0.09);
+        // Eldivenin topu kapması
+        this.burst('lowpass', 1300, 0.45, 0.003, 0.09);
+        this.tone('triangle', 170, 80, 0.06, this.env(0.35, 0.002, 0.08));
+        break;
+      case 'land':
+        // Gövdenin çime vurması ve kayması
+        this.tone('sine', 78, 38, 0.1, this.env(0.42, 0.004, 0.15));
+        this.burst('lowpass', 420, 0.3, 0.004, 0.12);
+        this.burst('bandpass', 1500, 0.07, 0.03, 0.3);
         break;
       case 'ground':
         this.tone('sine', 95, 50, 0.06, this.env(0.12 * k + 0.03, 0.003, 0.08));

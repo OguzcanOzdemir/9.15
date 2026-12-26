@@ -210,6 +210,9 @@ export class World {
       this.jolt = 0.8;
       this.cheer(1);
       this.party = 1;
+    } else if (e.type === 'land') {
+      this.bits.burst('grass', e.p, 26, { x: 0, y: 0.9, z: 0.5 });
+      this.rig.kick(0.02);
     } else if (e.type === 'ground' && e.speed > 3) this.bits.burst('grass', e.p, 8);
   }
 
@@ -255,9 +258,8 @@ export class World {
     k.visible = !f || t < 0.12 || Math.hypot(eye.x - k.position.x, eye.z - k.position.z) > 5;
     const pre = f ? t : -9;
     for (const w of this.wall) w.update(pre, clock, ball.position, eye);
-    // Kaleci nereye atlayacağına uçuş sırasında karar verir
-    if (f) this.keeper.follow(f.keeper);
-    this.keeper.update(pre, clock, ball.position);
+    this.keeper.follow(f);
+    this.keeper.update(pre, clock, dt, game.armed, ball.position);
     this.goal.net.update(sdt, p);
 
     this.guide.update(phase === 'aim' || phase === 'run' ? game.path : null, clock, eye);

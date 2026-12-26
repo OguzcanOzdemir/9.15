@@ -9,7 +9,7 @@ export interface Capsule {
   v: Vec3;
   e: number;
   mu: number;
-  tag: 'post' | 'wall' | 'keeper' | 'hands';
+  tag: 'post' | 'wall' | 'keeper';
 }
 
 /** Barajın sıçrama yüksekliği ve süresi; animasyon da aynı fonksiyonu kullanır. */

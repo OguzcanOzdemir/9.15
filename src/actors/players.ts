@@ -1,10 +1,12 @@
-import { Quaternion, Vector3 } from 'three';
+import { Matrix4, Quaternion, Vector3 } from 'three';
 import { RUNUP } from '../core/game';
 import { JUMP_TIME, TAKEOFF, jumpHeight } from '../physics/bodies';
-import { HIP_READY, keeperPose, type KeeperPlan } from '../physics/keeper';
+import { along, at, J, joints, shape, type Frame, type Joints } from '../physics/body';
+import { stance } from '../physics/keeper';
 import { makeRng, range } from '../physics/rng';
 import type { Setup } from '../physics/setup';
-import { clamp, smooth } from '../physics/vec';
+import { sampleKeeper, type Flight } from '../physics/simulate';
+import { clamp, smooth, sub, type Vec3 } from '../physics/vec';
 import type { Character } from './character';
 import { Rig } from './rig';
 
@@ -207,127 +209,104 @@ export class WallMan {
   }
 }
 
-/** Kaleci: duruşu fizikteki planla birebir aynı */
+const three = (p: Vec3): Vector3 => V(p.x, p.y, p.z);
+const M = new Matrix4();
+const turnOf = (f: Frame): Quaternion => new Quaternion().setFromRotationMatrix(M.makeBasis(three(f.l), three(f.u), three(f.f)));
+
+/** Kaleci: vuruştan önce kendi kendine hareket eder, sonra fizikteki gövdeyi birebir giyer */
 export class Keeper {
-  private plan: KeeperPlan | null = null;
   private home = { x: 0, z: 0 };
+  private flight: Flight | null = null;
+  private readonly now = joints();
+  /** Vuruş anında beklerkenki duruşla fizikteki duruş arasındaki fark; hızla erir */
+  private readonly rest = joints();
+  private fade = 0;
+  private last = 0;
+  private readonly elbow = { L: V(0, -1, 0), R: V(0, -1, 0) };
+  /** 0 rahat, 1 vuruşa hazır */
+  private set = 0;
 
   constructor(readonly c: Character) {}
 
   place(setup: Setup): void {
     this.home = setup.keeper;
-    this.plan = null;
+    this.flight = null;
+    this.set = 0;
     this.c.place(0, 0, 0);
   }
 
-  follow(plan: KeeperPlan): void {
-    this.plan = plan;
+  follow(f: Flight | null): void {
+    this.flight = f;
   }
 
-  update(t: number, clock: number, ball: Vector3): void {
-    const { rig, clips } = this.c;
-    const plan = this.plan;
-    const k = plan && keeperPose(plan, t);
-    const active = plan ? smooth(plan.react - 0.06, plan.react + 0.1, t) : 0;
-    const { x, z } = this.home;
-    // Hazır duruş: çizgide sağa sola adımlar, vuruş anında küçük bir sıçrayışla yere basar
-    clips.sample('ready', 80, rig);
-    const calm = 1 - smooth(-0.35, 0.02, t);
-    const pace = clock * 2.6;
-    const sway = Math.sin(pace) * 0.2 * calm;
-    const bob = Math.abs(Math.cos(pace * 2)) * 0.035 * calm + Math.sin(clock * 2.1) * 0.01;
-    const hop = Math.sin(Math.PI * clamp((t + 0.06) / 0.24, 0, 1));
-    const low = 0.07 * smooth(0.08, 0.24, t) * (1 - active);
-    rig.root.set(x + sway, HIP_READY - 0.02 + bob + hop * 0.09 - low, z);
-    rig.fk();
-    const ground = 0.095;
-    // Adım atan ayak yerden kalkar
-    const step = { L: Math.max(0, Math.cos(pace)) * 0.09 * calm, R: Math.max(0, -Math.cos(pace)) * 0.09 * calm };
-    const wide = 0.34 + 0.05 * hop;
-    const plant = {
-      L: V(x + sway * 1.05 + wide, ground + step.L + hop * 0.07, z + 0.02),
-      R: V(x + sway * 1.05 - wide, ground + step.R + hop * 0.07, z + 0.02),
-    };
-    const handY = 0.98 + bob + hop * 0.12 - low;
-    const restHands = { L: V(x + sway + 0.42, handY, z + 0.42), R: V(x + sway - 0.42, handY, z + 0.42) };
-    // Havada geçen zamanın oranı ve kalkış
-    const s = plan && k!.side !== 0 ? clamp((t - plan.react) / Math.max(0.12, plan.arrive - plan.react), 0, 1) : 0;
-    const rise = k ? k.rise : 0;
+  /** Beklerken: yan adımlarla gidip gelir, arada eldivenlerini çarpar, kollarını açıp kaleyi büyütür. Vuran gerilince olduğu yere çöker. */
+  private wait(clock: number): Joints {
+    const calm = 1 - this.set;
+    const pace = clock * 1.9;
+    const cycle = clock % 6;
+    const claps = cycle < 0.95 ? Math.abs(Math.sin((cycle / 0.95) * Math.PI * 2)) ** 3 : 0;
+    const wide = smooth(2.6, 2.95, cycle) * (1 - smooth(4, 4.4, cycle));
+    const bounce = wide * Math.abs(Math.sin(clock * 6.5)) * 0.45;
+    return shape(stance(this.home, {
+      sway: Math.sin(pace) * 0.24 * calm, step: Math.cos(pace) * 0.1 * calm, clap: claps * calm, wide: Math.max(wide, 0.35 * this.set) * (calm + this.set),
+      hop: bounce * calm, low: -0.05 * calm + 0.012 * Math.sin(clock * 2.3),
+    }));
+  }
 
-    if (k && active > 0) {
-      const lean = new Quaternion().setFromAxisAngle(V(0, 0, 1), -k.side * k.tilt);
-      // Uzandıkça göğüs topa döner; yere değince omzunun üstünden hafifçe yuvarlanır
-      const open = new Quaternion().setFromAxisAngle(Y, k.side * (0.35 * k.reach - 0.75 * k.down * (1 - smooth(0.4, 1, rise))));
-      const bent = k.side === 0 ? 0.35 * (1 - k.reach) : 0.35 * (1 - k.reach) + 0.55 * Math.sin(Math.PI * smooth(0, 0.95, rise));
-      const crouch = new Quaternion().setFromAxisAngle(V(1, 0, 0), bent);
-      const want = lean.multiply(open).multiply(crouch);
-      rig.root.lerp(V(k.hip.x, k.hip.y, k.hip.z), active);
-      rig.local[0]!.slerp(want, active);
-      // Gövde önce dalış yönüne yay gibi gerilir, yere değince toplanır
-      const arch = k.side * (-0.1 * k.reach * (1 - k.down) + 0.1 * k.down * (1 - rise));
-      const curl = 0.16 * k.down * (1 - rise);
-      for (const b of ['spine', 'chest', 'upperChest', 'neck']) {
-        const q = rig.local[Rig.id(b)]!;
-        q.slerp(new Quaternion().setFromAxisAngle(V(0, 0, 1), arch).multiply(new Quaternion().setFromAxisAngle(V(1, 0, 0), curl)), active * Math.max(k.reach, k.down));
-      }
+  /** t: temasa göre zaman, uçuş yoksa -9 */
+  update(t: number, clock: number, dt: number, armed: boolean, ball: Vector3): void {
+    const { now, rest, flight: f } = this;
+    this.set += ((armed || f ? 1 : 0) - this.set) * (1 - Math.exp(-dt * 14));
+    if (!f || t < 0) {
+      now.set(this.wait(clock));
+      this.fade = 1;
+    } else {
+      if (this.fade === 1 && this.last < 0) {
+        sampleKeeper(f, t, rest);
+        for (let i = 0; i < rest.length; i++) rest[i] = now[i]! - rest[i]!;
+      } else if (t < this.last) this.fade = 0;
+      sampleKeeper(f, t, now);
+      this.fade = Math.min(this.fade, 1 - smooth(0, 0.2, t));
+      if (this.fade > 0) for (let i = 0; i < now.length; i++) now[i]! += rest[i]! * this.fade;
+    }
+    this.last = t;
+    this.wear(now, ball);
+  }
+
+  /** Eklem yerlerini iskelete giydirir. */
+  private wear(x: Joints, ball: Vector3): void {
+    const { rig } = this.c;
+    const hips = turnOf(along(x, sub(at(x, J.hipL), at(x, J.hipR))));
+    const chest = turnOf(along(x, sub(at(x, J.shL), at(x, J.shR))));
+    for (const q of rig.local) q.identity();
+    rig.root.copy(three(at(x, J.hips)));
+    rig.local[0]!.copy(hips);
+    rig.fk();
+    // Bel, kalçayla göğüs arasındaki dönüşü omurgaya dağıtır
+    for (const [name, k] of [['spine', 0.3], ['chest', 0.65], ['upperChest', 1]] as const) {
+      rig.setWorld(Rig.id(name), hips.clone().slerp(chest, k));
       rig.fk();
     }
-    const up = V(0, 1, 0).applyQuaternion(rig.world[0]!);
-    const right = V(1, 0, 0).applyQuaternion(rig.world[0]!);
-    const front = V(0, 0, 1).applyQuaternion(rig.world[0]!);
-    const hip = rig.pos[0]!;
-    for (const s2 of ['L', 'R'] as const) {
-      const sg = s2 === 'L' ? 1 : -1;
-      const target = plant[s2].clone();
-      let pole = V(sg * 0.35, 0.1, 1);
-      let flat = 1;
-      if (k && k.side !== 0) {
-        const outer = sg === k.side; // dalış yönündeki bacak
-        if (outer) {
-          // İtiş adımı: dış ayak dalış yönüne açılır
-          const o = smooth(0, 0.3, s);
-          target.x += k.side * 0.32 * o;
-          target.y += Math.sin(Math.PI * o) * 0.07;
-        }
-        // Havada alttaki diz karna çekilir, üstteki bacak makas gibi açılır; yerde ikisi de bükülüp toplanır
-        const d = k.down;
-        const swing = Math.sin(Math.PI * smooth(0.45, 1, s)) * (1 - d);
-        const fly = hip.clone()
-          .addScaledVector(up, outer ? -0.5 - 0.12 * d : -0.86 + 0.16 * d)
-          .addScaledVector(right, sg * (outer ? 0.1 : 0.16 + 0.2 * swing) * (1 - 0.6 * d))
-          .addScaledVector(front, outer ? 0.26 - 0.06 * d : -0.16 * (1 - d) + 0.12 * d);
-        fly.y = Math.max(0.09, fly.y);
-        const leave = outer ? smooth(0.34, 0.62, s) : smooth(0.46, 0.8, s);
-        target.lerp(fly, leave * active);
-        pole = V(sg * 0.2, 0.1, 1).lerp(front.clone().addScaledVector(up, 0.35), leave);
-        flat = 1 - leave;
-        if (rise > 0) {
-          // Kalkarken önce dış ayak öne basar, arkasından öteki gelir
-          const r = outer ? smooth(0.05, 0.45, rise) : smooth(0.4, 0.95, rise);
-          const spot = V(hip.x + sg * 0.27, ground, hip.z + (outer ? 0.22 : -0.12 + 0.2 * r));
-          target.lerp(spot, r);
-          target.y += Math.sin(Math.PI * r) * 0.05;
-          pole.lerp(V(sg * 0.3, 0.1, 1), r);
-          flat = Math.max(flat, r);
-        }
-      } else if (k) {
-        target.x += (hip.x - x) * 0.85 * active;
-        target.y += Math.max(0, hip.y - HIP_READY) * active;
-      }
-      rig.limb('leg', s2, target, pole);
-      // Ayak tabanı yere paralel
-      const foot = Rig.id('foot' + s2);
-      const level = new Quaternion().setFromAxisAngle(Y, sg * 0.35);
-      rig.setWorld(foot, rig.world[foot]!.clone().slerp(level, flat));
+    for (const s of ['L', 'R'] as const) {
+      const sg = s === 'L' ? 1 : -1;
+      const hip = three(at(x, J[`hip${s}`]));
+      const knee = three(at(x, J[`kn${s}`]));
+      const ankle = three(at(x, J[`ft${s}`]));
+      const wrist = three(at(x, J[`ha${s}`]));
+      const pole = (joint: Vector3, a: Vector3, b: Vector3) => joint.clone().sub(a.clone().add(b).multiplyScalar(0.5));
+      rig.limb('leg', s, ankle, pole(knee, hip, ankle));
+      // Basan ayağın tabanı yere paralel, havadaki ayağın burnu uzanır
+      const foot = Rig.id('foot' + s);
+      const flat = smooth(0.24, 0.12, ankle.y) * smooth(0.45, 0.8, (knee.y - ankle.y) / 0.484);
+      const free = rig.world[Rig.id('lowerLeg' + s)]!.clone().multiply(new Quaternion().setFromAxisAngle(V(1, 0, 0), 0.55));
+      rig.setWorld(foot, free.slerp(new Quaternion().setFromAxisAngle(Y, sg * 0.3), flat));
       rig.fk(foot);
-      const hand = restHands[s2];
-      if (k) {
-        hand.lerp(s2 === 'L' ? V(k.handR.x, k.handR.y, k.handR.z) : V(k.handL.x, k.handL.y, k.handL.z), active);
-        // Kollar uzanmadan önce aşağıdan hız alır
-        if (k.side !== 0) hand.y -= 0.22 * Math.sin(Math.PI * smooth(0, 0.6, s));
-      }
-      rig.limb('arm', s2, hand, V(sg * 0.7, -0.6, -0.3));
-      this.palm(s2, k ? k.reach * active * (1 - rise) : 0);
+      const shoulder = three(at(x, J[`sh${s}`]));
+      // Düz kolun dirseği yön bildirmez: o anda bir önceki yönünü korur
+      const e = this.elbow[s];
+      e.multiplyScalar(0.05).add(pole(three(at(x, J[`el${s}`])), shoulder, wrist)).normalize();
+      rig.limb('arm', s, wrist, e.clone());
+      this.palm(s, smooth(0.36, 0.52, wrist.distanceTo(shoulder)));
     }
     lookAt(rig, ball, 0.9);
     rig.apply();

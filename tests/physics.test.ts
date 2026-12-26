@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { bounce, flyStep, ground, makeBall } from '../src/physics/ball';
 import { BALL_R, BOX_D, BOX_W, GOAL_H, GOAL_W, GRAVITY, POST_R, POST_X, STEP, WALL_DIST } from '../src/physics/constants';
-import { keeperPose, planKeeper, reachIn } from '../src/physics/keeper';
+import { at, FORE_ARM, J, JOINTS, massCenter, Ragdoll, shape, SHIN, THIGH, UPPER_ARM } from '../src/physics/body';
+import { Keeper, stance } from '../src/physics/keeper';
 import { makeRng } from '../src/physics/rng';
 import { makeSetup, SHOTS_PER_GAME, viewAngle } from '../src/physics/setup';
 import { hitCapsule, sampleFlight, simulate } from '../src/physics/simulate';
 import { Path, type Strike } from '../src/physics/strike';
-import { len, v3 } from '../src/physics/vec';
+import { len, sub, v3 } from '../src/physics/vec';
 
 const spot = { x: 0, z: 22 };
 const strike = (o: Partial<Strike> = {}): Strike => ({ x: 0, y: 1.6, sag: 0, skew: 0, power: 0.5, ...o });
@@ -51,7 +52,11 @@ describe('vuruşun yolu', () => {
     for (let g = 0; g < 40; g++) {
       const s = makeSetup(g, g % 10);
       for (const power of [0, 0.5, 1])
-        for (const x of [-3.2, 0, 3.2]) expect(simulate(s, strike({ x, y: 1.5, power })).events.some((e) => e.type === 'wall')).toBe(false);
+        for (const x of [-3.2, 0, 3.2]) {
+          // Kaleciden dönen top baraja çarpabilir; sayılan yalnızca vuruşun kendisi
+          const hit = simulate(s, strike({ x, y: 1.5, power })).events.find((e) => ['wall', 'post', 'keeper'].includes(e.type));
+          expect(hit?.type).not.toBe('wall');
+        }
     }
   });
   it('yere çizilen top yerden gider', () => {
@@ -133,25 +138,66 @@ describe('diziliş', () => {
 });
 
 describe('kaleci', () => {
-  it('zamanla uzanır ama sınırı vardır', () => {
-    expect(reachIn(0.3)).toBeLessThan(reachIn(0.6));
-    expect(reachIn(5)).toBeLessThan(GOAL_W / 2);
-  });
-  it('sürekli hareket eder, ışınlanmaz ve yere gömülmez', () => {
-    for (let g = 0; g < 40; g++) {
-      const s = makeSetup(g, 3);
-      const r = makeRng(g);
-      const p = planKeeper(s, { t: 0.9, x: (r() - 0.5) * 8, y: r() * 2.6, straightX: 0 }, r);
-      let a = keeperPose(p, 0);
-      for (let t = 1 / 120; t < 3; t += 1 / 120) {
-        const b = keeperPose(p, t);
-        for (const k of ['hip', 'handL', 'handR'] as const) {
-          expect(Math.hypot(a[k].x - b[k].x, a[k].y - b[k].y, a[k].z - b[k].z) * 120).toBeLessThan(16);
-          expect(b[k].y).toBeGreaterThan(0);
-        }
-        a = b;
+  /** Kaleciyi topsuz, verilen noktaya atlatır; her adımda look çağrılır. */
+  const dive = (x: number, y: number, look: (k: Keeper, t: number) => void, seed = 1, until = 3) => {
+    const s = { ...makeSetup(20, seed), keeper: { x: 0, z: 0.35 }, skill: 1 };
+    const r = makeRng(seed);
+    const k = new Keeper(s, r);
+    let done = false;
+    for (let t = STEP; t < until; t += STEP) {
+      if (!done && t > k.react - 0.07) {
+        k.decide(t, () => ({ t: 0.85, x, y, straightX: x }), r);
+        done = true;
       }
+      k.step(t, STEP);
+      look(k, t);
     }
+    return k;
+  };
+  const spots = [[-3, 0.3], [3, 2], [-2, 1.2], [0, 2.4], [0.2, 0.2], [2.6, 0.6]] as const;
+
+  it('kemiklerinin boyu değişmez, yere gömülmez, ışınlanmaz', () => {
+    for (const [x, y] of spots)
+      for (const seed of [1, 2, 3])
+        dive(x, y, ({ body }, t) => {
+          for (const [i, j, l] of [[J.shL, J.elL, UPPER_ARM], [J.elR, J.haR, FORE_ARM], [J.hipL, J.knL, THIGH], [J.knR, J.ftR, SHIN]] as const)
+            expect(Math.abs(len(sub(at(body.x, i), at(body.x, j))) - l)).toBeLessThan(0.05);
+          for (let i = 0; i < JOINTS; i++) {
+            expect(at(body.x, i).y).toBeGreaterThan(0.03);
+            if (t > 2 * STEP) expect(len(at(body.v, i))).toBeLessThan(18);
+          }
+        }, seed);
+  });
+  it('havadayken ağırlık merkezine yalnızca yer çekimi etki eder', () => {
+    let n = 0;
+    for (const [x, y] of [[3, 2], [-2.8, 1.6]] as const) {
+      const v: { t: number; v: number; x: number }[] = [];
+      dive(x, y, (k, t) => {
+        const free = k.diving && k.landed === Infinity && [J.ftL, J.ftR, J.knL, J.knR].every((i) => at(k.body.x, i).y > 0.12);
+        if (free && t > 0.6) v.push({ t, v: massCenter(k.body.v).y, x: massCenter(k.body.v).x });
+      });
+      const a = v[5]!;
+      const b = v[Math.floor(v.length * 0.8)]!;
+      expect((b.v - a.v) / (b.t - a.t)).toBeCloseTo(-GRAVITY, 0);
+      expect(b.x).toBeCloseTo(a.x, 1);
+      n += v.length;
+    }
+    expect(n).toBeGreaterThan(100);
+  });
+  it('dalıştan sonra yere düşer ve yeniden ayağa kalkar', () => {
+    for (const x of [-3, 3]) {
+      const k = dive(x, 0.6, () => undefined, 1, 3.4);
+      expect(k.landed).toBeLessThan(1.6);
+      k.mood = 1;
+      expect(at(k.body.x, J.head).y).toBeGreaterThan(1.3);
+    }
+  });
+  it('topun çarptığı kol geri gider, itme korunur', () => {
+    const b = new Ragdoll();
+    shape(stance({ x: 0, z: 0 }), b.x);
+    b.push(J.haL, J.haL, 0, v3(0, 0, -4));
+    expect(at(b.v, J.haL).z).toBeLessThan(-1);
+    expect(massCenter(b.v).z).toBeCloseTo(-4 / 80, 3);
   });
 });
 

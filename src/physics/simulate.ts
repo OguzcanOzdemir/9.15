@@ -1,16 +1,17 @@
 import { bounce, flyStep, ground, makeBall, spinStep, type Ball } from './ball';
 import { wallCapsules, type Capsule } from './bodies';
+import { J, JOINTS, palmOf, partsOf, type Joints } from './body';
 import {
-  BALL_R, BAR_Y, GOAL_D, GOAL_H, GOAL_PLANE, POST_R, POST_X, RECORD_DT, RECORD_EVERY, STEP,
+  BALL_M, BALL_R, BAR_Y, GOAL_D, GOAL_H, GOAL_PLANE, POST_R, POST_X, RECORD_DT, RECORD_EVERY, STEP,
 } from './constants';
-import { keeperCapsules, keeperPose, planKeeper, waitKeeper, type Crossing, type KeeperPlan } from './keeper';
+import { Keeper, type Crossing } from './keeper';
 import { makeRng } from './rng';
 import type { Setup } from './setup';
 import { Path, type Strike } from './strike';
 import { add, clamp, dot, len, mix, scale, sub, v3, type Vec3 } from './vec';
 
 export type Outcome = 'goal' | 'saved' | 'wall' | 'post' | 'over' | 'wide' | 'short';
-export type EventType = 'kick' | 'wall' | 'post' | 'keeper' | 'catch' | 'net' | 'ground' | 'goal';
+export type EventType = 'kick' | 'wall' | 'post' | 'keeper' | 'catch' | 'net' | 'ground' | 'goal' | 'land';
 
 export interface FlightEvent {
   t: number;
@@ -36,7 +37,8 @@ export interface Flight {
   /** Topun kale düzleminden geçtiği yer (gol ya da ıska) */
   crossing: { x: number; y: number; t: number } | null;
   launchSpeed: number;
-  keeper: KeeperPlan;
+  /** Kare başına kalecinin eklemleri (x y z), topla aynı aralıkla */
+  keeper: Float32Array;
   /** Barajın ayakları altından geçti */
   under: boolean;
   /** Kalecinin elinin topa en çok yaklaştığı an ve aradaki boşluk, m */
@@ -141,8 +143,12 @@ class FlightSim {
   private readonly wallZ: number;
   private readonly wallNear: number;
   private data = new Float32Array(Math.ceil(MAX_TIME / RECORD_DT + 4) * 7);
+  private readonly keeper: Keeper;
+  private readonly moves = new Float32Array(Math.ceil(MAX_TIME / RECORD_DT + 4) * JOINTS * 3);
   private outcome: Outcome | null = null;
-  private caught: Vec3 | null = null;
+  private caught = false;
+  /** Kalecinin en son ilerletildiği an */
+  private moved = 0;
   private planned = false;
   /** Top yolundan çıktı: çarptı ya da çizgiyi geçti */
   private free = false;
@@ -153,13 +159,14 @@ class FlightSim {
     this.rng = makeRng(setup.seed ^ 0x5eed);
     this.holds = this.rng();
     const path = new Path(setup.ball, strike, setup.wind);
+    this.keeper = new Keeper(setup, this.rng);
     this.b = makeBall(path.at(0), path.velocity(0), path.spin);
     const launchSpeed = path.speed;
     this.wallZ = setup.wall[0]!.z;
     this.wallNear = Math.max(...setup.wall.map((w) => Math.abs(w.z - this.wallZ))) + 1.2;
     this.flight = {
       setup, strike: path.strike, path, samples: this.data, frames: 0, duration: 0, events: [{ t: 0, type: 'kick', speed: launchSpeed, p: { ...this.b.p } }],
-      outcome: 'short', decided: Infinity, crossing: null, launchSpeed, keeper: waitKeeper(setup, this.rng), under: false, tip: { gap: 9, t: 0 }, age,
+      outcome: 'short', decided: Infinity, crossing: null, launchSpeed, keeper: this.moves, under: false, tip: { gap: 9, t: 0 }, age,
     };
     this.record();
   }
@@ -167,6 +174,7 @@ class FlightSim {
   private record(): void {
     const { p, q } = this.b;
     this.data.set([p.x, p.y, p.z, q[0], q[1], q[2], q[3]], this.flight.frames * 7);
+    this.moves.set(this.keeper.body.x, this.flight.frames * JOINTS * 3);
     this.flight.frames++;
     this.flight.duration = (this.flight.frames - 1) * RECORD_DT;
   }
@@ -181,6 +189,7 @@ class FlightSim {
   private decide(o: Outcome, t: number, tail: number): void {
     this.outcome = this.flight.outcome = o;
     this.flight.decided = t;
+    this.keeper.mood = o === 'goal' ? -1 : o === 'saved' ? 1 : 0;
     this.end = Math.min(MAX_TIME, t + tail);
   }
 
@@ -197,11 +206,12 @@ class FlightSim {
   private step(t: number): void {
     const { b, setup, flight: f, touched } = this;
     const prev = b.p;
+    this.moveKeeper(t);
     if (this.caught) {
-      const k = keeperPose(f.keeper, t);
-      const p = add(mix(k.handL, k.handR, 0.5), this.caught);
+      const p = this.keeper.holding;
       p.y = Math.max(BALL_R, p.y);
-      b.p = p;
+      // Top avuçlara yumuşakça oturur
+      b.p = mix(b.p, p, 0.12);
       return;
     }
     if (this.free) {
@@ -217,10 +227,6 @@ class FlightSim {
     // Filenin yere serili eteği golün geri yuvarlanmasını keser
     if (this.outcome === 'goal' && b.p.y < BALL_R + 0.05) b.v = scale(b.v, 1 - 2.2 * STEP);
 
-    if (!this.planned && t >= f.keeper.react - 0.07) {
-      this.planned = true;
-      f.keeper = planKeeper(setup, this.free ? null : read(f.path, setup.keeper.z, t), this.rng, f.keeper);
-    }
     if (Math.abs(b.p.z - this.wallZ) < this.wallNear) {
       for (const c of wallCapsules(setup, t)) {
         const s = hitCapsule(b, c);
@@ -231,7 +237,7 @@ class FlightSim {
       }
       if (b.p.y < 0.6 && !touched.wall) for (const w of setup.wall) if (Math.hypot(b.p.x - w.x, b.p.z - w.z) < 0.27) f.under = true;
     }
-    if (b.p.z < 1.8 && b.p.z > -1) this.keeperHits(t);
+    if (this.close) this.keeperHits(t);
     if (this.caught) return;
     for (const c of POSTS) {
       const s = hitCapsule(b, c);
@@ -247,25 +253,62 @@ class FlightSim {
     if (!this.outcome) this.judge(t);
   }
 
+  /** Top kalecinin yetişebileceği kadar yakında mı */
+  private get close(): boolean {
+    const { p } = this.b;
+    const { x } = this.keeper.body;
+    return p.z < 2 && p.z > -1 && Math.abs(p.x - x[0]!) < 1.8 && Math.abs(p.y - x[1]!) < 1.8;
+  }
+
+  private moveKeeper(t: number): void {
+    const { keeper: k, flight: f } = this;
+    if (!this.planned && t >= k.react - 0.07) {
+      this.planned = true;
+      k.decide(t, (z) => (this.free ? null : read(f.path, z, t)), this.rng);
+    }
+    // Top uzaktayken gövdeyi kayıt aralığıyla ilerletmek yeter; yakındayken her adımda
+    const near = !this.caught && this.close;
+    if (!near && (this.i + 1) % RECORD_EVERY) return;
+    const before = k.landed;
+    k.step(t, t - this.moved);
+    this.moved = t;
+    if (k.diving && before === Infinity && k.landed < Infinity) {
+      const p = v3(k.body.x[0], 0.05, k.body.x[2]);
+      f.events.push({ t, type: 'land', speed: Math.max(1, k.body.impact), p });
+    }
+  }
+
+  /** Top ile kaleci karşılıklı itişir: top seker, çarptığı kol ya da gövde de geriye gider. */
   private keeperHits(t: number): void {
-    const { b, flight: f } = this;
-    for (const c of keeperCapsules(f.keeper, t)) {
-      const speed = len(b.v);
-      if (c.tag === 'hands' && b.p.z > 0) {
+    const { b, flight: f, keeper: k } = this;
+    const L = palmOf(k.body.x, 'L');
+    const R = palmOf(k.body.x, 'R');
+    for (const c of partsOf(k.body, k.firm)) {
+      if (c.hand && b.p.z > 0) {
         const gap = len(sub(b.p, c.a)) - c.r - BALL_R;
         if (gap < f.tip.gap) f.tip = { gap: Math.max(0, gap), t };
       }
-      const s = hitCapsule(b, c);
-      if (s <= 0) continue;
+      const speed = len(b.v);
+      const ab = sub(c.b, c.a);
+      const s = clamp(dot(sub(b.p, c.a), ab) / Math.max(1e-9, dot(ab, ab)), 0, 1);
+      const before = b.v;
+      // Hafif parça topu tam çeviremez: sert şut parmakları büküp geçer
+      const share = c.mass / (c.mass + BALL_M);
+      const hit = hitCapsule(b, { a: c.a, b: c.b, r: c.r, v: mix(c.va, c.vb, s), e: (1 + c.e) * share - 1, mu: c.mu, tag: 'keeper' });
+      if (hit <= 0) continue;
+      const both = c.hand && b.p.z > 0 && len(sub(b.p, L)) < 0.34 && len(sub(b.p, R)) < 0.34;
+      // Yan yana iki avuç düz bir duvar gibidir: topun kaleye giden hızını keser. Sert şut elleri yine de iter.
+      if (both && b.v.z < 0) b.v.z *= 1 - 1.15 * k.firm * clamp((46 - speed) / 14, 0, 1);
       this.touched.keeper = this.free = true;
-      this.emit(t, 'keeper', s);
-      // Üstüne gelen, çok sert olmayan topu tutar
-      if (c.tag !== 'hands' || this.outcome || this.holds >= clamp((25 - speed) / 9, 0, 0.9) || b.p.z <= 0) continue;
-      const k = keeperPose(f.keeper, t);
-      const off = sub(b.p, mix(k.handL, k.handR, 0.5));
-      if (len(off) >= 0.36) continue;
-      this.caught = scale(off, 0.6);
-      f.keeper = { ...f.keeper, caught: t };
+      k.hit(t);
+      k.body.push(c.i, c.j, s, scale(sub(before, b.v), BALL_M));
+      this.emit(t, 'keeper', hit);
+      // İki elinin arasına gelen, çok sert olmayan topu tutar
+      if (!both || this.outcome || this.holds >= clamp((34 - speed) / 12, 0, 0.92)) continue;
+      this.caught = true;
+      k.caught = t;
+      // Topun kalan hızını kollar emer
+      for (const i of [J.haL, J.haR]) k.body.push(i, i, 0, scale(b.v, BALL_M / 2));
       b.v = v3();
       this.emit(t, 'catch', 1);
       this.decide('saved', t, 2.6);
@@ -318,4 +361,13 @@ export function sampleFlight(f: Flight, t: number, out: { p: Vec3; q: Ball['q'] 
   }
   l = Math.sqrt(l) || 1;
   for (let j = 0; j < 4; j++) out.q[j] = out.q[j]! / l;
+}
+
+/** Kayıttan t anındaki kaleciyi okur. */
+export function sampleKeeper(f: Flight, t: number, out: Joints): void {
+  const x = clamp(t / RECORD_DT, 0, f.frames - 1);
+  const i = Math.max(0, Math.min(Math.floor(x), f.frames - 2));
+  const k = x - i;
+  const n = JOINTS * 3;
+  for (let o = 0; o < n; o++) out[o] = f.keeper[i * n + o]! * (1 - k) + f.keeper[(i + 1) * n + o]! * k;
 }

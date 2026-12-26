@@ -91,6 +91,8 @@ Top ilk çarpmaya ya da kale çizgisine kadar bu sayılardan üretilen bir yolu 
 
 Çarpmadan sonrası fiziğe kalır: yer çekimi, hava direnci, Magnus kuvveti ve direk, baraj, kaleci, zemin, file çarpışmaları. Simülasyon sabit adımla çalışır (`src/physics/simulate.ts`), aynı vuruş 60 Hz ve 120 Hz ekranda aynı sonucu verir. Atışın tamamı vuruş anında hesaplanır; ekran, ağır çekim ve tekrar bu kaydı oynatır.
 
+Kaleci hazır animasyon oynatmaz, gerçek bir gövdesi vardır (`src/physics/body.ts`): 80 kiloya dağılmış 15 eklem, boyu değişmeyen kemikler, gücü sınırlı kaslar. Topu okur, gerekirse yan adım atar, dış ayağıyla itilip atlar (`src/physics/keeper.ts`). Ayağı yerden kesildikten sonra yolunu yalnızca kalkış hızı ve yer çekimi belirler; çime düşer, kayar, direğe çarpar, doğrulur. Top ile eldiven karşılıklı itişir: sert şut kolu geri atar, zayıf uzanan el topu ancak sıyırır.
+
 ### Saha ölçüleri
 
 Sahnede 1 birim 1 metredir.
