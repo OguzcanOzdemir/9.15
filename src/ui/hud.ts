@@ -27,6 +27,8 @@ export class Hud {
   private passed = false;
   /** Düelloda geçilecek arkadaşın adı */
   private rival = '';
+  /** Düelloda rakibin kaçıncı atışta olduğu */
+  private note = '';
 
   phase(p: Phase): void {
     document.body.dataset.phase = p;
@@ -59,10 +61,10 @@ export class Hud {
 
   /** Menüdeki rekorlar, seviye ve görevler */
   menu(s: Saved): void {
-    const best = (n: number, none: string) => (n ? `Rekor ${int(n)}` : none);
-    $('bestSonsuz').textContent = best(s.best.sonsuz, 'Üç can');
-    $('bestSure').textContent = best(s.best.sure, '2 dakika');
-    $('bestDay').textContent = best(s.best.gunluk, 'Bugün oynanmadı');
+    const best = (n: number) => (n ? `Rekorun ${int(n)}` : '');
+    $('play').lastElementChild!.textContent = best(s.best.sonsuz) || 'Tek başına, üç can';
+    $('bestSure').textContent = best(s.best.sure);
+    $('bestDay').textContent = best(s.best.gunluk);
     this.progress(s);
   }
 
@@ -88,11 +90,22 @@ export class Hud {
   /** best: bu modun geçilecek rekoru; rival: düelloda o puanın sahibi */
   begin(best: number, rival = ''): void {
     this.rival = rival;
+    this.note = '';
     this.shownTotal = 0;
     this.second = -1;
     this.best = best;
     this.passed = false;
     $('toasts').replaceChildren();
+  }
+
+  /** Canlı düelloda rakibin o anki puanı; note: kaçıncı atışta olduğu */
+  chase(rival: string, total: number, note: string, game: Game): void {
+    this.rival = rival;
+    this.note = note;
+    // Rakip arkadan gelip yeniden geçerse "Öne geçtin" bir daha söylenebilir
+    this.passed = game.total > total;
+    this.best = total;
+    this.status(game);
   }
 
   setup(s: Setup, game: Game): void {
@@ -115,8 +128,9 @@ export class Hud {
     const timed = game.mode === 'sure';
     box.hidden = timed;
     $('clock').hidden = !timed;
-    $('chase').textContent = !this.best ? '' : game.total > this.best ? (this.rival ? 'Öndesin' : 'Rekor sende') : `${this.rival || 'Rekor'} ${int(this.best)}`;
-    $('chase').classList.toggle('ahead', !!this.best && game.total > this.best);
+    $('chase').textContent = this.rival ? `${this.rival}: ${int(this.best)}${this.note}` : !this.best ? '' : game.total > this.best ? 'Rekor sende' : `Rekor ${int(this.best)}`;
+    $('chase').classList.toggle('rival', !!this.rival);
+    $('chase').classList.toggle('ahead', (!!this.best || !!this.rival) && game.total > this.best);
     box.classList.toggle('lives', lives);
     box.setAttribute('aria-label', lives ? `${game.lives} can` : `${game.index + 1}. atış`);
     const n = lives ? LIVES : timed ? 0 : shotsIn(game.mode);
@@ -166,7 +180,7 @@ export class Hud {
   }
 
   over(game: Game, record: boolean, best: number, gained: number, saved: Saved): void {
-    $('overTag').textContent = game.mode === 'duello' ? 'Düello' : record ? 'Yeni rekor!' : best > game.total ? `Rekoruna ${int(best - game.total)} puan kaldı` : '';
+    $('overTag').textContent = game.mode === 'duello' ? '' : record ? 'Yeni rekor!' : best > game.total ? `Rekoruna ${int(best - game.total)} puan kaldı` : '';
     $('overTotal').textContent = int(game.total);
     $('overXp').textContent = gained ? `+${int(gained)} XP` : '';
     const row = (a: string, b: string) => {

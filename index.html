@@ -53,25 +53,18 @@
         <span class="xp"><i data-xp></i></span>
       </div>
       <button class="icon sound" data-sound aria-label="Ses"></button>
+      <p class="live" id="live" role="status" hidden></p>
       <div class="title">
         <h1>9.15</h1>
         <p>Fiskeyi at, doksana as.</p>
       </div>
       <div class="dock">
-        <button class="go" id="play"><b>Oyna</b><small id="bestSonsuz"></small></button>
-        <div class="pair">
-          <button class="mode" id="playSure"><b>Süreye karşı</b><small id="bestSure"></small></button>
-          <button class="mode" id="playDay"><b>Günün maçı</b><small id="bestDay"></small></button>
-        </div>
-        <div class="pair" data-online hidden>
-          <button class="mode" id="duel"><b>Meydan oku</b><small id="duelNews"></small></button>
-          <button class="mode" id="board"><b>Liderler</b><small>Bu hafta kim önde</small></button>
-        </div>
-        <ul class="missions" data-missions aria-label="Görevler"></ul>
-        <div class="links">
-          <button class="link" id="balls">Toplar</button>
-          <button class="link" id="help">Nasıl oynanır</button>
-          <button class="link" data-spiker></button>
+        <button class="go" id="play"><b>Oyna</b><small>Tek başına, üç can</small></button>
+        <button class="go vs" id="duel" data-online hidden><b>Düello</b><small id="duelNews"></small></button>
+        <div class="trio">
+          <button class="mode" id="board" data-online hidden><b>Liderler</b></button>
+          <button class="mode" id="more"><b>Modlar</b></button>
+          <button class="mode" id="settings"><b>Ayarlar</b></button>
         </div>
       </div>
     </main>
@@ -93,7 +86,6 @@
         </div>
       </div>
       <div class="dock">
-        <ul class="missions" data-missions aria-label="Görevler"></ul>
         <button class="go" id="again"><b>Yeniden oyna</b></button>
         <div class="pair">
           <button class="mode" id="share"><b>Paylaş</b></button>
@@ -126,7 +118,7 @@
       </ol>
       <p><b>Hedefi vur:</b> Asıl puan kaledeki ışıklı halkada. İlk isabet golün puanını ikiye katlar; kaçırmadan vurdukça ×3, ×4, ×5 olur. Hedefi tutmayan gol de sayılır ama çarpan getirmez, kaçan atış çarpanı ×2'ye döndürür.</p>
       <p>Oyna modunda üç canın var; kaçırmadan vurduğun her iki hedef bir can geri verir. Üst üste üçüncü golde top alev alır. Süreye karşı modunda 2 dakikada toplayabildiğin kadar puan toplarsın.</p>
-      <p data-online hidden><b>Meydan oku:</b> Beş frikik atıp linki arkadaşına gönderirsin, o da aynı beş frikiği atar. Adını yazarsan puanların haftalık lider tablosuna da girer. Puanı sunucu hesaplar.</p>
+      <p data-online hidden><b>Düello:</b> İki kişi aynı beş frikiği aynı anda atar, çok puan alan kazanır. Rakibi oyun bulur ya da arkadaşına link gönderirsin.</p>
       <p>Rüzgârlı atışta iz rüzgârı göstermez, payını sen bırakırsın.</p>
       <p>Spikerin sesi yapay zekâyla üretildi. Söyledikleri şakadır, alınmaca yok.</p>
       <p class="keys">Klavye: <kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd> nişan, <kbd>A</kbd> <kbd>D</kbd> falso. <kbd>Boşluk</kbd> basılı tutuldukça sertleşir, bırakınca vurur.</p>
@@ -136,7 +128,7 @@
     <dialog id="boardBox">
       <h2>Liderler</h2>
       <div class="tabs" id="boardModes" role="group" aria-label="Mod">
-        <button data-mode="sonsuz">Oyna</button>
+        <button data-mode="sonsuz">Üç can</button>
         <button data-mode="sure">2 dakika</button>
         <button data-mode="gunluk">Günün maçı</button>
       </div>
@@ -146,33 +138,62 @@
       </div>
       <p class="note" id="boardNote" role="status"></p>
       <ol class="table" id="boardTable"></ol>
-      <button class="link" id="account"></button>
+      <button class="link" id="boardName"></button>
       <button class="go" id="boardClose"><b>Tamam</b></button>
     </dialog>
 
     <dialog id="duelBox">
+      <div class="seek" id="duelSeek" aria-hidden="true" hidden><i></i><i></i><b>9.15</b></div>
+      <div class="versus" id="duelVs" hidden><b>Sen</b><i id="duelCount" role="timer"></i><b id="duelRival"></b></div>
       <h2 id="duelTitle"></h2>
       <p id="duelText" role="status"></p>
       <ol class="table" id="duelTable"></ol>
-      <button class="go" id="duelGo"><b></b></button>
-      <button class="mode" id="duelSend"><b>Linki gönder</b></button>
-      <div id="duelMine">
-        <h3>Düelloların</h3>
+      <div class="stack" id="duelButtons"></div>
+      <div id="duelMine" hidden>
+        <h3>Son düelloların</h3>
         <ul class="duels" id="duelList"></ul>
       </div>
       <button class="mode" id="duelClose"><b>Kapat</b></button>
     </dialog>
 
+    <dialog id="moreBox">
+      <h2>Modlar</h2>
+      <div class="stack">
+        <button class="mode" id="playSure"><b>Süreye karşı</b><small>2 dakikada toplayabildiğin kadar puan</small><small class="best" id="bestSure"></small></button>
+        <button class="mode" id="playDay"><b>Günün maçı</b><small>Bugün herkese aynı 10 frikik</small><small class="best" id="bestDay"></small></button>
+      </div>
+      <h3>Görevler</h3>
+      <ul class="missions" data-missions aria-label="Görevler"></ul>
+      <button class="mode" id="moreClose"><b>Kapat</b></button>
+    </dialog>
+
+    <dialog id="settingsBox">
+      <h2>Ayarlar</h2>
+      <div class="stack">
+        <button class="mode" id="account" data-online hidden><b>Hesap</b><small id="accountName"></small></button>
+        <button class="mode" id="balls"><b>Toplar</b><small>Topunu değiştir</small></button>
+        <button class="mode" id="help"><b>Nasıl oynanır</b></button>
+        <button class="mode" data-spiker></button>
+      </div>
+      <button class="go" id="settingsClose"><b>Tamam</b></button>
+    </dialog>
+
     <dialog id="nameBox">
+      <h2>Hesap</h2>
       <form id="nameForm" method="dialog">
-        <h2>Takma adın</h2>
-        <label for="nameField">Arkadaşların ve lider tablosu seni bu adla görür.</label>
-        <input id="nameField" maxlength="16" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="done" />
+        <label for="nameField">Takma adın. Rakiplerin ve lider tablosu seni bu adla görür.</label>
+        <input id="nameField" maxlength="16" placeholder="Misafir" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="done" />
         <p class="bad" id="nameBad" role="alert"></p>
         <button class="go" id="nameSave"><b>Kaydet</b></button>
       </form>
-      <button class="mode" id="nameClose"><b>Vazgeç</b></button>
-      <p class="fine">Hesap için e-posta istenmez. Sunucuda yalnızca takma adın, puanların ve düelloların durur; hesap bu cihazın tarayıcısına bağlıdır. Gerçek adını yazmak zorunda değilsin.</p>
+      <div class="stack" id="signIn" hidden>
+        <p>Giriş yapmadan da oynarsın. Girersen puanların başka telefonda da seninle gelir.</p>
+        <button class="brand" data-provider="google"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>Google ile devam et</button>
+        <button class="brand" data-provider="apple"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>Apple ile devam et</button>
+      </div>
+      <button class="mode" id="signOut" hidden><b>Çıkış yap</b><small id="signedWith"></small></button>
+      <button class="mode" id="nameClose"><b>Kapat</b></button>
+      <p class="fine">Sunucuda takma adın, puanların ve düelloların durur. Google ya da Apple ile girersen e-posta adresin de hesabını tanımak için saklanır, kimseye gösterilmez.</p>
       <button class="link" id="forget">Hesabımı ve puanlarımı sil</button>
     </dialog>
 

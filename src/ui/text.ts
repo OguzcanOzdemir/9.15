@@ -63,6 +63,7 @@ export function trouble(code: string): string {
     case 'oynandi': return 'Bu düelloyu zaten oynadın.';
     case 'hak_bitti': return 'Bu düello için başlama hakkın bitti.';
     case 'cok_hizli': return 'Çok fazla deneme oldu. Biraz sonra yeniden dene.';
+    case 'giris_olmadi': return 'Giriş tamamlanmadı. İstersen yeniden dene, misafir olarak da oynayabilirsin.';
     case 'surum': return 'Oyunun yeni sürümü çıktı. Sayfayı yenile.';
     default: return 'Sunucuya ulaşılamadı. Bağlantını kontrol edip yeniden dene.';
   }

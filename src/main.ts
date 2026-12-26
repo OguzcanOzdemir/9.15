@@ -168,7 +168,7 @@ async function boot(): Promise<void> {
     over: () => {
       const s = settle();
       hud.over(game, s.record, s.best, s.gained, saved);
-      void net.over(game);
+      void net.over();
       world.cheer(s.record ? 0.9 : 0.25);
       spiker.over(s.record);
       if (s.record) sound.fanfare();
@@ -176,7 +176,7 @@ async function boot(): Promise<void> {
   });
   world.setSetup(game.setup, multFor(1));
 
-  const [pauseBox, helpBox, ballsBox] = ['pauseBox', 'helpBox', 'ballsBox'].map((id) => $<HTMLDialogElement>(id)) as [HTMLDialogElement, HTMLDialogElement, HTMLDialogElement];
+  const [pauseBox, helpBox, ballsBox, moreBox, settingsBox] = ['pauseBox', 'helpBox', 'ballsBox', 'moreBox', 'settingsBox'].map((id) => $<HTMLDialogElement>(id)) as [HTMLDialogElement, HTMLDialogElement, HTMLDialogElement, HTMLDialogElement, HTMLDialogElement];
   const open = (d: HTMLDialogElement) => {
     d.showModal();
     // Odak alttaki düğmeye gider ve kısa ekranda pencereyi aşağı kaydırır
@@ -191,21 +191,21 @@ async function boot(): Promise<void> {
       );
   };
   const online = new Online(import.meta.env.VITE_SUPABASE_URL ?? '', import.meta.env.VITE_SUPABASE_KEY ?? '');
-  const net: OnlineUi = new OnlineUi(online, saved, hud, {
+  const net: OnlineUi = new OnlineUi(game, online, saved, hud, {
     open,
     share: send,
     save: () => save(saved),
-    play: (t, rival) => {
+    play: (t, rival, total) => {
       renew();
       bonusXp = 0;
       sound.unlock();
       online.beginDuel(t);
-      hud.begin(rival?.total ?? 0, rival?.name);
+      hud.begin(total, rival ?? '');
       game.start('duello', t.seed);
-      net.begin(game, today());
+      net.begin(today());
     },
   });
-  const boxes = [pauseBox, helpBox, ballsBox, ...net.boxes];
+  const boxes = [pauseBox, helpBox, ballsBox, moreBox, settingsBox, ...net.boxes];
   const blocked = () => boxes.some((b) => b.open);
   const controls = bindControls(game, world, { gesture: () => sound.unlock(), blocked });
 
@@ -239,12 +239,20 @@ async function boot(): Promise<void> {
     }
     hud.begin(saved.best[mode]);
     game.start(mode, mode === 'gunluk' ? daySeed(today()) : undefined);
-    net.begin(game, today());
+    net.begin(today());
   };
   click('play', () => start('sonsuz'));
-  click('playSure', () => start('sure'));
-  click('playDay', () => start('gunluk'));
-  click('again', () => net.again(game) || start(game.mode));
+  const startFrom = (mode: Mode) => {
+    moreBox.close();
+    start(mode);
+  };
+  click('playSure', () => startFrom('sure'));
+  click('playDay', () => startFrom('gunluk'));
+  click('more', () => open(moreBox));
+  click('moreClose', () => moreBox.close());
+  click('settings', () => open(settingsBox));
+  click('settingsClose', () => settingsBox.close());
+  click('again', () => net.again() || start(game.mode));
   click('home', toMenu);
   click('help', () => open(helpBox));
   click('helpClose', () => helpBox.close());
@@ -262,7 +270,7 @@ async function boot(): Promise<void> {
   });
   click('ballsClose', () => ballsBox.close());
   click('share', () => {
-    if (game.mode === 'duello') return $('duel').click();
+    if (game.mode === 'duello') return net.openDuels();
     const name = { duello: 'Düello', sonsuz: 'Sonsuz', sure: 'Süreye karşı', gunluk: `Günün maçı ${new Date().toLocaleDateString('tr-TR')}` }[game.mode];
     const marks = game.results.slice(-20).map((r) => (r.flight.outcome !== 'goal' ? '❌' : r.topCorner ? '🎯' : '⚽')).join('');
     const text = `9.15 · ${name}\n${int(game.total)} puan, ${game.goals} gol\n${marks}`;
@@ -278,7 +286,7 @@ async function boot(): Promise<void> {
   click('quit', () => {
     pauseBox.close();
     settle();
-    net.quit(game);
+    net.quit();
     toMenu();
   });
   addEventListener('keydown', (e) => {
@@ -361,11 +369,13 @@ async function boot(): Promise<void> {
   const enter = () => {
     toMenu();
     $('load').classList.add('done');
+    if (!online.enabled) return;
+    const q = new URLSearchParams(location.search);
+    const [duel, code] = [q.get('d'), q.get('code')];
+    if (duel || code || q.has('error')) history.replaceState(null, '', location.pathname);
+    if (code || q.has('error')) void net.signedIn(code);
     // Arkadaşın gönderdiği link doğrudan düelloyu açar
-    const code = new URLSearchParams(location.search).get('d');
-    if (!code || !online.enabled) return;
-    history.replaceState(null, '', location.pathname);
-    void net.showDuel(code);
+    if (duel) void net.showDuel(duel);
   };
   const skip = () => {
     if (opening < 0 || opening >= SHOW_END) return;

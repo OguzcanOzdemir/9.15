@@ -99,20 +99,91 @@ describe.skipIf(!url)('sunucu', () => {
     await b.deleteAccount();
   }, 40000);
 
+  it('canlı düello: arayan iki kişi eşleşir, birlikte başlar, birbirinin skorunu görür, rövanş yapar', async () => {
+    const [a, b, c] = [player(), player(), player()];
+    expect(await a.seek(true)).toBeNull();
+    // Aynı kişi kendisiyle eşleşmez
+    expect(await a.seek(false)).toBeNull();
+    const code = (await b.seek(true))!;
+    expect(code).toHaveLength(7);
+    expect(await a.seek(false)).toBe(code);
+    // Üçüncü kişi eşleşmiş olanları kapmaz
+    expect(await c.seek(true)).toBeNull();
+    await c.stopSeek();
+    const first = await a.room(code);
+    expect(first).toMatchObject({ rival: null, in: null });
+    const rb = await b.room(code);
+    const ra = await a.room(code);
+    expect(rb.rival).toMatch(/^Misafir \d{4}$/);
+    expect(ra.in!).toBeGreaterThan(1);
+    expect(Math.abs(ra.in! - rb.in!)).toBeLessThan(1.5);
+    expect(ra.seed).toBe(rb.seed);
+    expect(await why(c.room(code))).toBe('duello_yok');
+    a.beginDuel(ra);
+    b.beginDuel(rb);
+    await wait(1);
+    await a.live(ra.game, 1200, 2);
+    expect((await b.live(rb.game, 100, 1)).rival).toMatchObject({ name: rb.rival, total: 1200, shots: 2, done: false });
+    await wait(2);
+    const fa = await a.finish(duelShots(ra.seed, 5));
+    // Kesin puan uydurma canlı skorun yerine geçer
+    const l = await b.live(rb.game, 100, 2);
+    expect(l).toMatchObject({ next: null, rival: { total: fa.total, done: true } });
+    await b.finish(duelShots(rb.seed, 1));
+    expect((await b.viewDuel(code)).rows).toHaveLength(2);
+    const again = await a.rematch(code);
+    expect((await b.live(rb.game, 0, 5)).next).toBe(again);
+    expect(await b.rematch(code)).toBe(again);
+    await a.room(again);
+    expect((await b.room(again)).in).toBeGreaterThan(1);
+    expect(await why(c.rematch(code))).toBe('duello_yok');
+    // Misafir adı lider tablosuna girmez
+    expect(await a.myName()).toBeNull();
+    for (const p of [a, b, c]) await p.deleteAccount();
+  }, 60000);
+
+  it('çevrim içi sayısı ve misafir puanlarının taşınması', async () => {
+    const [a, b] = [player(), player()];
+    const n = await a.ping();
+    expect(await a.ping()).toBe(n);
+    expect(await b.ping()).toBeGreaterThan(n - 1);
+    const t = await a.createDuel();
+    a.beginDuel(t);
+    await a.setName('Taşınan');
+    await wait(3);
+    const { total } = await a.finish(duelShots(t.seed, 2));
+    // Giriş düğmesi, misafirin puanları için anahtarı saklar
+    await a.signIn('google', 'http://localhost/');
+    const token = a.memory.getItem('9.15/tasima')!;
+    expect(token).toHaveLength(36);
+    await b.stopSeek();
+    b.memory.setItem('9.15/tasima', token);
+    await b.move();
+    expect(b.memory.getItem('9.15/tasima')).toBeNull();
+    expect(await b.myName()).toBe('Taşınan');
+    expect((await b.viewDuel(t.code))).toMatchObject({ mine: true, rows: [{ name: 'Taşınan', total, me: true }] });
+    // Anahtar bir kez geçer
+    const c = player();
+    await c.stopSeek();
+    c.memory.setItem('9.15/tasima', token);
+    await c.move();
+    expect(await c.myName()).toBeNull();
+    await b.deleteAccount();
+    await c.deleteAccount();
+  }, 40000);
+
   it('düello: aynı beş frikik, bir hak, sıralama ve yeni sonuç haberi', async () => {
     const [ali, veli] = [player(), player()];
-    expect(await why(ali.createDuel())).toBe('ad_gerek');
     await ali.setName('Ali');
     const t = await ali.createDuel();
     ali.beginDuel(t);
     await wait(3);
     const mine = await ali.finish(duelShots(t.seed, 1));
     expect(mine.duel).toBe(t.code);
-    // Linkle gelen önce puanı görür, adını yazınca oynar
+    // Linkle gelen önce puanı görür, sonra oynar
     const seen = await veli.viewDuel(t.code.toUpperCase());
     expect(seen).toMatchObject({ owner: 'Ali', mine: false, left: 3 });
     expect(seen.rows).toEqual([{ rank: 1, name: 'Ali', total: mine.total, goals: expect.any(Number), me: false }]);
-    expect(await why(veli.joinDuel(t.code))).toBe('ad_gerek');
     await veli.setName('Veli');
     const u = await veli.joinDuel(t.code);
     expect(u.seed).toBe(t.seed);

@@ -39,7 +39,7 @@ Direk, doksan, kalecinin parmak ucu ve kıl payı auta giden toplar kendiliğind
 | Oyna | Üç can, bitene kadar. Kaçırmadan vurulan her iki hedef bir can geri verir |
 | Süreye karşı | İki dakikada en çok puan. Saat hiç durmaz; sonuca dokunmak vakit kazandırır |
 | Günün maçı | O gün herkese aynı on frikik |
-| Meydan oku | Beş frikik at, linki gönder. Linki açan herkes aynı beş frikiği atar, çok puan alan kazanır |
+| Düello | İki kişi aynı beş frikiği aynı anda atar, çok puan alan kazanır. Rakibi oyun bulur ya da arkadaşına link gönderirsin |
 
 Üçüncü atıştan sonra sürprizler gelir: rüzgâr, gezen hedef, altın top, altı kişilik baraj. Her beşinci atışta usta kaleci çıkar.
 
@@ -146,12 +146,13 @@ Derlenen oyunun tamamı yaklaşık 7,6 MB'dir, yani ilk yükleme iki hedefin de 
 - [x] **6. Oynanış:** Fiskeyle vuruş, sonsuz mod, süreye karşı, günlük maç, görevler, gece maçı
 - [ ] **7. Yayın:** Mobil performans, gerçek cihaz testleri, web yayını
 - [ ] **Sonra:** Mağaza paketleri (Capacitor)
-- [x] **8. Çevrimiçi:** Misafir hesabı, haftalık lider tablosu, linkle düello
-- [ ] **Sonra:** Google ile giriş, canlı düello
+- [x] **8. Çevrimiçi:** Misafir hesabı, haftalık lider tablosu, canlı düello, çevrim içi sayısı, Google ve Apple ile giriş
 
 ### Çevrimiçi bölüm
 
-Oyuncu ilk oyununda sessizce misafir hesabı alır; e-posta istenmez, tabloya girmek için takma ad yeter. Hesap o tarayıcıya bağlıdır ve oyunun içinden bütün puanlarıyla silinebilir.
+Oyuncu ilk oyununda sessizce misafir hesabı alır; e-posta istenmez, tabloya girmek için takma ad yeter. Misafir hesabı o tarayıcıya bağlıdır; Google ya da Apple ile girilince puanlar o hesaba taşınır. Hesap oyunun içinden bütün puanlarıyla silinebilir.
+
+Düelloda iki oyuncu bekleme odasında buluşur, sunucunun verdiği ortak anda başlar ve oyun boyunca saniyede bir kadar birbirinin skorunu sorar. Bu canlı skor yalnızca ekran içindir; sonucu aşağıdaki doğrulama belirler.
 
 Puanı tarayıcı bildirmez. Oyun biterken yalnızca atışlar gider, `finish` sunucu işlevi (`server/finish.ts`) oyunu aynı fizikle yeniden oynayıp puanı kendisi hesaplar. Bunun için fizik her tarayıcıda son basamağına kadar aynı sonucu vermelidir: `src/physics` içinde `Math.sin` gibi işlevler yerine `src/physics/num.ts` kullanılır. Tablolar dışarıya kapalıdır, oyun yalnızca `supabase/migrations` içindeki işlevleri çağırabilir.
 
@@ -160,7 +161,8 @@ Kurulum:
 1. Supabase projesinde **Authentication → Sign In / Providers → Allow anonymous sign-ins** açılır.
 2. `supabase/migrations` içindeki SQL çalıştırılır.
 3. `npm run sunucu` işlevi `supabase/functions/finish/index.js` dosyasına paketler, `npx supabase functions deploy finish` yayınlar. Paket de repoda durur; yayındaki işlev onu belli bir commit'ten yükler.
-4. Projenin adresi ve herkese açık (publishable) anahtarı `.env` dosyasına yazılır. Gizli (secret) anahtar repoya hiç girmez.
+4. Giriş isteniyorsa aynı sayfada Google ve Apple açılır, **Authentication → URL Configuration → Site URL** oyunun adresi yapılır. Açılmayan girişin düğmesi oyunda görünmez.
+5. Projenin adresi ve herkese açık (publishable) anahtarı `.env` dosyasına yazılır. Gizli (secret) anahtar repoya hiç girmez.
 
 Bir vuruşun sonucunu değiştiren her düzenlemede `src/core/judge.ts` içindeki `ENGINE` artırılır ve işlev yeniden yayınlanır; unutulursa test uyarır.
 

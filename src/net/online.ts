@@ -46,6 +46,31 @@ export interface Finish {
   duel?: string;
 }
 export type Period = 'hafta' | 'tum';
+/** Bekleme odası */
+export interface Room extends DuelTicket {
+  /** Odadaki hazır rakip */
+  rival: string | null;
+  /** Ortak başlangıca kalan süre, s; null: daha belli değil */
+  in: number | null;
+  /** Beklemeden oynamaya başlamış rakip */
+  ahead: string | null;
+}
+export interface Rival {
+  name: string;
+  total: number;
+  shots: number;
+  /** Beş atışını bitirdi, puanı kesinleşti */
+  done: boolean;
+  /** Son haberinden beri geçen süre, s */
+  away: number;
+}
+export interface Live {
+  now: string;
+  /** Rövanş isteyen varsa yeni düellonun kodu */
+  next: string | null;
+  rival: Rival | null;
+}
+export type Provider = 'google' | 'apple';
 
 /** code: sunucunun verdiği kısa neden ('ad_uygunsuz' gibi); bağlantı yoksa 'baglanti' */
 export class OnlineError extends Error {
@@ -57,14 +82,22 @@ export class OnlineError extends Error {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Yanıt bu kadar gecikirse bağlantı yok sayılır, ms */
 const TIMEOUT = 12000;
+/** Taşınacak misafir hesabının anahtarı */
+const MOVE = '9.15/tasima';
 
 /** Sunucuyla konuşan tek yer. Oyunu hiç bekletmez; hesap ilk gerektiğinde sessizce açılır. */
 export class Online {
   private made: Promise<SupabaseClient> | null = null;
   private login: Promise<void> | null = null;
   private run: Promise<string> | null = null;
+  /** Bu sayfanın çevrim içi sayısındaki kimliği; hesapla ilgisi yoktur */
+  private readonly tab = crypto.randomUUID();
 
   constructor(private readonly url: string, private readonly key: string, private readonly storage?: { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void }) {}
+
+  private get keep(): { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void } {
+    return this.storage ?? localStorage;
+  }
 
   get enabled(): boolean {
     return !!this.url && !!this.key;
@@ -74,7 +107,7 @@ export class Online {
   private client(): Promise<SupabaseClient> {
     this.made ??= import('@supabase/supabase-js').then(({ createClient }) =>
       createClient(this.url, this.key, {
-        auth: { storageKey: '9.15/oturum', detectSessionInUrl: false, ...(this.storage && { storage: this.storage }) },
+        auth: { storageKey: '9.15/oturum', detectSessionInUrl: false, flowType: 'pkce', ...(this.storage && { storage: this.storage }) },
         global: { fetch: (u, o) => fetch(u, { ...o, signal: o?.signal ?? AbortSignal.timeout(TIMEOUT) }) },
       }),
     ).catch((e: unknown) => {
@@ -181,6 +214,72 @@ export class Online {
   myDuels(): Promise<DuelEntry[]> {
     return this.call('my_duels');
   }
+
+  /** Sayfanın açık olduğunu bildirir, çevrim içi kişi sayısını alır. */
+  ping(): Promise<number> {
+    return this.call('ping', { p_id: this.tab }, false);
+  }
+
+  // Canlı düello
+
+  /** Rakip arar; bulununca düellonun kodunu verir. fresh: yeni arama */
+  seek(fresh: boolean): Promise<string | null> {
+    return this.call('seek', { p_fresh: fresh });
+  }
+  stopSeek(): Promise<void> {
+    return this.call('stop_seek');
+  }
+  room(code: string): Promise<Room> {
+    return this.call('room', { p_code: code });
+  }
+  live(game: string, total: number, shots: number): Promise<Live> {
+    return this.call('duel_live', { p_game: game, p_total: total, p_shots: shots });
+  }
+  rematch(code: string): Promise<string> {
+    return this.call('rematch', { p_code: code });
+  }
+
+  // Giriş
+
+  /** Supabase panelinde açılmış giriş yolları; açılmayanın düğmesi görünmez */
+  async providers(): Promise<Provider[]> {
+    const r = await fetch(`${this.url}/auth/v1/settings`, { headers: { apikey: this.key }, signal: AbortSignal.timeout(TIMEOUT) });
+    const { external } = (await r.json()) as { external: Record<string, boolean> };
+    return (['google', 'apple'] as const).filter((p) => external[p]);
+  }
+  /** Google ya da Apple ile girdiyse hangisi; misafirse ya da hesap yoksa null */
+  async account(): Promise<Provider | null> {
+    const { data } = await (await this.client()).auth.getSession();
+    const u = data.session?.user;
+    return u && !u.is_anonymous ? ((u.app_metadata.provider as Provider) ?? null) : null;
+  }
+  myName(): Promise<string | null> {
+    return this.call('my_name');
+  }
+  /** Giriş sayfasına gider. Misafirin puanları dönüşte yeni hesaba taşınsın diye anahtar saklanır. */
+  async signIn(provider: Provider, back: string): Promise<void> {
+    const { auth } = await this.client();
+    if ((await auth.getSession()).data.session) this.keep.setItem(MOVE, await this.call<string>('make_transfer'));
+    const { error } = await auth.signInWithOAuth({ provider, options: { redirectTo: back, ...(provider === 'google' && { queryParams: { prompt: 'select_account' } }) } });
+    if (error) throw new OnlineError('baglanti');
+  }
+  /** Giriş sayfasından dönüşü tamamlar; code adresteki tek kullanımlık koddur. */
+  async signedIn(code: string): Promise<void> {
+    const { error } = await (await this.client()).auth.exchangeCodeForSession(code);
+    if (error) throw new OnlineError('giris_olmadi');
+    await this.move();
+  }
+  /** Bekleyen misafir puanlarını bu hesaba taşır. */
+  async move(): Promise<void> {
+    const token = this.keep.getItem(MOVE);
+    if (!token) return;
+    await this.stubborn(() => this.call('take_transfer', { p_token: token }));
+    this.keep.removeItem(MOVE);
+  }
+  signOut(): Promise<void> {
+    return this.leave();
+  }
+
   /** Hesabı, adı ve bütün puanları siler. */
   async deleteAccount(): Promise<void> {
     await this.call('delete_account');
