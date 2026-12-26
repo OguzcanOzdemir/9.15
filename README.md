@@ -132,7 +132,7 @@ Sahnede 1 birim 1 metredir.
 
 Çim, seyirci ve gölge ayrıntısı açılışta cihazın gücüne göre seçilir; çözünürlük oyun sırasında kare hızına göre ayarlanır. Adrese `?kalite=dusuk`, `?kalite=orta` veya `?kalite=yuksek` eklenerek elle seçilebilir. Modeller glTF, dokular KTX2 biçiminde sıkıştırılır. Ekran hem dikey hem yatay kullanımı destekler.
 
-Derlenen oyunun tamamı yaklaşık 5,7 MB'dir, yani ilk yükleme iki hedefin de altındadır. Kare hızı hedefleri gerçek cihazlarda henüz ölçülmedi.
+Derlenen oyunun tamamı yaklaşık 7,6 MB'dir, yani ilk yükleme iki hedefin de altındadır. Kare hızı hedefleri gerçek cihazlarda henüz ölçülmedi.
 
 ## Yol haritası
 

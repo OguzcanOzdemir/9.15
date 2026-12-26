@@ -4,7 +4,7 @@ import type { EventType } from '../physics/simulate';
 type Clip = [number, number, number];
 
 /** Spikerin ses düzeyi */
-const BOOTH = 0.9;
+const BOOTH = 1.1;
 
 /** Oyunun sesleri çalışma anında üretilir; yalnızca spikerin sözleri kayıttan gelir. */
 export class Sound {
@@ -139,7 +139,7 @@ export class Sound {
           }
           at += times[i]!;
         }
-        this.duck.gain.setTargetAtTime(0.5, c.currentTime, 0.06);
+        this.duck.gain.setTargetAtTime(0.35, c.currentTime, 0.06);
         this.duck.gain.setTargetAtTime(1, at, 0.25);
       }, console.error);
     return times;

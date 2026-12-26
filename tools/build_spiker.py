@@ -54,8 +54,13 @@ def uret(out, part):
             low = librosa.resample(wav, orig_sr=SR, target_sr=16000)
             f0, voiced, _ = librosa.pyin(low, fmin=65, fmax=400, sr=16000, frame_length=1024)
             f0 = f0[voiced]
+            # Fısıltı gibi çıkan okuyuş elenir
+            if voiced.mean() < 0.25:
+                continue
             # Coşku: tiz ve tonu çok gezen okuyuş
             takes.append((12 * np.log2(np.percentile(f0, 90) / 80) + 6 * np.log2(np.percentile(f0, 90) / np.percentile(f0, 10)), seed, wav, low))
+        if not takes:
+            sys.exit(f'Sesli okunamadı: {text}')
         best = None
         for zest, seed, wav, low in sorted(takes, key=lambda x: -x[0]):
             segs, _ = ear.transcribe(low, language='tr', beam_size=1)
@@ -119,9 +124,14 @@ def nida(out):
 def paketle(out):
     head, body = {}, b''
     # Mikrofon tınısı: dipteki uğultu kesilir, sözler tribünün üstüne çıkar, konuşma biraz hızlanır
-    fx = f'asetrate={SR * LIFT:.0f},aresample={SR},atempo={PACE / LIFT:.4f},highpass=f=110,equalizer=f=3000:t=q:w=1:g=3,acompressor=threshold=-20dB:ratio=4:attack=4:release=90,loudnorm=I=-15:TP=-1.5:LRA=7'
+    fx = f'asetrate={SR * LIFT:.0f},aresample={SR},atempo={PACE / LIFT:.4f},highpass=f=110,equalizer=f=3000:t=q:w=1:g=3,acompressor=threshold=-20dB:ratio=4:attack=4:release=90'
     for text in (t for ts in LINES.values() for t in ts):
-        mp3 = subprocess.run(['ffmpeg', '-v', 'error', '-i', str(out / f'{name(text)}.wav'), '-af', fx, '-ar', '24000', '-ac', '1', '-b:a', '48k', '-map_metadata', '-1', '-f', 'mp3', '-'], check=True, capture_output=True).stdout
+        run = lambda args, data=None: subprocess.run(['ffmpeg', '-v', 'error', *args, '-'], input=data, check=True, capture_output=True).stdout
+        pcm = np.frombuffer(run(['-i', str(out / f'{name(text)}.wav'), '-af', fx, '-ar', '24000', '-ac', '1', '-f', 'f32le']), np.float32)
+        # Bütün sözler aynı düzeyde: duraklar sayılmadan ölçülür, sivri uçlar bastırılır
+        loud = np.abs(pcm) > 0.05 * np.abs(pcm).max()
+        pcm = np.tanh(pcm * 0.2 / np.sqrt((pcm[loud] ** 2).mean())) * 0.95
+        mp3 = run(['-f', 'f32le', '-ar', '24000', '-ac', '1', '-i', '-', '-b:a', '48k', '-map_metadata', '-1', '-f', 'mp3'], pcm.astype(np.float32).tobytes())
         sec = json.loads((out / f'{name(text)}.json').read_text())['sec'] / PACE
         head[text] = [len(body), len(mp3), round(sec, 2)]
         body += mp3
