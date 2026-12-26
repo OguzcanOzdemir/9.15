@@ -22,6 +22,8 @@ LIFT = 1.06
 # Çılgınlık ayarları, uçuktan durguna: incelme (yarım ton), tonun gezme katsayısı, cümle sonunun uzaması, hız
 MOODS = [(9.5, 1.85, 2.8, 1.16), (7.5, 1.6, 2.3, 1.12), (5.5, 1.35, 1.7, 1.08), (3, 1.15, 1.3, 1.04)]
 
+# Elle seçilen okunuşlar: söz, (tohum, hız)
+PICKED = {"Bunu Ezel'in kör annesi Meliha bile atardı be oğlum!": (2, 1.0)}
 # Kahkaha ağırdan alınır
 LAUGH = (14, 2, 2.2, 0.72)
 
@@ -52,9 +54,9 @@ def uret(out, part):
         if log.exists():
             continue
         takes = []
-        for seed in range(TAKES):
+        for seed, speed in [PICKED[text]] if text in PICKED else [(x, 1.15) for x in range(TAKES)]:
             np.random.seed(seed)
-            wav = np.ravel(voice.synthesize(text, voice_style=style, lang='tr', speed=1.15)[0]).astype(np.float32)
+            wav = np.ravel(voice.synthesize(text, voice_style=style, lang='tr', speed=speed)[0]).astype(np.float32)
             wav = librosa.effects.trim(wav, top_db=38)[0]
             low = librosa.resample(wav, orig_sr=SR, target_sr=16000)
             f0, voiced, _ = librosa.pyin(low, fmin=65, fmax=400, sr=16000, frame_length=1024)
