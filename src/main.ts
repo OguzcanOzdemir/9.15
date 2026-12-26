@@ -372,8 +372,9 @@ async function boot(): Promise<void> {
     if (!online.enabled) return;
     const q = new URLSearchParams(location.search);
     const [duel, code] = [q.get('d'), q.get('code')];
-    if (duel || code || q.has('error')) history.replaceState(null, '', location.pathname);
-    if (code || q.has('error')) void net.signedIn(code);
+    const gaveUp = q.has('error') || location.hash.includes('error=');
+    if (duel || code || gaveUp) history.replaceState(null, '', location.pathname);
+    if (code || gaveUp) void net.signedIn(code);
     // Arkadaşın gönderdiği link doğrudan düelloyu açar
     if (duel) void net.showDuel(duel);
   };
@@ -392,7 +393,8 @@ async function boot(): Promise<void> {
   step(0);
   await stage.renderer.compileAsync(stage.scene, stage.camera);
   stage.render();
-  if (calm) enter();
+  // Giriş sayfasından dönen oyuncu açılış gösterisini az önce gördü
+  if (calm || /[?&#](code|error)=/.test(location.href)) enter();
   else {
     $('load').classList.add('show');
     show(0);

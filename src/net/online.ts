@@ -253,6 +253,13 @@ export class Online {
     const u = data.session?.user;
     return u && !u.is_anonymous ? ((u.app_metadata.provider as Provider) ?? null) : null;
   }
+  /** Giriş yapılan hesaptaki ilk ad; takma ad olarak yalnızca önerilir */
+  async firstName(): Promise<string> {
+    const { data } = await (await this.client()).auth.getSession();
+    const m = data.session?.user.user_metadata as { full_name?: unknown; name?: unknown } | undefined;
+    const n = m?.full_name ?? m?.name;
+    return typeof n === 'string' ? n.trim().split(/\s+/)[0]!.slice(0, 16) : '';
+  }
   myName(): Promise<string | null> {
     return this.call('my_name');
   }
@@ -267,7 +274,8 @@ export class Online {
   async signedIn(code: string): Promise<void> {
     const { error } = await (await this.client()).auth.exchangeCodeForSession(code);
     if (error) throw new OnlineError('giris_olmadi');
-    await this.move();
+    // Taşıma o an olmazsa anahtar durur, sayfa bir daha açılınca denenir
+    await this.move().catch(() => {});
   }
   /** Bekleyen misafir puanlarını bu hesaba taşır. */
   async move(): Promise<void> {

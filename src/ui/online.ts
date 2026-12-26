@@ -23,6 +23,10 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Çevrim içi sayısı bu aralıkla yenilenir, ms */
 const PING = 20000;
 const LOGIN: Record<Provider, string> = { google: 'Google', apple: 'Apple' };
+/** Giriş sayfasından dönünce sürdürülecek iş: 'duello', 'tablo' ya da 'd:KOD' */
+const BACK = '9.15/donus';
+/** Google, Instagram gibi uygulamaların içindeki tarayıcıda giriş sayfasını açmaz */
+const CAGED = /Instagram|FBAN|FBAV|FB_IAB|TikTok|musical_ly|Snapchat|; wv\)/;
 
 /** Adını yazmamış oyuncu; numarası puanla karışmasın diye tek rakip varken adı yazılmaz */
 const guest = (name: string) => /^Misafir \d{4}$/.test(name);
@@ -40,10 +44,19 @@ const shotsOf = (game: Game) => game.results.slice(0, MAX_SHOTS).map((r) => pack
 
 /** Lider tablosu, takma ad ve düello pencereleri */
 export class OnlineUi {
-  readonly boxes = ['boardBox', 'duelBox', 'nameBox'].map((id) => $<HTMLDialogElement>(id));
+  readonly boxes = ['boardBox', 'duelBox', 'nameBox', 'loginBox'].map((id) => $<HTMLDialogElement>(id));
   private readonly boardBox = this.boxes[0]!;
   private readonly duelBox = this.boxes[1]!;
   private readonly nameBox = this.boxes[2]!;
+  private readonly loginBox = this.boxes[3]!;
+  /** Giriş yapılan yer; null: misafir */
+  private member: Provider | null = null;
+  /** Giriş düğmesi gösterilebilir: oyuncu misafir ve en az bir giriş yolu açık */
+  private canLogin = false;
+  /** who() yanıtı gelince çözülür */
+  private known: Promise<void> = Promise.resolve();
+  /** Giriş sayfasına gidilirse dönüşte sürdürülecek iş */
+  private back = '';
   private mode: Mode = 'sonsuz';
   private period: Period = 'hafta';
   /** Oynanan düello ve rakibinin adı */
@@ -70,7 +83,13 @@ export class OnlineUi {
     this.press('board', () => this.openBoard());
     this.press('boardClose', () => this.boardBox.close());
     this.press('boardName', () => this.askName(() => void this.fillBoard()));
-    this.press('account', () => this.askName(() => this.label()));
+    this.press('account', () => this.openAccount());
+    this.press('me', () => this.openAccount());
+    this.press('loginClose', () => this.loginBox.close());
+    this.press('loginName', () => {
+      this.loginBox.close();
+      this.askName();
+    });
     for (const b of $('boardModes').querySelectorAll<HTMLElement>('button'))
       b.addEventListener('click', () => {
         this.mode = b.dataset.mode as Mode;
@@ -96,10 +115,18 @@ export class OnlineUi {
       void this.saveName();
     });
     this.press('forget', () => void this.forget());
-    for (const b of this.nameBox.querySelectorAll<HTMLElement>('[data-provider]')) b.addEventListener('click', () => void this.signIn(b.dataset.provider as Provider));
+    for (const box of document.querySelectorAll('[data-logins]')) {
+      box.append($<HTMLTemplateElement>('logins').content.cloneNode(true));
+      for (const b of box.querySelectorAll<HTMLButtonElement>('button')) b.addEventListener('click', () => void this.signIn(b));
+    }
+    // Giriş sayfasından geri tuşuyla dönülünce düğmeler yeniden basılabilir olsun
+    addEventListener('pageshow', () => this.waiting(null));
     this.press('signOut', () => void this.signOut());
     this.label();
-    if (online.enabled) void this.crowd();
+    if (!online.enabled) return;
+    void this.crowd();
+    // Adreste giriş kodu varsa hesabı signedIn okur
+    if (!new URLSearchParams(location.search).has('code')) void (this.known = this.who(5)).then(() => this.member && online.move().catch(() => {}));
   }
 
   /** Sayfa görünürken kaç kişinin çevrim içi olduğunu yazar. */
@@ -118,7 +145,11 @@ export class OnlineUi {
   }
 
   private label(): void {
-    $('accountName').textContent = this.saved.name || 'Misafir';
+    const { name } = this.saved;
+    $('accountName').textContent = this.member ? `${name || 'Takma adın yok'} · ${LOGIN[this.member]}` : name ? `${name} · Giriş yapmadın` : 'Giriş yapmadın';
+    const me = $('me');
+    me.classList.toggle('in', !!this.member);
+    me.textContent = this.member ? name || 'Hesabım' : this.canLogin ? 'Giriş yap' : name || 'Misafir';
   }
 
   private press(id: string, f: () => void): void {
@@ -181,74 +212,119 @@ export class OnlineUi {
     }
   }
 
-  // Takma ad -----------------------------------------------------------------------------------------
+  // Hesap --------------------------------------------------------------------------------------------
 
-  /** Adı sorar; kaydedilince then çalışır. */
-  private askName(then: (() => void) | null = null): void {
+  /** Oyuncunun giriş yapıp yapmadığını ve hangi giriş yollarının açık olduğunu öğrenir. Bağlantı yoksa oyun misafir olarak sürer. */
+  private async who(tries = 1): Promise<void> {
+    for (let i = 1; ; i++) {
+      let known = true;
+      try {
+        const [on, member] = await Promise.all([this.online.providers(), this.online.account()]);
+        for (const b of document.querySelectorAll<HTMLElement>('[data-provider]')) b.hidden = !on.includes(b.dataset.provider as Provider);
+        this.member = member;
+        this.canLogin = !member && on.length > 0;
+      } catch {
+        known = false;
+      }
+      this.label();
+      $('me').hidden = false;
+      if (known || i >= tries) return;
+      await sleep(2500 * i);
+    }
+  }
+
+  private openAccount(): void {
+    this.back = '';
+    if (this.canLogin) this.on.open(this.loginBox);
+    else this.askName();
+  }
+
+  /** Takma ad ve hesap penceresi; ad kaydedilince then çalışır. fresh: ilk girişten hemen sonra */
+  private askName(then: (() => void) | null = null, fresh = false): void {
+    const { member } = this;
+    $('nameTitle').textContent = fresh ? 'Hoş geldin!' : member ? 'Hesabım' : 'Takma adın';
+    $('nameText').textContent = fresh ? 'Son bir şey: Rakiplerin seni hangi adla görsün?' : member ? 'Takma adın' : 'Rakiplerin ve lider tablosu seni bu adla görür.';
+    $('nameClose').firstElementChild!.textContent = fresh ? 'Sonra' : 'Kapat';
+    $('signedWith').textContent = member ? `${LOGIN[member]} ile giriş yaptın` : '';
+    $('signedWith').hidden = !member || fresh;
+    $('signOut').hidden = !member || fresh;
+    $('nameLogin').hidden = !this.canLogin;
+    $('forget').hidden = fresh || (!member && !this.saved.name && !this.saved.duelSeen);
+    $('forget').textContent = 'Hesabımı ve puanlarımı sil';
     $<HTMLInputElement>('nameField').value = this.saved.name;
     $('nameBad').textContent = '';
-    $('forget').hidden = !this.saved.name && !this.saved.duelSeen;
-    void this.showLogin();
-    $('forget').textContent = 'Hesabımı ve puanlarımı sil';
+    this.back = this.boardBox.open ? 'tablo' : '';
     this.on.open(this.nameBox);
     this.after = then;
   }
 
-  // Giriş --------------------------------------------------------------------------------------------
-
-  /** Yalnızca Supabase panelinde açılmış girişlerin düğmesi çıkar. */
-  private async showLogin(): Promise<void> {
-    $('signIn').hidden = $('signOut').hidden = true;
-    try {
-      const [on, mine] = await Promise.all([this.online.providers(), this.online.account()]);
-      for (const b of $('signIn').querySelectorAll<HTMLElement>('[data-provider]')) b.hidden = !on.includes(b.dataset.provider as Provider);
-      $('signIn').hidden = !!mine || !on.length;
-      $('signOut').hidden = !mine;
-      if (mine) {
-        $('signedWith').textContent = `${LOGIN[mine]} ile girdin`;
-        $('forget').hidden = false;
-      }
-    } catch {
-      // Bağlantı yoksa giriş düğmesi çıkmaz, ad yazma hatayı kendi söyler
+  /** Basılan giriş düğmesi, sayfa açılana kadar beklediğini söyler. */
+  private waiting(on: HTMLButtonElement | null): void {
+    for (const b of document.querySelectorAll<HTMLButtonElement>('[data-provider]')) {
+      b.disabled = !!on;
+      b.lastChild!.textContent = b === on ? 'Giriş sayfası açılıyor' : `${LOGIN[b.dataset.provider as Provider]} ile devam et`;
     }
+    for (const e of document.querySelectorAll('[data-login-bad]')) e.textContent = '';
   }
 
-  private async signIn(p: Provider): Promise<void> {
-    if (this.busy) return;
-    this.busy = true;
+  private async signIn(b: HTMLButtonElement): Promise<void> {
+    this.waiting(b);
     try {
-      await this.online.signIn(p, location.origin + location.pathname);
+      if (CAGED.test(navigator.userAgent)) throw new OnlineError('tarayici');
+      sessionStorage.setItem(BACK, this.back);
+      await this.online.signIn(b.dataset.provider as Provider, location.origin + location.pathname);
     } catch (e) {
-      $('nameBad').textContent = reason(e);
-    } finally {
-      this.busy = false;
+      this.waiting(null);
+      for (const x of document.querySelectorAll('[data-login-bad]')) x.textContent = reason(e);
     }
   }
 
-  /** Giriş sayfasından dönüş; code yoksa oyuncu vazgeçmiştir. */
+  /** Giriş sayfasından dönüş; code yoksa oyuncu vazgeçmiştir. Sonunda kaldığı yerden sürer. */
   async signedIn(code: string | null): Promise<void> {
+    const back = sessionStorage.getItem(BACK) ?? '';
+    sessionStorage.removeItem(BACK);
+    const resume = () => {
+      if (back === 'duello') this.openDuels();
+      else if (back === 'tablo') this.openBoard();
+      else if (back.startsWith('d:')) void this.showDuel(back.slice(2));
+    };
     try {
       if (!code) throw new OnlineError('giris_olmadi');
       await this.online.signedIn(code);
       this.saved.name = (await this.online.myName()) ?? '';
       this.saved.duelSeen ||= new Date().toISOString();
       this.on.save();
-      this.label();
+      await this.who();
       this.news();
-      this.hud.toast('Giriş yapıldı', this.saved.name ? `Hoş geldin ${this.saved.name}` : 'Puanların artık hesabında');
+      if (this.saved.name) this.hud.toast('Giriş yapıldı', `Hoş geldin ${this.saved.name}`);
+      else {
+        const first = await this.online.firstName();
+        this.askName(null, true);
+        $<HTMLInputElement>('nameField').value = first;
+        // Adı yazsa da sonraya bıraksa da kaldığı yerden sürer
+        this.nameBox.addEventListener('close', resume, { once: true });
+        return;
+      }
     } catch (e) {
+      await this.who();
       this.hud.toast('Giriş yapılamadı', reason(e));
     }
+    resume();
   }
 
   private async signOut(): Promise<void> {
     await this.online.signOut().catch(() => {});
+    this.left();
+    this.hud.toast('Çıkış yapıldı', 'Misafir olarak oynamaya devam edebilirsin');
+  }
+
+  /** Çıkıştan ya da silmeden sonra ekranlar misafire döner. */
+  private left(): void {
     this.saved.name = this.saved.duelSeen = '';
     this.on.save();
     this.nameBox.close();
-    this.label();
+    void this.who();
     this.news();
-    this.hud.toast('Çıkış yapıldı', 'Misafir olarak oynamaya devam edebilirsin');
   }
 
   private async saveName(): Promise<void> {
@@ -258,6 +334,7 @@ export class OnlineUi {
         this.saved.name = await this.online.setName($<HTMLInputElement>('nameField').value);
         this.on.save();
         this.label();
+        this.hud.toast('Adın kaydedildi', this.saved.name);
         next = this.after;
         this.nameBox.close();
       } catch (e) {
@@ -277,12 +354,8 @@ export class OnlineUi {
     await this.once('forget', async () => {
       try {
         await this.online.deleteAccount();
-        this.saved.name = this.saved.duelSeen = '';
-        this.on.save();
         const f = this.after;
-        this.nameBox.close();
-        this.label();
-        this.news();
+        this.left();
         this.hud.toast('Hesabın silindi', 'Ad, puan ve düelloların kaldırıldı');
         if (this.boardBox.open) f?.();
       } catch (e) {
@@ -318,7 +391,7 @@ export class OnlineUi {
   private scene(title: string, text: string, buttons: [string, string, () => void][], close = 'Kapat'): number {
     $('duelTitle').textContent = title;
     $('duelText').textContent = text;
-    $('duelSeek').hidden = $('duelVs').hidden = $('duelMine').hidden = true;
+    $('duelSeek').hidden = $('duelVs').hidden = $('duelMine').hidden = $('duelLogin').hidden = true;
     $('duelTable').replaceChildren();
     $('duelButtons').replaceChildren(
       ...buttons.map(([label, small, run], i) => {
@@ -337,6 +410,15 @@ export class OnlineUi {
     return ++this.turn;
   }
 
+  /** Misafire, düelloya başlamadan girişi önerir; dönüşte aynı pencere açılır. */
+  private offer(back: string): void {
+    this.back = back;
+    const { turn } = this;
+    void this.known.then(() => {
+      if (turn === this.turn) $('duelLogin').hidden = !this.canLogin;
+    });
+  }
+
   private trouble(e: unknown): void {
     this.scene('Olmadı', reason(e), [['Yeniden dene', '', () => this.openDuels()]]);
   }
@@ -347,6 +429,7 @@ export class OnlineUi {
       ['Rakip bul', 'O an arayan biriyle', () => void this.seek()],
       ['Arkadaşımla', 'Ona link gönder', () => void this.invite()],
     ]);
+    this.offer('duello');
     if (!this.saved.duelSeen) return;
     this.online.myDuels().then((all) => {
       const list = all.filter((d) => d.total !== null).slice(0, 5);
@@ -475,8 +558,10 @@ export class OnlineUi {
         const send: [string, string, () => void] = ['Linki gönder', '', () => this.send(d)];
         this.scene(top ? this.verdict(me, top) : 'Rakip bekleniyor', top ? '' : 'Arkadaşın linki açıp oynayınca sonuç burada görünür.', top ? [again] : [send, again]);
       } else if (d.left <= 0) this.scene('Düello', trouble('hak_bitti'), [['Yeni düello', '', () => this.openDuels()]]);
-      else
+      else {
         this.scene(d.owner && !d.mine ? `${guest(d.owner) ? 'Arkadaşın' : d.owner} seni düelloya çağırdı` : 'Düello', `İkiniz de aynı 5 frikiği atarsınız, çok puan alan kazanır.${top ? ` Geçmen gereken puan ${int(top.total)}.` : ''}`, [['Başla', '', () => void this.accept(d)]]);
+        this.offer(`d:${d.code}`);
+      }
       this.fill($('duelTable'), d.rows);
     } catch (e) {
       if (turn === this.turn) this.trouble(e);
