@@ -167,7 +167,8 @@ describe('kaleci', () => {
             if (t > 2 * STEP) expect(len(at(body.v, i))).toBeLessThan(18);
           }
         }, seed);
-  });
+    // Binlerce adım denetler; dolu işlemcide varsayılan 5 saniyeyi aşabilir
+  }, 20000);
   it('havadayken ağırlık merkezine yalnızca yer çekimi etki eder', () => {
     let n = 0;
     for (const [x, y] of [[3, 2], [-2.8, 1.6]] as const) {

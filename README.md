@@ -120,7 +120,7 @@ Sahnede 1 birim 1 metredir.
 - Golden sonra kamera golcüye döner. On iki sevinç var, kimini takım birlikte yapar; hepsi görülmeden hiçbiri yinelenmez (`src/actors/party.ts`)
 - Açılışta yazı ne diyorsa statta o olur: ışıklar yanar, taraftar gelir, pankartlar açılır, takımlar çıkar. Dokununca geçilir (`src/scene/show.ts`)
 - Güzel gollerden sonra ağır çekim tekrar
-- Alaycı bir Türk spiker: barajı, rüzgârı, golü ve kaçanı 130'dan fazla sözle tiye alır, sözler altyazıyla da çıkar. Ne söyleyeceğini o an sahada olan belirler (`src/core/spiker.ts`), sözler `src/core/lines.json` dosyasındadır. Menüden susturulabilir
+- Alaycı bir Türk spiker: barajı, rüzgârı, golü ve kaçanı 130'dan fazla sözle tiye alır, sözler altyazıyla da çıkar. Ne söyleyeceğini o an sahada olan belirler (`src/core/spiker.ts`), sözler `src/core/lines.json` dosyasındadır. Atış kaçınca arada kendi şakasına güler. Menüden susturulabilir
 - Vuruş, direk, file ve seyirci sesleri; seriyle hızlanan tribün davulu
 
 ### Performans hedefleri
@@ -170,7 +170,7 @@ tools/         Modelleri, klipleri, dokuları ve spikerin sesini üreten betikle
 
 `physics` klasörü Three.js'e bağımlı değildir. Böylece ayrı test edilir ve ileride online modda sunucuda da çalıştırılabilir.
 
-Spikere söz eklemek için `src/core/lines.json` dosyasına yaz, sonra `tools/build_spiker.py` ile seslendirip paketle; sesi olmayan söz testten geçmez.
+Spikere söz eklemek için `src/core/lines.json` dosyasına yaz, sonra `tools/build_spiker.py` ile sırayla `uret` (seslendir), `coz` (çıldırt: tribün uğultusunda hâlâ anlaşılan en uçuk hâl kalır) ve `paketle` adımlarını çalıştır; sesi olmayan söz testten geçmez.
 
 `tools/` yalnızca varlıkları yeniden üretmek için gerekir; oyunu çalıştırmak veya derlemek için kullanılmaz.
 
