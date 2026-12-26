@@ -133,6 +133,7 @@ body[data-phase='over'] .booth { bottom: auto; top: 46%; left: var(--l); transla
 .gain { font-weight: 700; color: var(--volt); }
 .title { grid-area: 3 / 1 / 4 / -1; align-self: start; margin-top: 2.5vh; }
 .title h1 { font: 950 clamp(150px, 46vmin, 330px)/.74 var(--tall); letter-spacing: -.045em; margin: .06em 0 .1em -.035em; }
+.title :is(h1, h1 + p) { pointer-events: none; }
 .title h1 + p { font: 750 clamp(25px, 6.4vmin, 40px)/1.05 var(--tall); }
 .dock { grid-area: 4 / 1 / 5 / -1; display: grid; gap: 10px; width: 100%; max-width: 440px; }
 .go, .mode { min-height: 58px; padding: 10px 20px; border-radius: 14px; display: flex; align-items: baseline; justify-content: space-between; gap: 14px; text-align: left; transition: transform .12s, background .15s; }
@@ -146,7 +147,10 @@ body[data-phase='over'] .booth { bottom: auto; top: 46%; left: var(--l); transla
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .trio { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; }
 .trio .mode { align-items: center; min-height: 52px; padding: 8px 6px; }
+.trio .mode { position: relative; }
 .trio .mode b { font-size: 17px; }
+.trio .mode i { position: absolute; top: -8px; right: -4px; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 12px; background: #ff4d3d; color: #fff; font: 750 14px/24px var(--text); text-align: center; }
+.trio .mode i:empty { display: none; }
 .go.vs { background: var(--ink); color: #0a1020; }
 /* Sağ üst: hesap ve ses */
 .corner { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
@@ -154,9 +158,10 @@ body[data-phase='over'] .booth { bottom: auto; top: 46%; left: var(--l); transla
 .me { min-width: 0; height: 46px; padding: 0 16px; border-radius: 23px; background: var(--ink); color: #0a1020; font-weight: 750; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .me.in { max-width: 150px; background: var(--glass); color: var(--ink); }
 /* Kaç kişinin oyunda olduğu */
-.live { grid-area: 2 / 1 / 3 / -1; display: flex; align-items: center; gap: 8px; font-weight: 650; font-size: 16px; margin-top: 4px; }
+.live { grid-area: 2 / 1 / 3 / -1; justify-self: start; min-height: 34px; display: flex; align-items: center; gap: 8px; font-weight: 650; font-size: 16px; margin-top: 4px; }
 .live::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: #3ee07a; box-shadow: 0 0 0 4px #3ee07a38; }
-.live + .title { margin-top: 1vh; }
+.live::after { content: ''; width: 8px; height: 8px; margin-left: -1px; border: solid currentColor; border-width: 2.5px 2.5px 0 0; transform: rotate(45deg) scale(.8); opacity: .7; }
+.live + .title { margin-top: .4vh; }
 .stack { display: grid; gap: 10px; }
 .stack:empty { display: none; }
 .stack .mode { align-items: flex-start; }
@@ -257,20 +262,36 @@ dialog > [data-logins] { margin-top: 20px; }
 .or .brand { min-height: 48px; font-size: 17px; }
 .or .bad { margin: 0; }
 dialog > .signed { margin: -8px 0 16px; color: var(--volt); font-weight: 650; }
+/* Arkadaşlar: boy sabit kalır ki sekme değişince pencere zıplamasın */
+.people { height: min(330px, calc(100dvh - 300px)); min-height: 110px; overflow: auto; overscroll-behavior: contain; margin: 0 -8px; padding: 4px 8px 0; }
+#friendList li { display: flex; align-items: center; gap: 8px; min-height: 60px; border-bottom: 1px solid #ffffff14; }
+#friendList li::before { content: ''; flex: none; width: 10px; height: 10px; margin-right: 4px; border-radius: 50%; background: #ffffff38; }
+#friendList .on::before { background: #3ee07a; }
+#friendList span { flex: 1; min-width: 0; }
+#friendList b, #friendList small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#friendList b { font-size: 18px; font-weight: 700; }
+#friendList small { font-size: 14px; color: var(--dim); }
+#friendList button { flex: none; min-height: 44px; padding: 0 14px; border-radius: 11px; background: #ffffff1c; font-weight: 700; font-size: 16px; }
+#friendList .yes { background: var(--volt); color: #10160a; }
+#friendList .no { background: #ff4d3d; color: #fff; }
+#friendList .sent { background: none; padding: 0; color: var(--dim); font-weight: 600; font-size: 15px; }
+#friendList .dots { min-width: 44px; padding: 0; background: none; font-size: 22px; }
+dialog .people .note { margin: 14px 0; color: #c4cee0; }
+#findForm { margin: 10px 0 4px; }
 .duels { display: grid; gap: 6px; max-height: 32dvh; overflow: auto; overscroll-behavior: contain; }
 .duels button { width: 100%; min-height: 48px; display: grid; grid-template-columns: minmax(62px, auto) 1fr; align-items: center; gap: 12px; padding: 6px 14px; border-radius: 11px; background: #ffffff12; text-align: left; font-weight: 600; }
 .duels b { font: 850 25px/1 var(--tall); font-variant-numeric: tabular-nums; }
 .duels .new { box-shadow: inset 0 0 0 2px var(--volt); }
 #nameForm label { display: block; color: #c4cee0; margin-bottom: 10px; }
-#nameForm input { width: 100%; min-height: 56px; padding: 8px 16px; border: 2px solid #ffffff3d; border-radius: 13px; background: #060b18; color: var(--ink); font: 700 22px/1.2 var(--text); -webkit-user-select: text; user-select: text; }
-#nameForm input:focus-visible { border-color: var(--volt); outline: none; }
+:is(#nameForm, #findForm) input { width: 100%; min-height: 56px; padding: 8px 16px; border: 2px solid #ffffff3d; border-radius: 13px; background: #060b18; color: var(--ink); font: 700 22px/1.2 var(--text); -webkit-user-select: text; user-select: text; }
+:is(#nameForm, #findForm) input:focus-visible { border-color: var(--volt); outline: none; }
 .bad { color: #ff9a7a; font-weight: 650; margin-top: 8px; }
 #nameForm .go { width: 100%; margin-top: 12px; }
 :is(.go, .mode, .link):disabled { opacity: .55; cursor: default; }
 .online { margin-top: 20px; max-width: 440px; }
 .online > p { font-weight: 700; font-size: 18px; }
 .online .table:not(:empty) { margin-top: 8px; }
-.online .mode { margin-top: 10px; min-height: 46px; background: var(--ink); color: #0a1020; }
+.online .mode { width: 100%; align-items: center; margin-top: 10px; min-height: 46px; background: var(--ink); color: #0a1020; }
 
 /* Yatay telefon ve bilgisayar */
 @media (min-aspect-ratio: 1/1) {
@@ -311,4 +332,4 @@ dialog > .signed { margin: -8px 0 16px; color: var(--volt); font-weight: 650; }
   .pips:not(.lives) li { width: 9px; height: 9px; }
   .twist { top: calc(var(--t) + 82px); }
 }
-@media (max-width: 349px) { #menu .xp { display: none; } }
+@media (max-width: 349px) { .trio { gap: 6px; } .trio .mode { padding: 8px 2px; } .trio .mode b { font-size: 15px; } #menu .xp { display: none; } }

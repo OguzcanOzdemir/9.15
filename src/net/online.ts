@@ -54,8 +54,13 @@ export interface Room extends DuelTicket {
   in: number | null;
   /** Beklemeden oynamaya başlamış rakip */
   ahead: string | null;
+  /** Çağrılan arkadaş şimdi oynamak istemedi */
+  declined: boolean;
 }
 export interface Rival {
+  /** Adını yazmadıysa null */
+  tag: string | null;
+  bond: Bond;
   name: string;
   total: number;
   shots: number;
@@ -71,6 +76,26 @@ export interface Live {
   rival: Rival | null;
 }
 export type Provider = 'google' | 'apple';
+/** giden: istek gönderildi, gelen: o istedi; null: aralarında bir şey yok */
+export type Bond = 'arkadas' | 'giden' | 'gelen' | null;
+export interface Person {
+  /** Oyuncunun ötekilere gösterilen kimliği */
+  tag: string;
+  name: string;
+  /** Çevrim içi */
+  on: boolean;
+  me: boolean;
+  bond: Bond;
+  /** Oyna modundaki rekoru */
+  best: number | null;
+}
+export interface Hello {
+  online: number;
+  /** Bekleyen arkadaşlık isteği */
+  requests: number;
+  /** Bekleme odasından çağıran arkadaş */
+  invite: { code: string; name: string } | null;
+}
 
 /** code: sunucunun verdiği kısa neden ('ad_uygunsuz' gibi); bağlantı yoksa 'baglanti' */
 export class OnlineError extends Error {
@@ -215,9 +240,38 @@ export class Online {
     return this.call('my_duels');
   }
 
-  /** Sayfanın açık olduğunu bildirir, çevrim içi kişi sayısını alır. */
-  ping(): Promise<number> {
-    return this.call('ping', { p_id: this.tab }, false);
+  /** Sayfanın açık olduğunu bildirir; çevrim içi kişi sayısını, bekleyen istekleri ve çağrıyı alır. */
+  hello(): Promise<Hello> {
+    return this.call('hello', { p_id: this.tab }, false);
+  }
+
+  // Arkadaşlar
+
+  /** Çevrim içi oyuncular; others: adını yazmamış olanların sayısı */
+  people(): Promise<{ rows: Person[]; others: number }> {
+    return this.call('people', {}, false);
+  }
+  friends(): Promise<Person[]> {
+    return this.call('my_friends');
+  }
+  find(text: string): Promise<Person[]> {
+    return this.call('find_players', { p_text: text });
+  }
+  /** İstek gönderir; öteki daha önce istemişse arkadaş olurlar. */
+  ask(tag: string): Promise<Bond> {
+    return this.call('ask_friend', { p_tag: tag });
+  }
+  answer(tag: string, yes: boolean): Promise<Bond> {
+    return this.call('answer_friend', { p_tag: tag, p_yes: yes });
+  }
+  unfriend(tag: string): Promise<void> {
+    return this.call('drop_friend', { p_tag: tag });
+  }
+  callFriend(code: string, tag: string): Promise<void> {
+    return this.call('call_friend', { p_code: code, p_tag: tag });
+  }
+  decline(code: string): Promise<void> {
+    return this.call('decline_call', { p_code: code });
   }
 
   // Canlı düello

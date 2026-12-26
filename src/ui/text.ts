@@ -62,6 +62,10 @@ export function trouble(code: string): string {
     case 'duello_dolu': return 'Bu düello doldu. Sen yenisini başlat.';
     case 'oynandi': return 'Bu düelloyu zaten oynadın.';
     case 'hak_bitti': return 'Bu düello için başlama hakkın bitti.';
+    case 'ad_gerek': return 'Önce kendine bir takma ad yaz.';
+    case 'oyuncu_yok': return 'Bu oyuncuya artık ulaşılamıyor.';
+    case 'cok_istek': return 'Bekleyen çok isteğin var. Önce yanıtlanmalarını bekle.';
+    case 'cagri_ret': return 'Arkadaşın şimdi oynayamıyor.';
     case 'cok_hizli': return 'Çok fazla deneme oldu. Biraz sonra yeniden dene.';
     case 'tarayici': return 'Google bu uygulamanın içinden girişe izin vermiyor. Sayfayı Chrome ya da Safari\'de açıp yeniden dene.';
     case 'giris_olmadi': return 'Giriş tamamlanmadı. İstersen yeniden dene, misafir olarak da oynayabilirsin.';

@@ -39,7 +39,7 @@ Direk, doksan, kalecinin parmak ucu ve kıl payı auta giden toplar kendiliğind
 | Oyna | Üç can, bitene kadar. Kaçırmadan vurulan her iki hedef bir can geri verir |
 | Süreye karşı | İki dakikada en çok puan. Saat hiç durmaz; sonuca dokunmak vakit kazandırır |
 | Günün maçı | O gün herkese aynı on frikik |
-| Düello | İki kişi aynı beş frikiği aynı anda atar, çok puan alan kazanır. Rakibi oyun bulur ya da arkadaşına link gönderirsin |
+| Düello | İki kişi aynı beş frikiği aynı anda atar, çok puan alan kazanır. Rakibi oyun bulur, çevrim içi arkadaşını çağırırsın ya da link gönderirsin |
 
 Üçüncü atıştan sonra sürprizler gelir: rüzgâr, gezen hedef, altın top, altı kişilik baraj. Her beşinci atışta usta kaleci çıkar.
 
@@ -146,7 +146,7 @@ Derlenen oyunun tamamı yaklaşık 7,6 MB'dir, yani ilk yükleme iki hedefin de 
 - [x] **6. Oynanış:** Fiskeyle vuruş, sonsuz mod, süreye karşı, günlük maç, görevler, gece maçı
 - [ ] **7. Yayın:** Mobil performans, gerçek cihaz testleri, web yayını
 - [ ] **Sonra:** Mağaza paketleri (Capacitor)
-- [x] **8. Çevrimiçi:** Misafir hesabı, haftalık lider tablosu, canlı düello, çevrim içi sayısı, Google ve Apple ile giriş
+- [x] **8. Çevrimiçi:** Misafir hesabı, haftalık lider tablosu, canlı düello, arkadaşlar, kimlerin çevrim içi olduğu, Google ve Apple ile giriş
 
 ### Çevrimiçi bölüm
 

@@ -144,9 +144,9 @@ describe.skipIf(!url)('sunucu', () => {
 
   it('çevrim içi sayısı ve misafir puanlarının taşınması', async () => {
     const [a, b] = [player(), player()];
-    const n = await a.ping();
-    expect(await a.ping()).toBe(n);
-    expect(await b.ping()).toBeGreaterThan(n - 1);
+    const n = (await a.hello()).online;
+    expect((await a.hello()).online).toBe(n);
+    expect((await b.hello()).online).toBeGreaterThan(n - 1);
     const t = await a.createDuel();
     a.beginDuel(t);
     await a.setName('Taşınan');
@@ -170,6 +170,59 @@ describe.skipIf(!url)('sunucu', () => {
     expect(await c.myName()).toBeNull();
     await b.deleteAccount();
     await c.deleteAccount();
+  }, 40000);
+
+  it('arkadaşlık: arama, istek, çevrim içi listesi, düelloya çağırma', async () => {
+    const [a, b, c] = [player(), player(), player()];
+    const id = Math.floor(Math.random() * 99999);
+    const [na, nb] = [`Işık ${id}`, `ÇAĞRI ${id}`];
+    await a.setName(na);
+    await a.hello();
+    // Adı olmayan bulunur ama istek gönderemez, listede adı çıkmaz
+    const [pa] = await c.find(`isik ${id}`);
+    expect(pa).toMatchObject({ name: na, on: true, me: false, bond: null });
+    expect(await why(c.ask(pa!.tag))).toBe('ad_gerek');
+    await b.setName(nb);
+    await b.hello();
+    expect((await a.people()).rows.filter((p) => p.name === na || p.name === nb).map((p) => [p.name, p.me]).sort()).toEqual([[na, true], [nb, false]].sort());
+    expect((await player().people()).rows.some((p) => p.me)).toBe(false);
+
+    const [pb] = await a.find(`cagri ${id}`);
+    expect(await a.ask(pb!.tag)).toBe('giden');
+    expect((await b.hello()).requests).toBe(1);
+    expect(await b.friends()).toMatchObject([{ name: na, bond: 'gelen' }]);
+    // Reddedilen bunu görmez, yeniden istek de rahatsız etmez
+    expect(await b.answer(pa!.tag, false)).toBeNull();
+    expect(await a.ask(pb!.tag)).toBe('giden');
+    expect((await b.hello()).requests).toBe(0);
+    expect(await b.friends()).toEqual([]);
+    // Reddeden sonradan isterse arkadaş olurlar
+    expect(await why(a.createDuel().then((t) => a.callFriend(t.code, pb!.tag)))).toBe('oyuncu_yok');
+    expect(await b.ask(pa!.tag)).toBe('arkadas');
+    expect(await a.friends()).toMatchObject([{ name: nb, bond: 'arkadas', on: true }]);
+
+    const t = await a.createDuel();
+    await a.room(t.code);
+    await a.callFriend(t.code, pb!.tag);
+    expect((await b.hello()).invite).toEqual({ code: t.code, name: na });
+    expect(await why(c.callFriend(t.code, pb!.tag))).toBe('oyuncu_yok');
+    await b.decline(t.code);
+    expect((await b.hello()).invite).toBeNull();
+    expect((await a.room(t.code)).declined).toBe(true);
+    await a.callFriend(t.code, pb!.tag);
+    await b.joinDuel(t.code);
+    expect((await b.room(t.code)).rival).toBe(na);
+    expect((await b.hello()).invite).toBeNull();
+
+    // Giriş yapınca arkadaşlar yeni hesaba geçer
+    await a.signIn('google', 'http://localhost/');
+    c.memory.setItem('9.15/tasima', a.memory.getItem('9.15/tasima')!);
+    await c.move();
+    expect(await b.friends()).toMatchObject([{ name: na, bond: 'arkadas' }]);
+    await c.unfriend(pb!.tag);
+    expect(await b.friends()).toEqual([]);
+    await c.deleteAccount();
+    await b.deleteAccount();
   }, 40000);
 
   it('düello: aynı beş frikik, bir hak, sıralama ve yeni sonuç haberi', async () => {
