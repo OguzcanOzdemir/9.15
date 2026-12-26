@@ -1,5 +1,5 @@
 import type { Game, Mode } from '../core/game';
-import { packShot } from '../core/judge';
+import { MAX_SHOTS, packShot } from '../core/judge';
 import type { Saved } from '../core/storage';
 import { OnlineError, type Duel, type DuelEntry, type DuelTicket, type Online, type Period, type Row } from '../net/online';
 import type { Hud } from './hud';
@@ -25,6 +25,9 @@ function tag(name: string, text = '', cls = ''): HTMLElement {
   if (cls) e.className = cls;
   return e;
 }
+
+/** Sunucu en çok bu kadar atışı doğrular; daha uzun oyunun başı sayılır */
+const shotsOf = (game: Game) => game.results.slice(0, MAX_SHOTS).map((r) => packShot(r.flight));
 
 /** Lider tablosu, takma ad ve düello pencereleri */
 export class OnlineUi {
@@ -332,7 +335,7 @@ export class OnlineUi {
 
   /** Oyuncu yarıda bitirdi: o ana kadarki puan sayılır. Günün maçı ve düello eksik atışla sayılmaz. */
   quit(game: Game): void {
-    if (this.online.enabled && game.total && (game.mode === 'sonsuz' || game.mode === 'sure')) void this.online.finish(game.results.map((r) => packShot(r.flight))).catch(() => {});
+    if (this.online.enabled && game.total && (game.mode === 'sonsuz' || game.mode === 'sure')) void this.online.finish(shotsOf(game)).catch(() => {});
   }
 
   /** Oyun bitti: atışlar gönderilir, sıra ya da düello sonucu gelince yazılır. */
@@ -352,7 +355,7 @@ export class OnlineUi {
     const line = $('overRank');
     line.textContent = duel ? 'Sonuç yükleniyor' : 'Sıran hesaplanıyor';
     try {
-      const f = await this.online.finish(game.results.map((r) => packShot(r.flight)));
+      const f = await this.online.finish(shotsOf(game));
       if (duel) {
         const d = await this.online.viewDuel(code);
         if (turn !== this.turn) return;
