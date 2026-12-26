@@ -61,6 +61,8 @@ export class Game {
   total = 0;
   streak = 0;
   topStreak = 0;
+  /** Araya kaçan atış girmeden vurulan hedef sayısı; çarpanı bu büyütür */
+  chain = 0;
   lives = LIVES;
   /** Süreli oyunda kalan süre, s */
   clock = START_TIME;
@@ -115,7 +117,7 @@ export class Game {
   start(mode: Mode = this.mode, seed = this.newSeed()): void {
     this.mode = mode;
     this.seed = seed;
-    this.index = this.total = this.streak = this.topStreak = 0;
+    this.index = this.total = this.streak = this.topStreak = this.chain = 0;
     this.lives = LIVES;
     this.clock = START_TIME;
     this.results = [];
@@ -256,12 +258,14 @@ export class Game {
     const goal = f.outcome === 'goal';
     this.streak = goal ? this.streak + 1 : 0;
     this.topStreak = Math.max(this.topStreak, this.streak);
-    const score = goal ? scoreGoal(f, this.streak) : NO_SCORE;
+    const score = goal ? scoreGoal(f, this.chain) : NO_SCORE;
+    if (!goal) this.chain = 0;
+    else if (score.mult > 1) this.chain++;
     this.total += score.total;
     let life = false;
     if (this.mode === 'sonsuz') {
       if (!goal) this.lives--;
-      else if (this.streak % 5 === 0 && this.lives < LIVES) {
+      else if (score.mult > 1 && this.chain % 2 === 0 && this.lives < LIVES) {
         this.lives++;
         life = true;
       }

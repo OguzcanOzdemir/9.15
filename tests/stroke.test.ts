@@ -107,8 +107,10 @@ describe('fiskeyi okuma', () => {
     expect(readStroke(flick(0, 1.8), 200, spot, { ...view, goal: () => null })).toBeNull();
   });
   it('direğin kıl payı dışına giden vuruş içeri çekilir, çok dışarısı çekilmez', () => {
-    expect(read(flick(3.65, 1.2)).x).toBeCloseTo(3.4, 1);
-    expect(read(flick(-3.65, 1.2)).x).toBeCloseTo(-3.4, 1);
+    expect(read(flick(3.5, 1.2)).x).toBeCloseTo(3.4, 1);
+    expect(read(flick(-3.5, 1.2)).x).toBeCloseTo(-3.4, 1);
+    // Direğin dışına çizilen top dışarı gider
+    expect(read(flick(3.95, 1.2)).x).toBeGreaterThan(3.66 + 0.11);
     expect(read(flick(5, 1.2)).x).toBeGreaterThan(4);
   });
 });

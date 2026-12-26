@@ -55,6 +55,36 @@ describe('oyun akışı', () => {
     }
     expect(time).toBeLessThan(0.1);
   });
+  it('hedef çarpanı büyütür, ıskalayan gol bozmaz, kaçan atış sıfırlar; iki isabet can getirir', () => {
+    const at = (g: Game, hit: boolean) => {
+      const { target: t, wall, keeper } = g.setup;
+      // Yalnız kural sınanır: baraj yoldan çekilir, kaleci uzakta durur, hedef sabitlenir
+      g.setup = { ...g.setup, wind: 0, wall: wall.map((w) => ({ ...w, x: w.x + 40 })), keeper: { ...keeper, x: -Math.sign(t.x || 1) * 1.7 }, skill: 0, target: { ...t, x: Math.sign(t.x || 1) * 2.6, y: 1.7, sway: 0 } };
+      return { x: Math.sign(t.x || 1) * (hit ? 2.6 : 3.4), y: hit ? 1.7 : 0.9, sag: 0, skew: 0, power: 1 };
+    };
+    const g = new Game(quiet);
+    g.start('sonsuz', 11);
+    const mults: number[] = [];
+    const step = (s: Strike) => {
+      kick(g, s);
+      mults.push(g.results.at(-1)!.score.mult);
+      while (g.phase !== 'aim') {
+        g.skip();
+        g.update(DT);
+      }
+    };
+    step(over);
+    expect(g.lives).toBe(LIVES - 1);
+    step(at(g, true));
+    step(at(g, false));
+    expect([g.lives, g.chain]).toEqual([LIVES - 1, 1]);
+    step(at(g, true));
+    expect([g.lives, g.chain]).toEqual([LIVES, 2]);
+    step(over);
+    expect(g.chain).toBe(0);
+    step(at(g, true));
+    expect(mults).toEqual([1, 2, 1, 3, 1, 2]);
+  });
   it('top çıktıktan sonra çizim sonucu değiştirmez', () => {
     const g = new Game(quiet);
     g.start('gunluk', 11);

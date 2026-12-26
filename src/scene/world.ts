@@ -180,13 +180,14 @@ export class World {
     for (let i = 0; i < this.rivals.length; i++) if (i % STAY === step) this.sew(next, i);
   }
 
-  setSetup(s: Setup): void {
+  /** mult: hedef vurulursa gelecek çarpan */
+  setSetup(s: Setup, mult: number): void {
     this.flight = null;
     this.meet(s.index);
     this.pitch.setup(s);
     this.stage.focus(s.ball);
     this.keeper.place(s);
-    this.target.setup(s);
+    this.target.setup(s, mult);
     this.wall.forEach((w, i) => w.place(s, i));
     const spots = fieldSpots(s, this.stage.strained ? 2 : this.field.length);
     this.field.forEach((m, i) => m.place(spots[i]));

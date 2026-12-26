@@ -1,5 +1,5 @@
 import {
-  AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, Points, ShaderMaterial, Vector3,
+  AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, Points, ShaderMaterial, Vector3,
 } from 'three';
 import { makeRng } from '../physics/rng';
 import { targetAt, type Setup } from '../physics/setup';
@@ -12,30 +12,45 @@ export class Target {
   readonly mesh: Mesh<PlaneGeometry, ShaderMaterial>;
   private spec: Setup | null = null;
   private hitAt = -1;
+  /** Halkanın ortasındaki çarpan yazısı */
+  private readonly ink = document.createElement('canvas').getContext('2d')!;
+  private readonly label = new CanvasTexture(this.ink.canvas);
 
   constructor() {
+    this.ink.canvas.width = this.ink.canvas.height = 128;
     this.mesh = new Mesh(new PlaneGeometry(2.6, 2.6), new ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uHit: { value: 0 }, uTint: { value: new Color('#ff3d6e') } },
-      transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending,
+      uniforms: { uTime: { value: 0 }, uHit: { value: 0 }, uTint: { value: new Color('#ff3d6e') }, uLabel: { value: this.label } },
+      transparent: true, depthWrite: false, side: DoubleSide,
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-      fragmentShader: /* glsl */ `varying vec2 vUv; uniform float uTime, uHit; uniform vec3 uTint;
+      fragmentShader: /* glsl */ `varying vec2 vUv; uniform float uTime, uHit; uniform vec3 uTint; uniform sampler2D uLabel;
         void main(){
           vec2 p = (vUv - .5) * 2.6; float r = length(p); float a = atan(p.y, p.x);
           float k = 0.;
           k += smoothstep(.10, .02, abs(r - .93)) * 1.5;
           k += smoothstep(.07, .0, abs(r - .72)) * step(.42, fract(a / 6.28318 * 12. + uTime * .35)) * .9;
-          float w = fract(uTime * .8); // içe akan halka
-          k += smoothstep(.05, .0, abs(r - (.7 - .62 * w))) * w * .8;
-          k += smoothstep(.13, .05, r) * 1.2;
-          float fill = smoothstep(1., .4, r) * .22;
-          k = (k + fill) * (1. - uHit) + uHit * (1. - uHit) * 5. * smoothstep(.16, .0, abs(r - uHit * 1.25));
-          gl_FragColor = vec4(mix(uTint, vec3(1.), .12 * k) * 2.6 * k, k); }`,
+          vec2 q = p / 1.3 + .5;
+          float ink = step(max(abs(q.x - .5), abs(q.y - .5)), .5) * texture2D(uLabel, q).r * (1. - uHit);
+          k *= 1. - ink;
+          k = k * (1. - uHit) + uHit * (1. - uHit) * 5. * smoothstep(.16, .0, abs(r - uHit * 1.25));
+          // Koyu zemin, parlak tribünün önünde de hedefi okutur
+          float back = smoothstep(.98, .9, r) * .78 * (1. - uHit);
+          float alpha = clamp(max(max(k, ink), back), 0., 1.);
+          gl_FragColor = vec4((mix(uTint, vec3(1.), .12 * k) * 2. * k + ink * 1.1) / max(alpha, .001), alpha); }`,
     }));
     this.mesh.renderOrder = 2;
   }
 
-  setup(s: Setup): void {
+  setup(s: Setup, mult: number): void {
     this.spec = s;
+    const { ink } = this;
+    ink.fillStyle = '#000';
+    ink.fillRect(0, 0, 128, 128);
+    ink.fillStyle = '#fff';
+    ink.font = '900 92px system-ui, sans-serif';
+    ink.textAlign = 'center';
+    ink.textBaseline = 'middle';
+    ink.fillText(`×${mult}`, 64, 68, 124);
+    this.label.needsUpdate = true;
     this.hitAt = -1;
     this.mesh.scale.setScalar(s.target.r);
     this.mesh.material.uniforms.uTint!.value.set(s.twist === 'moving' ? '#29d3ff' : '#ff3d6e');

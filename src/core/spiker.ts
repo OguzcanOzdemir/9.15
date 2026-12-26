@@ -11,8 +11,12 @@ const IDLE = 6;
 const ENTER = 0.3;
 const GIVE_UP = 1.4;
 const SLOW_POWER = 0.45;
-/** Kaçan atıştan sonra kahkaha atma olasılığı */
-const LAUGH = 0.35;
+/** Sıradan golde konuşmadan önce sessiz geçmesi gereken gol sayısı; hedef vurulduysa biri yeter */
+const QUIET = 3;
+/** Bu goller her zaman söz ister */
+const GREAT: readonly Cue[] = ['rekor', 'can', 'alt', 'direk_gol', 'doksan'];
+/** Kaçan atışa laf atma olasılığı */
+const TEASE = 0.7;
 const NARROW = (15 * Math.PI) / 180;
 
 type Rnd = () => number;
@@ -25,8 +29,8 @@ export function setupCue(g: Pick<Game, 'mode' | 'index' | 'lives' | 'streak' | '
   if (!g.index) return quick ? 'basla_sure' : 'basla';
   const twist = ({ wind: 'ruzgar', moving: 'gezen', gold: 'altin', boss: 'usta', mega: 'dev_baraj', none: null } as const)[s.twist];
   if (g.mode === 'sonsuz' && g.lives === 1 && rnd() < 0.6) return 'son_can';
-  if (twist && rnd() < (quick ? 0.4 : 0.8)) return twist;
-  if (rnd() > (quick ? 0.2 : 0.6)) return null;
+  if (twist && rnd() < (quick ? 0.25 : 0.5)) return twist;
+  if (rnd() > (quick ? 0.1 : 0.3)) return null;
   const pool: Cue[] = ['baraj', 'baraj', 'hazir'];
   if (s.distance < 20) pool.push('yakin', 'yakin');
   if (s.distance > 24) pool.push('uzak', 'uzak');
@@ -103,6 +107,8 @@ export class Spiker {
   private next: { cue: Cue; at: number; until: number } | null = null;
   private idle = 0;
   private nags = 0;
+  /** Son konuşulan golden beri sessiz geçilen goller */
+  private quiet = 0;
 
   constructor(private readonly mouth: Mouth, private readonly show: (text: string | null) => void, public on: boolean, private readonly rnd: Rnd = Math.random) {}
 
@@ -118,15 +124,18 @@ export class Spiker {
 
   result(r: ShotResult, g: Game, record: boolean): void {
     this.next = null;
-    const line = this.on ? this.bag.draw(resultCue(r, g, record)) : '';
-    if (r.flight.outcome !== 'goal') {
-      // Arada kendi şakasına güler; süreli oyunda buna vakit yok
-      const laugh = this.on && g.mode !== 'sure' && this.rnd() < LAUGH;
-      return this.say(laugh ? [line, this.bag.draw('kahkaha')] : [line]);
+    if (!this.on) return;
+    const cue = resultCue(r, g, record);
+    if (r.flight.outcome !== 'goal') return this.rnd() < TEASE ? this.say([this.bag.draw(cue)]) : this.stop();
+    // Her gole konuşmaz: güzel golü kaçırmaz, sıradanlarda arada bir söze girer
+    if (!GREAT.includes(cue) && this.quiet < (cue === 'hedef' ? 1 : QUIET - 1)) {
+      this.quiet++;
+      return this.stop();
     }
+    this.quiet = 0;
     // Süreye karşı oyunda sonraki atış hemen gelir, nida ile şaka birlikte sığmaz
-    const shout = this.on ? this.bag.draw('nida') : '';
-    this.say(g.mode !== 'sure' ? [shout, line] : this.rnd() < 0.35 ? [shout] : [line]);
+    if (g.mode === 'sure') return this.say([this.bag.draw(this.rnd() < 0.35 ? 'nida' : cue)]);
+    this.say([this.bag.draw('nida'), this.bag.draw(cue)]);
   }
 
   /** Son sözün bitmesini bekler, sonra kapanışı yapar. */

@@ -43,7 +43,7 @@ body:is([data-drama], [data-phase='replay']) .bars::before, body:is([data-drama]
 .bar { position: absolute; top: var(--t); left: var(--l); right: var(--r); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; pointer-events: none; transition: opacity .2s; }
 .tally { position: relative; display: flex; align-items: center; gap: 10px; }
 .tally > b { font: 850 46px/1 var(--tall); font-variant-numeric: tabular-nums; text-shadow: 0 2px 14px #000a; }
-.mult { font: 850 24px/1 var(--tall); padding: 5px 9px 4px; border-radius: 7px; background: var(--volt); color: #10160a; }
+.mult { white-space: nowrap; font: 850 20px/1 var(--tall); padding: 5px 9px 4px; border-radius: 7px; background: var(--volt); color: #10160a; }
 .mult.fire { background: linear-gradient(100deg, #ff2f1a, #ffab2e); color: #240700; box-shadow: 0 0 26px #ff5a2a99; }
 .chase { position: absolute; top: 100%; left: 1px; font-size: 14px; font-weight: 650; white-space: nowrap; color: #dbe4f2; text-shadow: 0 1px 8px #000; }
 .chase.ahead { color: var(--volt); }
@@ -223,3 +223,12 @@ kbd { font: 700 13px var(--text); background: #ffffff1f; border-radius: 5px; pad
   .call { top: 11%; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+/* Dar ekranda çarpan ve rekor puanın altına iner; büyük puan duraklat düğmesini dışarı itmez */
+@media (max-width: 559px) {
+  .mult { position: absolute; top: calc(100% + 1px); left: 0; font-size: 17px; padding: 4px 8px 3px; }
+  .chase { top: calc(100% + 4px); left: 86px; }
+  .pips:not(.lives) { gap: 4px; }
+  .pips:not(.lives) li { width: 9px; height: 9px; }
+  .twist { top: calc(var(--t) + 82px); }
+}

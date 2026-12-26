@@ -64,6 +64,7 @@ export const MISSIONS: MissionSpec[] = [
   { id: 'direk1', text: 'Direkten gol at', goal: 1, xp: 220, count: has('direk') },
   { id: 'seri5', text: 'Üst üste 5 gol at', goal: 5, xp: 260, count: (_, s) => s, best: true },
   { id: 'altin2', text: 'Altın topla 2 gol at', goal: 2, xp: 200, count: (r) => Number(r.flight.setup.twist === 'gold') * goal(r) },
+  { id: 'carpan3', text: 'Çarpanı ×3 yap', goal: 3, xp: 220, count: (r) => r.score.mult, best: true },
   { id: 'puan8000', text: 'Bir oyunda 8.000 puan topla', goal: 8000, xp: 360, count: (_r, _s, t) => t, best: true },
 ];
 

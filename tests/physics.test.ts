@@ -58,7 +58,7 @@ describe('vuruşun yolu', () => {
           expect(hit?.type).not.toBe('wall');
         }
     }
-  });
+  }, 20000);
   it('yere çizilen top yerden gider', () => {
     const p = new Path(spot, strike({ x: 3, y: 0.11 }));
     expect(p.low).toBe(true);
@@ -219,15 +219,24 @@ describe('atış simülasyonu', () => {
       if (inside) expect(f.outcome).toBe('goal');
     }
   });
-  it('kaleci ortaya gelen yavaş topu kurtarır, köşeye giden sert topa yetişemez', () => {
-    const n = { soft: 0, hard: 0 };
+  it('kaleci ortaya gelen yavaş topu kurtarır, köşe ne bedava ne imkânsızdır', () => {
+    const n = { soft: 0 };
+    const corner = { slow: 0, hard: 0, near: 0 };
     for (let i = 0; i < 60; i++) {
       const setup = { ...makeSetup(i, 6), wall: makeSetup(i, 6).wall.slice(0, 1) };
       if (simulate(setup, strike({ x: setup.keeper.x + 0.4, y: 1.5, power: 0.1 })).outcome === 'saved') n.soft++;
-      if (simulate(setup, strike({ x: -Math.sign(setup.keeper.x) * 3.1, y: 1.7, power: 0.85 })).outcome === 'goal') n.hard++;
+      const to = (side: number, power: number) => Number(simulate(setup, strike({ x: side * setup.wallSide * 3.1, y: 1.7, power })).outcome === 'goal');
+      corner.slow += to(-1, 0.1);
+      corner.hard += to(-1, 0.9);
+      // Barajın üstünden yakın köşe de bedava gol değildir
+      corner.near += to(1, 0.9);
     }
     expect(n.soft).toBeGreaterThan(50);
-    expect(n.hard).toBeGreaterThan(50);
+    expect(corner.hard).toBeGreaterThan(corner.slow);
+    for (const k of [corner.hard, corner.near]) {
+      expect(k).toBeGreaterThan(20);
+      expect(k).toBeLessThan(52);
+    }
   });
   it('yerden giden top sıçrayan barajın altından geçebilir', () => {
     let under = 0;

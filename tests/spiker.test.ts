@@ -81,7 +81,7 @@ describe('spikerin sözleri', () => {
 });
 
 describe('spikerin sırası', () => {
-  const make = (on = true, luck = 0.9) => {
+  const make = (on = true, luck = 0.5) => {
     const said: string[][] = [];
     const seen: (string | null)[] = [];
     const s = new Spiker({ speak: (t) => (said.push(t), t.map(() => 2)), hush: () => {} }, (t) => seen.push(t), on, () => luck);
@@ -91,23 +91,30 @@ describe('spikerin sırası', () => {
     return { s, said, seen, run };
   };
 
-  it('golde önce bağırır, sonra şakasını yapar, altyazı ikisini izler', () => {
+  it('güzel golde önce bağırır, sonra şakasını yapar, altyazı ikisini izler', () => {
     const { s, said, seen, run } = make();
-    s.result(shot('goal'), game({ streak: 1 }), false);
+    s.result(shot('goal', { top: true }), game({ streak: 1 }), false);
     expect(LINES.nida).toContain(said[0]![0]);
-    expect(LINES.gol).toContain(said[0]![1]);
+    expect(LINES.doksan).toContain(said[0]![1]);
     run(4.1);
     expect(seen).toEqual([said[0]![0], said[0]![1], null]);
   });
 
-  it('kaçana arada güler, golde ve süreli oyunda gülmez', () => {
-    const { s, said } = make(true, 0.1);
+  it('her gole konuşmaz: sıradanın üçte birine, hedefin yarısına, güzel golün hepsine', () => {
+    const talk = (o: object, n = 12) => {
+      const { s, said } = make();
+      for (let i = 0; i < n; i++) s.result(shot('goal', o), game(), false);
+      return said.length;
+    };
+    expect(talk({})).toBe(4);
+    expect(talk({ bonus: ['hedef'] })).toBe(6);
+    expect(talk({ top: true })).toBe(12);
+  });
+
+  it('kaçana çoğu zaman takılır, her seferinde değil', () => {
+    const { s, said } = make(true, 0.9);
     s.result(shot('wall'), game(), false);
-    expect(LINES.kahkaha).toContain(said[0]![1]);
-    s.result(shot('wall'), game({ mode: 'sure' }), false);
-    expect(said[1]!.length).toBe(1);
-    s.result(shot('goal'), game(), false);
-    expect(LINES.kahkaha).not.toContain(said[2]![1]);
+    expect(said).toEqual([]);
   });
 
   it('yeni sonuç eski sözü keser, süren söz varken atış öncesi laf atılmaz', () => {

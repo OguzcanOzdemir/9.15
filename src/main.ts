@@ -5,7 +5,7 @@ import { daySeed, Game, type Mode } from './core/game';
 import { BALLS, fillMissions, levelOf, missionOf, trackMissions } from './core/progress';
 import { Spiker } from './core/spiker';
 import { load, save, today } from './core/storage';
-import { kmh } from './core/scoring';
+import { kmh, multFor } from './core/scoring';
 import { bindControls } from './input/controls';
 import { Assets } from './scene/assets';
 import { guessQuality } from './scene/quality';
@@ -103,7 +103,7 @@ async function boot(): Promise<void> {
   const settle = (): { record: boolean; best: number; gained: number } => {
     const best = saved.best[game.mode];
     if (!game.results.length) return { record: false, best, gained: 0 };
-    const gained = Math.round(game.total / 10);
+    const gained = Math.round(game.total / 5);
     saved.games++;
     saved.best[game.mode] = Math.max(best, game.total);
     addXp(gained);
@@ -114,7 +114,7 @@ async function boot(): Promise<void> {
   const game: Game = new Game({
     phase: (p) => hud.phase(p),
     setup: (s) => {
-      world.setSetup(s);
+      world.setSetup(s, multFor(game.chain + 1));
       hud.setup(s, game);
       spiker.setup(game);
       world.scoreboard(int(game.total), game.mode === 'gunluk' ? `PUAN · ${s.index + 1}/10` : `${s.index + 1}. FRİKİK`);
@@ -166,7 +166,7 @@ async function boot(): Promise<void> {
       if (s.record) sound.fanfare();
     },
   });
-  world.setSetup(game.setup);
+  world.setSetup(game.setup, multFor(1));
 
   const boxes = ['pauseBox', 'helpBox', 'ballsBox'].map((id) => $<HTMLDialogElement>(id));
   const [pauseBox, helpBox, ballsBox] = boxes as [HTMLDialogElement, HTMLDialogElement, HTMLDialogElement];

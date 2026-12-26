@@ -40,8 +40,12 @@ describe('kayıt', () => {
   it('açılmamış top seçili kalamaz, günlük rekor yalnızca o gün geçerlidir', () => {
     expect(repair({ xp: 0, ball: 'altin' }).ball).toBe('klasik');
     expect(repair({ xp: 99999, ball: 'altin' }).ball).toBe('altin');
-    expect(repair({ day: '2001-01-01', best: { gunluk: 900, sure: 50, on: 70 } }).best).toEqual({ sonsuz: 0, sure: 50, gunluk: 0 });
-    expect(repair({ day: today(), best: { gunluk: 900 } }).best.gunluk).toBe(900);
+    expect(repair({ day: '2001-01-01', rules: 3, best: { gunluk: 900, sure: 50, on: 70 } }).best).toEqual({ sonsuz: 0, sure: 50, gunluk: 0 });
+    expect(repair({ day: today(), rules: 3, best: { gunluk: 900 } }).best.gunluk).toBe(900);
+    // Eski puanlamanın rekoru taşınmaz, seviye ve top kalır
+    const old = repair({ xp: 99999, ball: 'altin', best: { sonsuz: 9000 } });
+    expect([old.best.sonsuz, old.xp, old.ball]).toEqual([0, 99999, 'altin']);
+    expect(repair(JSON.parse(JSON.stringify(repair({ rules: 3, best: { sonsuz: 80 } })))).best.sonsuz).toBe(80);
   });
   it('biten görev yeniden yüklenince yenisiyle değişir', () => {
     const m = MISSIONS[0]!;

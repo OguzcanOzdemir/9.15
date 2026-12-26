@@ -111,7 +111,8 @@ export class Keeper {
   constructor(setup: Setup, r: Rng) {
     this.home = setup.keeper;
     this.skill = setup.skill;
-    this.react = range(r, 0.26, 0.36) + 0.2 * (1 - setup.skill);
+    // Vuruşu topun değil, bacağın gelişinden okur
+    this.react = range(r, 0, 0.12) + 0.18 * (1 - setup.skill);
     shape(settle(this.home, 0), this.body.x);
   }
 
@@ -174,9 +175,9 @@ export class Keeper {
     // Ağırlık merkezi havada parabol çizer; gereken hız bacakların verebileceğinden fazlaysa kısa kalır
     const a = massCenter(shape(this.push(plan, 1)));
     const b = massCenter(shape(this.flight(plan, end, 1)));
-    const power = lerp(2.3, 3.9, skill);
+    const power = lerp(3.6, 6.4, skill);
     const vx = (b.x - a.x) / air;
-    const speed = Math.min(Math.abs(vx), power, 1.1 + push * lerp(9, 14, skill));
+    const speed = Math.min(Math.abs(vx), power, 1.1 + push * lerp(15, 25, skill));
     plan.v = v3(Math.sign(vx) * speed, clamp((b.y - a.y) / air + (GRAVITY * air) / 2, -1.6, 2.7), (b.z - a.z) / air);
   }
 

@@ -88,7 +88,8 @@ export function makeSetup(gameSeed: number, index: number, t = Math.min(1, index
     const s = (i - 0.55) * 0.5;
     return { x: cx + ax * s, z: cz + az * s, jump: jump && r() < 0.92, delay: range(r, 0, 0.08) };
   });
-  const keeper = { x: clamp(-wallSide * range(r, 0.1, 0.65) + (x / dist) * 0.7, -1.7, 1.7), z: range(r, 0.35, 0.8) };
+  // Ortaya yakın durur: açık köşe de barajın üstünden yakın köşe de bedava değildir
+  const keeper = { x: clamp(-wallSide * range(r, -0.25, 0.25) + (x / dist) * 0.7, -1.7, 1.7), z: range(r, 0.35, 0.8) };
   // Hedef hep kenarda durur ve oyun ilerledikçe küçülür
   const moving = twist === 'moving';
   const target = {
@@ -96,6 +97,6 @@ export function makeSetup(gameSeed: number, index: number, t = Math.min(1, index
     sway: moving ? 2.8 : 0, pace: lerp(1.3, 2.1, t),
   };
   const wind = twist === 'wind' ? (r() < 0.5 ? -1 : 1) * range(r, 7, lerp(10, 15, t)) : 0;
-  const skill = clamp(twist === 'boss' ? 0.55 + 0.6 * t : t * 0.9, 0, 1.15);
+  const skill = clamp(twist === 'boss' ? 0.8 + 0.4 * t : 0.35 + 0.6 * t, 0, 1.15);
   return { index, seed, twist, wind, skill, ball: { x, z }, distance: dist, view, wall, wallSide, keeper, target };
 }

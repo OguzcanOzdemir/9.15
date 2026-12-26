@@ -36,7 +36,7 @@ Direk, doksan, kalecinin parmak ucu ve kıl payı auta giden toplar kendiliğind
 
 | Mod | Kural |
 | --- | --- |
-| Oyna | Üç can, bitene kadar. Art arda beş gol bir can geri verir |
+| Oyna | Üç can, bitene kadar. Kaçırmadan vurulan her iki hedef bir can geri verir |
 | Süreye karşı | İki dakikada en çok puan. Saat hiç durmaz; sonuca dokunmak vakit kazandırır |
 | Günün maçı | O gün herkese aynı on frikik |
 
@@ -52,11 +52,11 @@ Direk, doksan, kalecinin parmak ucu ve kıl payı auta giden toplar kendiliğind
 
 ### Puanlama
 
-Gol 100 puandır, üstüne bonuslar eklenir ve toplam seri çarpanıyla çarpılır. Değerler `src/core/scoring.ts` içindedir.
+Gol 100 puandır, üstüne bonuslar eklenir ve toplam hedef çarpanıyla çarpılır. Değerler `src/core/scoring.ts` içindedir.
 
 | Bonus | Puan |
 | --- | --- |
-| Hedef | 150, gezen hedef 250 |
+| Hedef | 300, gezen hedef 500; üstüne çarpanı getirir |
 | Doksan (iki direğe de en çok 60 cm) | 200 |
 | Köşe | En fazla 70 |
 | Barajın altından | 250 |
@@ -64,7 +64,7 @@ Gol 100 puandır, üstüne bonuslar eklenir ve toplam seri çarpanıyla çarpıl
 | Kalecinin parmak ucundan | 75 |
 | Falso, 120 km/s üstü | 75'er |
 | Uzaklık, dar açı | En fazla 100 ve 80 |
-| Seri | Üst üste her golde çarpan 0,5 artar, en fazla 5 kat; üçüncü golde top alev alır |
+| Çarpan | Yalnızca hedefi vuran gole gelir: ×2, sonra kaçırmadan her isabette ×3, ×4, ×5. Hedefsiz gol çarpanı bozmaz, kaçan atış başa döndürür |
 | Altın top | 2 kat |
 
 Puanlar deneyime dönüşür. Seviye atladıkça yeni toplar açılır, üç görev hep açıktır (`src/core/progress.ts`). Rekorlar, seviye ve görevler yalnızca o cihazda saklanır.
@@ -120,7 +120,7 @@ Sahnede 1 birim 1 metredir.
 - Golden sonra kamera golcüye döner. On iki sevinç var, kimini takım birlikte yapar; hepsi görülmeden hiçbiri yinelenmez (`src/actors/party.ts`)
 - Açılışta yazı ne diyorsa statta o olur: ışıklar yanar, taraftar gelir, pankartlar açılır, takımlar çıkar. Dokununca geçilir (`src/scene/show.ts`)
 - Güzel gollerden sonra ağır çekim tekrar
-- Alaycı bir Türk spiker: barajı, rüzgârı, golü ve kaçanı 130'dan fazla sözle tiye alır, sözler altyazıyla da çıkar. Ne söyleyeceğini o an sahada olan belirler (`src/core/spiker.ts`), sözler `src/core/lines.json` dosyasındadır. Atış kaçınca arada kendi şakasına güler. Menüden susturulabilir
+- Alaycı bir Türk spiker: barajı, rüzgârı, golü ve kaçanı 130'dan fazla sözle tiye alır, sözler altyazıyla da çıkar. Ne söyleyeceğini o an sahada olan belirler (`src/core/spiker.ts`), sözler `src/core/lines.json` dosyasındadır. Her gole konuşmaz, güzel golleri kaçırmaz. Menüden susturulabilir
 - Vuruş, direk, file ve seyirci sesleri; seriyle hızlanan tribün davulu
 
 ### Performans hedefleri
@@ -170,7 +170,7 @@ tools/         Modelleri, klipleri, dokuları ve spikerin sesini üreten betikle
 
 `physics` klasörü Three.js'e bağımlı değildir. Böylece ayrı test edilir ve ileride online modda sunucuda da çalıştırılabilir.
 
-Spikere söz eklemek için `src/core/lines.json` dosyasına yaz, sonra `tools/build_spiker.py` ile sırayla `uret` (seslendir), `coz` (çıldırt: tribün uğultusunda hâlâ anlaşılan en uçuk hâl kalır) ve `paketle` adımlarını çalıştır; sesi olmayan söz testten geçmez.
+Spikere söz eklemek için `src/core/lines.json` dosyasına yaz, sonra `tools/build_spiker.py` ile seslendirip paketle; sesi olmayan söz testten geçmez.
 
 `tools/` yalnızca varlıkları yeniden üretmek için gerekir; oyunu çalıştırmak veya derlemek için kullanılmaz.
 

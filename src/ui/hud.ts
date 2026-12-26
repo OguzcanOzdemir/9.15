@@ -123,11 +123,9 @@ export class Hud {
       p.className = lives ? (i < game.lives ? '' : 'gone') : r ? (r.flight.outcome === 'goal' ? 'goal' : 'miss') : i === game.index ? 'now' : '';
     });
     const m = $('mult');
-    // Sıradaki golün çarpanı gösterilir
-    const next = multFor(game.streak + 1);
-    m.hidden = game.streak < 1;
-    m.textContent = `×${dec(next)}`;
-    m.classList.toggle('fire', game.streak >= FIRE);
+    // Sıradaki isabetin getireceği çarpan gösterilir
+    m.textContent = `Hedefe ×${multFor(game.chain + 1)}`;
+    m.classList.toggle('fire', game.chain > 0);
   }
 
   /** Dönen sayı: bu atışta kaç bonus sesi çalınacağı */
@@ -139,7 +137,7 @@ export class Hud {
     c.className = `call${goal ? ' goal' : ''}${game.streak >= FIRE ? ' fire' : ''}`;
     if (f.outcome === 'goal') {
       const has = (id: string) => s.bonuses.some((b) => b.id === id);
-      $('callTitle').textContent = r.topCorner ? 'Doksan!' : has('alt') ? 'Alttan!' : has('hedef') ? 'Tam isabet!' : game.streak >= FIRE ? 'Alev alev!' : 'Gol!';
+      $('callTitle').textContent = has('hedef') ? 'Tam isabet!' : r.topCorner ? 'Doksan!' : has('alt') ? 'Alttan!' : game.streak >= FIRE ? 'Alev alev!' : 'Gol!';
       $('callSub').textContent = `${kmh(f)} km/s, ${dec(f.setup.distance)} metreden`;
     } else {
       $('callTitle').textContent = missCall(f.outcome, f.crossing);
@@ -147,7 +145,7 @@ export class Hud {
     }
     const rows: [string, string, boolean][] = s.bonuses.map((b) => [BONUS[b.id], `+${int(b.points)}`, false]);
     if (s.gold) rows.push(['Altın top', '×2', true]);
-    if (s.mult > 1) rows.push([`${game.streak} gollük seri`, `×${dec(s.mult)}`, true]);
+    if (s.mult > 1) rows.push([game.chain > 1 ? `${game.chain}. isabet` : 'Hedef çarpanı', `×${s.mult}`, true]);
     if (r.life) rows.push(['Can', '+1', true]);
     $('callRows').replaceChildren(
       ...rows.map(([a, b, hot], i) => {

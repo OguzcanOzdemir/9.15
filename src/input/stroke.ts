@@ -42,8 +42,9 @@ export function powerOf(pts: Point[], now: number, height: number): number {
   return clamp((speed - CALM) / (HARD - CALM), 0, 1);
 }
 
-/** Direğin ve üst direğin az dışına giden vuruşu biraz içeri çeker. */
-const ease = (v: number, edge: number): number => (v <= edge ? v : edge + Math.max(0, v - edge - 0.3));
+/** Kıl payı dışarı giden vuruş bu kadar içeri çekilir, m; fazlası oyunu kolaylaştırır */
+const HELP = 0.12;
+const ease = (v: number, edge: number): number => (v <= edge ? v : edge + Math.max(0, v - edge - HELP));
 
 /** Çizginin, iki ucunu birleştiren doğrudan f oranındaki sapması, piksel; + sağ */
 function deviation(pts: Point[], f: number): number {

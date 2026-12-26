@@ -30,7 +30,7 @@ export function advice(o: Exclude<Outcome, 'goal'>, power: number, low: boolean)
 }
 
 export const BONUS: Record<BonusId, string> = {
-  hedef: 'Tam hedef', doksan: 'Doksan', kose: 'Köşe', alt: 'Baraj altı', direk: 'Direkten içeri', parmak: 'Parmak ucundan', sert: 'Sert vuruş', falso: 'Falso', uzak: 'Uzak', aci: 'Dar açı',
+  hedef: 'Hedef', doksan: 'Doksan', kose: 'Köşe', alt: 'Baraj altı', direk: 'Direkten içeri', parmak: 'Parmak ucundan', sert: 'Sert vuruş', falso: 'Falso', uzak: 'Uzak', aci: 'Dar açı',
 };
 
 const ICON = {
@@ -45,7 +45,7 @@ const ICON = {
 export function twistBadge(s: Setup): { icon: string; text: string; color: string } | null {
   switch (s.twist) {
     case 'wind': return { icon: ICON.wind, text: `Rüzgâr ${s.wind > 0 ? 'sağa' : 'sola'} esiyor, ${dec(Math.abs(s.wind))} m/s`, color: '#29d3ff' };
-    case 'moving': return { icon: ICON.moving, text: 'Gezen hedef, 250 puan', color: '#29d3ff' };
+    case 'moving': return { icon: ICON.moving, text: 'Gezen hedef, 500 puan', color: '#29d3ff' };
     case 'gold': return { icon: ICON.gold, text: 'Altın top, puan iki kat', color: '#ffd166' };
     case 'boss': return { icon: ICON.boss, text: 'Usta kaleci', color: '#ff5a2a' };
     case 'mega': return { icon: ICON.mega, text: 'Altı kişilik baraj', color: '#ff5a2a' };

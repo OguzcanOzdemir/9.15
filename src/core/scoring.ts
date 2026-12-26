@@ -13,7 +13,7 @@ export interface Bonus {
 export interface Score {
   base: number;
   bonuses: Bonus[];
-  /** Seri çarpanı, 1'den başlar */
+  /** Hedef çarpanı; hedefi tutmayan golde 1 */
   mult: number;
   /** Altın top iki kat sayılır */
   gold: boolean;
@@ -29,8 +29,8 @@ const CURL = 1.1;
 
 const round5 = (x: number) => Math.round(x / 5) * 5;
 export const kmh = (f: Pick<Flight, 'launchSpeed'>): number => Math.round(f.launchSpeed * 3.6);
-/** Üst üste her gol çarpanı yarım artırır, en fazla 5 kat */
-export const multFor = (streak: number): number => Math.min(5, 1 + 0.5 * Math.max(0, streak - 1));
+/** Kaçırmadan kaçıncı hedef isabeti olduğuna göre çarpan: 2, 3, 4, en fazla 5 kat */
+export const multFor = (hits: number): number => Math.min(5, 1 + hits);
 
 /** Köşeye yakınlık 0..1; doksan alt köşeden değerlidir. */
 export function cornerness(x: number, y: number): number {
@@ -54,12 +54,13 @@ export function hitsTarget(f: Pick<Flight, 'setup' | 'crossing' | 'age'>): boole
   return Math.hypot(f.crossing.x - g.x, f.crossing.y - g.y) < g.r + BALL_R;
 }
 
-/** streak: bu gol dahil üst üste gol sayısı */
-export function scoreGoal(f: Flight, streak: number): Score {
+/** chain: araya kaçan atış girmeden bundan önce vurulan hedef sayısı */
+export function scoreGoal(f: Flight, chain: number): Score {
   const bonuses: Bonus[] = [];
   const add = (id: BonusId, points: number) => points > 0 && bonuses.push({ id, points });
   const c = f.crossing;
-  if (hitsTarget(f)) add('hedef', f.setup.twist === 'moving' ? 250 : 150);
+  const hit = hitsTarget(f);
+  if (hit) add('hedef', f.setup.twist === 'moving' ? 500 : 300);
   if (c && isTopCorner(c.x, c.y)) add('doksan', 200);
   else if (c) add('kose', round5(100 * clamp(cornerness(c.x, c.y) - 0.3, 0, 1)));
   if (f.under) add('alt', 250);
@@ -70,7 +71,7 @@ export function scoreGoal(f: Flight, streak: number): Score {
   add('uzak', round5(clamp((f.setup.distance - 20) * 10, 0, 100)));
   // Kaleyi 20 dereceden geniş gören yerler ek puan vermez
   add('aci', round5(clamp((20 - (f.setup.view * 180) / Math.PI) * 8, 0, 80)));
-  const mult = multFor(streak);
+  const mult = hit ? multFor(chain + 1) : 1;
   const gold = f.setup.twist === 'gold';
   return { base: 100, bonuses, mult, gold, total: round5(bonuses.reduce((a, b) => a + b.points, 100) * mult * (gold ? 2 : 1)) };
 }

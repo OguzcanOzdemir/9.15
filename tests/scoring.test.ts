@@ -6,12 +6,14 @@ import type { Flight } from '../src/physics/simulate';
 const at = (x: number, z: number): Setup => ({ ...makeSetup(1, 0), ball: { x, z }, distance: Math.hypot(x, z), view: viewAngle(x, z) });
 const goal = (o: Partial<Flight> = {}): Flight =>
   ({ setup: at(0, 18), crossing: { x: 0, y: 1.2, t: 1 }, events: [], decided: 1, under: false, tip: { gap: 9, t: 0 }, age: 0, launchSpeed: 25, strike: { sag: 0 }, ...o }) as Flight;
-const ids = (f: Flight): BonusId[] => scoreGoal(f, 1).bonuses.map((b) => b.id);
+/** Hedefin tam ortasından gol */
+const bull = (): Flight => { const s = at(0, 18); return goal({ setup: { ...s, target: { ...s.target, sway: 0 } }, crossing: { x: s.target.x, y: s.target.y, t: 1 } as Flight['crossing'] }); };
+const ids = (f: Flight): BonusId[] => scoreGoal(f, 0).bonuses.map((b) => b.id);
 
 describe('puanlama', () => {
-  it('düz gol 100 puandır', () => expect(scoreGoal(goal(), 1).total).toBe(100));
+  it('düz gol 100 puandır', () => expect(scoreGoal(goal(), 0).total).toBe(100));
   it('uzaklık ve dar açı daha çok puan getirir', () => {
-    expect(scoreGoal(goal({ setup: at(0, 28) }), 1).total).toBeGreaterThan(scoreGoal(goal({ setup: at(0, 22) }), 1).total);
+    expect(scoreGoal(goal({ setup: at(0, 28) }), 0).total).toBeGreaterThan(scoreGoal(goal({ setup: at(0, 22) }), 0).total);
     expect(ids(goal({ setup: at(16, 17) }))).toContain('aci');
   });
   it('doksan > alt köşe > orta', () => {
@@ -30,9 +32,13 @@ describe('puanlama', () => {
     expect(ids(goal({ events: [post] }))).toContain('direk');
     expect(ids(goal({ events: [{ ...post, t: 1.4 }] }))).not.toContain('direk');
   });
-  it('seri çarpanı artar ve 5 katta durur, altın top ikiye katlar', () => {
-    expect([1, 2, 3, 9, 50].map(multFor)).toEqual([1, 1.5, 2, 5, 5]);
-    expect(scoreGoal(goal({ setup: { ...at(0, 18), twist: 'gold' } }), 1).total).toBe(200);
+  it('çarpan yalnızca hedef vurulunca gelir ve 5 katta durur, altın top ikiye katlar', () => {
+    expect([1, 2, 3, 4, 50].map(multFor)).toEqual([2, 3, 4, 5, 5]);
+    expect(scoreGoal(goal(), 3).mult).toBe(1);
+    expect(scoreGoal(bull(), 0).mult).toBe(2);
+    expect(scoreGoal(bull(), 3).mult).toBe(5);
+    expect(scoreGoal(bull(), 0).total).toBeGreaterThan(5 * scoreGoal(goal(), 0).total);
+    expect(scoreGoal(goal({ setup: { ...at(0, 18), twist: 'gold' } }), 0).total).toBe(200);
   });
   it('gezen hedefte topun geçtiği andaki yer sayılır', () => {
     let setup = makeSetup(3, 4);
