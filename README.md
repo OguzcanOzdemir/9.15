@@ -159,7 +159,7 @@ Kurulum:
 
 1. Supabase projesinde **Authentication → Sign In / Providers → Allow anonymous sign-ins** açılır.
 2. `supabase/migrations` içindeki SQL çalıştırılır.
-3. `npm run sunucu` işlevi paketler, `npx supabase functions deploy finish` yayınlar.
+3. `npm run sunucu` işlevi `supabase/functions/finish/index.js` dosyasına paketler, `npx supabase functions deploy finish` yayınlar. Paket de repoda durur; yayındaki işlev onu belli bir commit'ten yükler.
 4. Projenin adresi ve herkese açık (publishable) anahtarı `.env` dosyasına yazılır. Gizli (secret) anahtar repoya hiç girmez.
 
 Bir vuruşun sonucunu değiştiren her düzenlemede `src/core/judge.ts` içindeki `ENGINE` artırılır ve işlev yeniden yayınlanır; unutulursa test uyarır.
