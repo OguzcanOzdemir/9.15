@@ -4,7 +4,9 @@
     "Zemin müsait, hava müsait. Bakalım bizimki müsait mi?",
     "Kaleci ısındı, çekirdekler çitlendi. Hadi bakalım!",
     "Daha kadroları saymadım, adam topun başına geçti!",
-    "Stat tıklım tıklım! Kaynanalar bile gelmiş!"
+    "Stat tıklım tıklım! Kaynanalar bile gelmiş!",
+    "Şu zemine bak! Niğde'nin patates tarlası gibi!",
+    "Stat dolu! Edirne'den Hakkâri'ye herkes burada!"
   ],
   "basla_sure": [
     "İki dakikan var! Yumurta bile rafadan olmaz!",
@@ -16,7 +18,8 @@
     "Şu baraja bak, sabah metrobüsü gibi sıkışmışlar!",
     "Barajdakiler kol kola girmiş, halay başı kim?",
     "Atatürk Barajı, Keban Barajı, bir de bu baraj!",
-    "Baraj kuruldu! Tapusunu da çıkarsınlar bari!"
+    "Baraj kuruldu! Tapusunu da çıkarsınlar bari!",
+    "Baraj Diyarbakır surları gibi! Geçene aşk olsun!"
   ],
   "dev_baraj": [
     "Altı kişilik baraj! Minibüs dolmuş, şoför nerede?",
@@ -25,25 +28,30 @@
   "uzak": [
     "Buradan kaleye dolmuş kalkıyor, iki kişi eksik!",
     "Kaleye gitmek için aktarma lazım sayın seyirciler!",
-    "O kadar uzak ki kaleci bizi dürbünle izliyor!"
+    "O kadar uzak ki kaleci bizi dürbünle izliyor!",
+    "Buradan kaleye gitmek, Edirne'den Kars'a gitmek gibi!"
   ],
   "yakin": [
     "Buradan bunu babaannem terlikle atar!",
     "Buradan da kaçırırsan eve yürüyerek dönersin!",
-    "Bu da kaçar mı? Kaçarsa ben bu işi bırakırım!"
+    "Bu da kaçar mı? Kaçarsa ben bu işi bırakırım!",
+    "Kale burnunun dibinde! Eskişehir'de Porsuk'u geçmekten kolay!"
   ],
   "aci": [
     "Açı yok, açı! Geometri öğretmenim görse ağlardı!",
-    "Bu açıdan kaleyi bulmak için falcıya gitmek lazım!"
+    "Bu açıdan kaleyi bulmak için falcıya gitmek lazım!",
+    "Bu açı Safranbolu sokağı gibi, daracık!"
   ],
   "ruzgar": [
     "Öyle bir rüzgâr var ki balkondaki çamaşırlar stada indi!",
     "Lodos var lodos! Kalecinin peruğu tribünde!",
-    "Rüzgâr var! Topu sıkı giydirin, üşütmesin!"
+    "Rüzgâr var! Topu sıkı giydirin, üşütmesin!",
+    "Bu rüzgâr İzmir'in imbatı! Yanına bir de gevrek ver!"
   ],
   "gezen": [
     "Hedef yerinde durmuyor, düğünde çocuk gibi!",
-    "Hedef gezmeye çıkmış, akşama gelir!"
+    "Hedef gezmeye çıkmış, akşama gelir!",
+    "Hedef Tuz Gölü'ndeki flamingo gibi, yerinde durmuyor!"
   ],
   "altin": [
     "Altın top bu! Düğünde taksan gelin ağlar!",
@@ -62,7 +70,9 @@
     "Vur artık be kardeşim, son otobüs kaçacak!",
     "Topla bakışıyorlar sayın seyirciler. Nikâh ne zaman?",
     "Bu kadar düşünmeyi üniversite sınavında yapsaydın!",
-    "Top küstü, eve gidiyor, haberin olsun!"
+    "Top küstü, eve gidiyor, haberin olsun!",
+    "Rize'nin çayı demlendi, sen hâlâ vuracaksın!",
+    "Kars'ın kaşarı bile bu kadar beklemez, vur artık!"
   ],
   "hazir": [
     "Topun başında! Mahalledeki camcının en sevdiği isim!",
@@ -72,6 +82,13 @@
     "Hadi aslanım! Annen izliyor, rezil etme bizi!",
     "Bu gol olursa lahmacunlar benden!",
     "Bunu ben gözüm kapalı atarım diyordu. Görelim!"
+  ],
+  "memleket": [
+    "Zemin Niğde'nin patates tarlası gibi! Toptan önce patates çıkacak!",
+    "Tokat'tan, Muğla'dan, Artvin'den selam var! Vur da sevinsinler!",
+    "Köyden aradılar! Traktörü bırakmışlar, bizi izliyorlar!",
+    "Bir gol at, Giresun'dan bir çuval fındık benden!",
+    "Atarsan Malatya'dan kayısı, atamazsan kendi cebinden!"
   ],
   "seride": [
     "Ayağı ısındı! Üstünde yumurta kırılır!",
@@ -91,28 +108,37 @@
     "Tapusuyla, anahtarıyla teslim!",
     "Ayağına sağlık usta! Üstü kalsın!",
     "Fileleri havalandırdı, bütün mahalle serinledi!",
-    "Kaleci bakakaldı, müzede heykel gibi!"
+    "Kaleci bakakaldı, müzede heykel gibi!",
+    "Maraş dondurması gibi! Kaleci uzandı, uzandı, alamadı!",
+    "Antep baklavası gibi gol! Kat kat, çıtır çıtır!",
+    "Mersin tantunisi gibi gol! Üstüne de limon sık!",
+    "Afyon kaymağı gibi aktı, ağlarla buluştu!",
+    "Denizli horozu öttü, golün müjdesi geldi!"
   ],
   "doksan": [
     "Örümcek ağını aldı, bayram temizliği yaptı!",
     "Çatala astı! Palto mu bu, top mu?",
     "Tam doksan! Örümcek ev sahibini mahkemeye veriyor!",
     "Doksandan girdi! Kuş yuvasını bozdun be vicdansız!",
-    "Şapka çıkarın, şapka! Şapkası olmayan satın alsın!"
+    "Şapka çıkarın, şapka! Şapkası olmayan satın alsın!",
+    "Isparta halısını doksana serdi! İlmek ilmek!"
   ],
   "alt": [
     "Barajın altından! Bodrum katından giriş yaptı!",
     "Kapının altından fatura atar gibi attı!",
-    "Baraj zıpladı, top alttan geçti! Metro mübarek!"
+    "Baraj zıpladı, top alttan geçti! Metro mübarek!",
+    "Alttan geçti! Derinkuyu yeraltı şehrinden yol bulmuş!"
   ],
   "direk_gol": [
     "Direğe çarptı girdi! Önce kapıyı çaldı, sonra buyurdu!",
-    "Direk dedi ki, buyur geç kardeşim!"
+    "Direk dedi ki, buyur geç kardeşim!",
+    "Çorum leblebisi gibi direkten sekti, girdi!"
   ],
   "sert": [
     "Ne vurdun be! Topun sahibi şikâyetçi olacak!",
     "Radardan ceza gelecek! Hem de tebligatla!",
-    "Öyle bir vurdu ki topun ömrü kısaldı!"
+    "Öyle bir vurdu ki topun ömrü kısaldı!",
+    "Adana'nın acılısı gibi vurdu! Kaleden duman çıktı!"
   ],
   "hedef": [
     "Tam isabet! Lunaparkta büyük ayıyı kaptı!",
@@ -122,7 +148,8 @@
     "Bir daha attı! Kaleci istifa dilekçesini yazıyor!",
     "Yine attı! Bu maçın faturası kalecinin adına!",
     "Durdurun bunu! Yangın var, itfaiye nerede?",
-    "Peş peşe atıyor! Fırından ekmek çıkar gibi!"
+    "Peş peşe atıyor! Fırından ekmek çıkar gibi!",
+    "Aydın inciri gibi golleri ipe diziyor!"
   ],
   "can": ["Bir can geldi! Bakkaldan para üstü gibi!"],
   "kurtardi": [
@@ -130,11 +157,14 @@
     "Kaleci uçtu! Biletini bile kesmediler!",
     "Kurtardı! Adam kaleci değil, ahtapot!",
     "Kaleciye pas attı! Aynı takımdalar mı acaba?",
-    "Kurtardı! Kendi evinin kapısını böyle korumaz!"
+    "Kurtardı! Kendi evinin kapısını böyle korumaz!",
+    "Kaleci topa Adana dürümü gibi sarıldı, bırakmıyor!",
+    "Kaleci topu Amasya elması gibi daldan topladı!"
   ],
   "yavas": [
     "Bu şutla mı? Kaleci araya bir çay sıkıştırdı!",
-    "Top kaleye yürüyerek gitti, yolda simit aldı!"
+    "Top kaleye yürüyerek gitti, yolda simit aldı!",
+    "Erzurum'un cağ kebabı bile bundan hızlı döner!"
   ],
   "barajda": [
     "Baraja çarptı! Keban Barajı izin vermiyor!",
@@ -142,20 +172,24 @@
     "Baraja vurdu! Adamın suçu neydi be?",
     "Barajda kaldı! Elektrik üretiyoruz sayın seyirciler!",
     "Baraj tuttu! Kapaklar kapalı, su yok!",
-    "Barajdakinin kulağı çınlıyor, hem de harbiden!"
+    "Barajdakinin kulağı çınlıyor, hem de harbiden!",
+    "Baraja takıldı! Bolu Dağı gibi, geçit vermiyor!"
   ],
   "ustten": [
     "Astronotu vurdu! Uzay istasyonu şikâyetçi!",
     "Top stattan çıktı! Otoparkta bir araba alarm veriyor!",
     "Havaya dikti! Top inene kadar mevsim değişir!",
     "Tribüne gönderdi! Amcanın biri topu eve götürüyor!",
-    "Üstten gitti! Karga sürüsü yön değiştirdi!"
+    "Üstten gitti! Karga sürüsü yön değiştirdi!",
+    "Top Kapadokya'da balonlara karıştı, el sallıyor!"
   ],
   "yandan": [
     "Auta gitti! Kale orada değil, öbür tarafta!",
     "Dışarı! Korner direği kendini zor kurtardı!",
     "Yandan gitti! Navigasyon rotayı yeniden hesaplıyor!",
-    "Dışarı! Kaleci zahmet edip bakmadı bile!"
+    "Dışarı! Kaleci zahmet edip bakmadı bile!",
+    "Kale Konya Ovası kadar geniş, sen yine dışarı attın!",
+    "Top Van kahvaltısına gitti! İki saatten önce dönmez!"
   ],
   "kacti": [
     "Bunu Ezel'in kör annesi Meliha bile atardı be oğlum!",
@@ -165,12 +199,14 @@
     "Vay anasını, bu da kaçtı sayın seyirciler!",
     "Ramiz Dayı bile buna söyleyecek söz bulamaz!",
     "Bunu kaçıran, anahtarı da evde unutur!",
-    "Sen en iyisi masa tenisine yazıl!"
+    "Sen en iyisi masa tenisine yazıl!",
+    "Kırşehir Kaman'ın cevizinden hiç yemedin mi? Zekâyı artırır!"
   ],
   "kil_payi": [
     "Kıl payı! Berber bile bu kadar ince almaz!",
     "Az daha giriyordu! Ama az dahaya puan yok!",
-    "Direği yalayıp geçti! Tadı nasılmış bakalım?"
+    "Direği yalayıp geçti! Tadı nasılmış bakalım?",
+    "Kıl payı! Kayseri mantısı kadar küçük farkla kaçtı!"
   ],
   "direk": [
     "Direk! Kalecinin en iyi arkadaşı!",
@@ -179,7 +215,8 @@
   ],
   "kisa": [
     "Top kaleye varamadı, yolda mola verdi!",
-    "Topun benzini bitti sayın seyirciler!"
+    "Topun benzini bitti sayın seyirciler!",
+    "Topu Diyarbakır karpuzu sandı, kaldıramadı!"
   ],
   "bozuldu": [
     "Seri bitti! Büyü bozuldu, araba kabak oldu!",
@@ -188,15 +225,19 @@
   "yine_kacti": [
     "Yine kaçtı! Kaleci uyuyakalacak, yazık!",
     "Bir daha kaçtı! Kramponları ters mi giydin?",
-    "Yine olmadı! Kaleyi biraz büyütelim mi?"
+    "Yine olmadı! Kaleyi biraz büyütelim mi?",
+    "Yine kaçtı! Git biraz Kaman cevizi ye, zekâya iyi gelir!",
+    "Yine olmadı! Bir tepsi Hatay künefesi yesek düzelir mi?"
   ],
   "bitti": [
     "Maç bitti! Kramponlar duvara, ayaklar leğene!",
     "Olsun çocuklar, önümüzdeki maçlara bakacağız!",
-    "Maç bitti! Meliha Teyze soyunma odasında ısınıyor!"
+    "Maç bitti! Meliha Teyze soyunma odasında ısınıyor!",
+    "Maç bitti! Urfa'da çiğ köfte yoğruluyor, herkes davetli!"
   ],
   "rekor": [
     "Yeni rekor! Heykelini dikin, güvercinler beklesin!",
-    "Rekor kırdı! Muhtarlıktan plaket geliyor!"
+    "Rekor kırdı! Muhtarlıktan plaket geliyor!",
+    "Yeni rekor! Ağrı Dağı'nın tepesine bayrağı dikti!"
   ]
 }

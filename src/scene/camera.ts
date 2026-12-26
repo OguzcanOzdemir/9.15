@@ -7,6 +7,7 @@ import type { Flight } from '../physics/simulate';
 import { clamp, lerp, smooth } from '../physics/vec';
 import type { PartyCam } from '../actors/party';
 import { SHOW_END, STEPS } from './show';
+import type { Closeup } from './world';
 
 const deg = Math.PI / 180;
 const tmp = new Vector3();
@@ -27,7 +28,17 @@ export interface Shot {
   star: { x: number; z: number; yaw: number; s: number; cam: PartyCam } | null;
   /** Açılış gösterisinin saniyesi */
   intro: number | null;
+  /** Soyunma odası: bakılan yer, oyuncunun yönü ve parmakla döndürülen açı */
+  closeup: { at: Closeup; spin: number; x: number; z: number; yaw: number } | null;
 }
+
+/** Soyunma odasında bakış yüksekliği, uzaklık ve oyuncunun arkasından sayılan açı */
+const CLOSE: Record<Closeup, { y: number; eye: number; far: number; a: number }> = {
+  sirt: { y: 1.04, eye: 1.35, far: 3.3, a: -0.35 },
+  yuz: { y: 1.6, eye: 1.62, far: 1.25, a: Math.PI - 0.45 },
+  ayak: { y: 0.16, eye: 0.42, far: 1.35, a: Math.PI * 0.62 },
+  top: { y: 0.11, eye: 0.3, far: 0.95, a: 0.4 },
+};
 
 /** Yayın kamerası: nişan, kaleye süzülen uçuş, kıl payı yakın plan, gol, tekrar ve menü açıları */
 export class CameraRig {
@@ -40,6 +51,8 @@ export class CameraRig {
   private punch = 0;
   private onStar = false;
   private low = false;
+  /** Soyunma odası açıkken ekranın boyu */
+  private near = '';
 
   constructor(private readonly cam: PerspectiveCamera, private readonly calm: boolean) {}
 
@@ -81,7 +94,25 @@ export class CameraRig {
       this.onStar = !!star;
       this.cut = true;
     }
-    if (star) {
+    const size = s.closeup ? `${innerWidth}x${innerHeight}` : '';
+    if (size !== this.near) {
+      this.near = size;
+      this.cut = true;
+      // Oyuncu, altta (yatayda sağda) duran listenin dışında kalan yere ortalanır
+      const [w, h] = [innerWidth, innerHeight];
+      if (this.near) this.cam.setViewOffset(w, h, tall || aspect < 1 ? 0 : w * 0.2, tall || aspect < 1 ? h * 0.25 : 0, w, h);
+      else this.cam.clearViewOffset();
+    }
+    if (s.closeup) {
+      const c = s.closeup;
+      const v = CLOSE[c.at];
+      const a = c.yaw + Math.PI + v.a + c.spin;
+      const far = v.far * (tall ? 1.25 : 1);
+      p.set(c.x + Math.sin(a) * far, v.eye, c.z + Math.cos(a) * far);
+      l.set(c.x, v.y, c.z);
+      fov = tall ? 58 : 44;
+      rate = 9;
+    } else if (star) {
       // Sevinç: her hareketin kendi açısı var; yazılar üstte kalsın diye oyuncu alta yakın durur
       const { cam } = star;
       const a = star.yaw + (cam.a + cam.orbit * star.s) * Math.sign(Math.sin(star.yaw) || 1);

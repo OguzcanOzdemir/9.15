@@ -1,11 +1,4 @@
-import type { Kit } from './kit';
-
-type Outfit = Omit<Kit, 'number'>;
-
-/** Oyuncunun takımı: beyaz gövde, lacivert kol, altın şerit */
-export const HOME: Outfit = {
-  shirt: '#f3f5fa', trim: '#e0ab2b', shorts: '#13225a', socks: '#f3f5fa', boots: '#e0ab2b', ink: '#13225a', pattern: 'pinstripes', accent: '#d3dbea', sleeve: '#13225a', sponsor: '9.15',
-};
+import type { Outfit } from './kit';
 
 /** Rakipler sırayla gelir: her biri beş atış kalır. fans: deplasman tribününün rengi */
 export const RIVALS: { team: Outfit; keeper: Outfit; fans: string }[] = [
@@ -35,3 +28,14 @@ export const RIVALS: { team: Outfit; keeper: Outfit; fans: string }[] = [
     fans: '#ff2f45',
   },
 ];
+
+const rgb = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+
+/** Formalar karışacak kadar yakın renkte mi */
+export const clash = (a: Outfit, b: Outfit): boolean => {
+  const [p, q] = [rgb(a.shirt), rgb(b.shirt)];
+  return Math.hypot(...p.map((x, i) => x - q[i]!)) < 105;
+};
+
+/** Bu formayla karşılaşılabilecek rakipler, sırayla */
+export const rivalsFor = (home: Outfit): number[] => RIVALS.flatMap((r, i) => (clash(home, r.team) ? [] : [i]));

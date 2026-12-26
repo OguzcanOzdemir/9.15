@@ -34,6 +34,16 @@ if (FLAG !== '--yalniz-model') {
   await tex('skin-dark', sk + 'darkskinned_male_diffuse.png', 2048);
   await tex('eye', `${MH}/eyes/materials/brown_eye.png`, 256);
   for (const h of ['short01', 'short02', 'short04']) await tex(`hair-${h}`, `${AS}/hair/${h}/${h}_diffuse.png`, 1024);
+  // Seçilebilen saçlar: oyun bunları boyadığı için renksiz ve aynı parlaklıkta hazırlanır
+  for (const [h, f] of [['short03', 'short03'], ['afro01', 'afro'], ['bob02', 'bob02'], ['ponytail01', 'ponytail01']]) {
+    const { data, info } = await sharp(`${AS}/hair/${h}/${f}_diffuse.png`).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const lum = (o) => 0.3 * data[o] + 0.59 * data[o + 1] + 0.11 * data[o + 2];
+    let sum = 0;
+    let n = 0;
+    for (let o = 0; o < data.length; o += 4) if (data[o + 3] > 128) (sum += lum(o)), n++;
+    for (let o = 0; o < data.length; o += 4) data[o] = data[o + 1] = data[o + 2] = Math.min(255, (lum(o) * 128 * n) / sum);
+    await tex(`hair-${h}`, sharp(data, { raw: info }), 512);
+  }
   for (const b of ['001', '006']) await tex(`brow-${b}`, `${AS}/eyebrows/eyebrow${b}/eyebrow${b}.png`, 256);
   await tex('grass', `${GRASS}/Grass004/Grass004_1K-JPG_Color.jpg`, 1024);
   await tex('grass-normal', `${GRASS}/Grass004/Grass004_1K-JPG_NormalGL.jpg`, 1024, { linear: true, normal: true });

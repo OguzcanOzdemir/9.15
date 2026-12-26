@@ -48,7 +48,7 @@ describe('spikerin sözleri', () => {
     expect(setupCue(game({ index: 0 }))).toBe('basla');
     expect(setupCue(game({ index: 0, mode: 'sure' }))).toBe('basla_sure');
     const calm = all((r) => setupCue(game(), r));
-    expect(calm).toEqual(new Set([null, 'baraj', 'hazir']));
+    expect(calm).toEqual(new Set([null, 'baraj', 'hazir', 'memleket']));
     expect(all((r) => setupCue(game({ setup: setup({ twist: 'wind' }) }), r)).has('ruzgar')).toBe(true);
     expect(all((r) => setupCue(game({ lives: 1 }), r)).has('son_can')).toBe(true);
     expect(all((r) => setupCue(game({ mode: 'gunluk', lives: 1 }), r)).has('son_can')).toBe(false);

@@ -122,7 +122,8 @@ Sahnede 1 birim 1 metredir.
 - Golden sonra kamera golcüye döner. On iki sevinç var, kimini takım birlikte yapar; hepsi görülmeden hiçbiri yinelenmez (`src/actors/party.ts`)
 - Açılışta yazı ne diyorsa statta o olur: ışıklar yanar, taraftar gelir, pankartlar açılır, takımlar çıkar. Dokununca geçilir (`src/scene/show.ts`)
 - Güzel gollerden sonra ağır çekim tekrar
-- Alaycı bir Türk spiker: barajı, rüzgârı, golü ve kaçanı 130'dan fazla sözle tiye alır, sözler altyazıyla da çıkar. Ne söyleyeceğini o an sahada olan belirler (`src/core/spiker.ts`), sözler `src/core/lines.json` dosyasındadır. Her gole konuşmaz, güzel golleri kaçırmaz. Menüden susturulabilir
+- Alaycı bir Türk spiker: barajı, rüzgârı, golü ve kaçanı 170'ten fazla sözle tiye alır, sözler altyazıyla da çıkar. Memleket şakaları da yapar: Niğde'nin patatesi, Kaman'ın cevizi, Maraş'ın dondurması Ne söyleyeceğini o an sahada olan belirler (`src/core/spiker.ts`), sözler `src/core/lines.json` dosyasındadır. Her gole konuşmaz, güzel golleri kaçırmaz. Menüden susturulabilir
+- Oyuncum: Seviye atladıkça açılan formalar, kramponlar ve toplar; ten, saç, saç rengi ve numara seçimi serbest. Takma ad formanın sırtında Türkçe harflerle yazar (`src/core/locker.ts`)
 - Vuruş, direk, file ve seyirci sesleri; seriyle hızlanan tribün davulu
 
 ### Performans hedefleri
@@ -196,6 +197,8 @@ tools/         Modelleri, klipleri, dokuları ve spikerin sesini üreten betikle
 `physics` klasörü Three.js'e bağımlı değildir. Böylece ayrı test edilir ve puanı doğrulayan sunucuda da aynısı çalışır.
 
 Spikere söz eklemek için `src/core/lines.json` dosyasına yaz, sonra `tools/build_spiker.py` ile seslendirip paketle; sesi olmayan söz testten geçmez.
+
+Logo `tools/build_logo.py` ile yazıtipinden üretilir; iPhone ana ekranı için `public/apple-touch-icon.png` kullanılır.
 
 `tools/` yalnızca varlıkları yeniden üretmek için gerekir; oyunu çalıştırmak veya derlemek için kullanılmaz.
 

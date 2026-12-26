@@ -3,18 +3,21 @@ import { Color, DirectionalLight, HemisphereLight, PerspectiveCamera, Scene } fr
 import { Sound } from './core/audio';
 import { Game, type Mode } from './core/game';
 import { daySeed, shotsIn } from './core/rules';
+import { unlocksAt } from './core/locker';
 import { BALLS, fillMissions, levelOf, missionOf, trackMissions } from './core/progress';
 import { Spiker } from './core/spiker';
 import { load, save, today } from './core/storage';
 import { kmh, multFor } from './core/scoring';
 import { bindControls } from './input/controls';
 import { Assets } from './scene/assets';
+import { makeBallMesh } from './scene/ball';
 import { guessQuality } from './scene/quality';
 import { SHOW_END, SHOW_TAIL, STEPS } from './scene/show';
 import { Stage } from './scene/stage';
 import { World } from './scene/world';
 import { Online } from './net/online';
 import { Hud } from './ui/hud';
+import { LockerUi } from './ui/locker';
 import { OnlineUi } from './ui/online';
 import { int } from './ui/text';
 
@@ -29,32 +32,30 @@ function buzz(pattern: number | number[]): void {
   navigator.vibrate?.(pattern);
 }
 
-/** Raftaki top resimleri sahnedeki topun kendisinden çizilir. */
-function portraits(stage: Stage, world: World, current: () => string): (id: string) => string {
+/** Listedeki top resimleri sahnedeki topun küçük bir eşinden çizilir. */
+function portraits(stage: Stage): (id: string) => string {
   const cache = new Map<string, string>();
-  const s = new Scene();
-  s.background = new Color(0x101a33);
-  s.environment = stage.scene.environment;
-  const sun = new DirectionalLight(0xffffff, 2.4);
-  sun.position.set(-1.5, 2.6, 3);
-  s.add(sun, new HemisphereLight(0xcfe0ff, 0x26406a, 1.2));
-  const m = world.ball.mesh.clone();
-  m.position.set(0, 0, 0);
-  m.rotation.set(0.35, 0.5, 0.1);
-  s.add(m);
-  const cam = new PerspectiveCamera(14, 1, 0.1, 5);
-  cam.position.z = 0.93;
   const draw = () => {
+    const s = new Scene();
+    s.background = new Color(0x1a2545);
+    s.environment = stage.scene.environment;
+    const sun = new DirectionalLight(0xffffff, 2.4);
+    sun.position.set(-1.5, 2.6, 3);
+    s.add(sun, new HemisphereLight(0xcfe0ff, 0x26406a, 1.2));
+    const ball = makeBallMesh(256);
+    ball.mesh.rotation.set(0.35, 0.5, 0.1);
+    s.add(ball.mesh);
+    const cam = new PerspectiveCamera(14, 1, 0.1, 5);
+    cam.position.z = 0.93;
     const r = stage.renderer;
     r.setRenderTarget(null);
     r.setPixelRatio(1);
-    r.setSize(160, 160, false);
+    r.setSize(144, 144, false);
     for (const b of BALLS) {
-      world.ball.dress(b);
+      ball.dress(b);
       r.render(s, cam);
       cache.set(b.id, r.domElement.toDataURL('image/webp', 0.9));
     }
-    world.dress(BALLS.find((b) => b.id === current())!);
     stage.resize();
   };
   return (id) => {
@@ -89,7 +90,11 @@ async function boot(): Promise<void> {
   }
   const world = new World(stage, assets, calm);
   const skin = () => BALLS.find((b) => b.id === saved.ball)!;
+  /** Formayı, kramponu ve görünüşü sahnedeki oyuncuya giydirir. */
+  const wear = (full = true) => world.wear(saved.look, saved.name, full);
   world.dress(skin());
+  if (!['dalgali', 'kel'].includes(saved.look.hair)) await assets.loadWigs(stage.renderer).catch(console.error);
+  wear();
 
   /** Bu oyunda görevlerden kazanılan deneyim */
   let bonusXp = 0;
@@ -98,8 +103,8 @@ async function boot(): Promise<void> {
     saved.xp += n;
     const now = levelOf(saved.xp).level;
     if (now === before) return;
-    const ball = BALLS.filter((b) => b.level > before && b.level <= now).pop();
-    hud.toast(`Seviye ${now}`, ball ? `${ball.name} top açıldı` : 'Böyle devam');
+    const won = Array.from({ length: now - before }, (_, i) => unlocksAt(before + 1 + i)).flat();
+    hud.toast(`Seviye ${now}`, won.length ? `Açıldı: ${won.slice(0, 3).join(', ')}` : 'Böyle devam');
     sound.fanfare();
   };
   /** Oyunu deftere geçirir: rekor ve deneyim */
@@ -176,7 +181,7 @@ async function boot(): Promise<void> {
   });
   world.setSetup(game.setup, multFor(1));
 
-  const [pauseBox, helpBox, ballsBox, moreBox, settingsBox] = ['pauseBox', 'helpBox', 'ballsBox', 'moreBox', 'settingsBox'].map((id) => $<HTMLDialogElement>(id)) as [HTMLDialogElement, HTMLDialogElement, HTMLDialogElement, HTMLDialogElement, HTMLDialogElement];
+  const [pauseBox, helpBox, moreBox, settingsBox] = ['pauseBox', 'helpBox', 'moreBox', 'settingsBox'].map((id) => $<HTMLDialogElement>(id)) as [HTMLDialogElement, HTMLDialogElement, HTMLDialogElement, HTMLDialogElement];
   const open = (d: HTMLDialogElement) => {
     d.showModal();
     // Odak alttaki düğmeye gider ve kısa ekranda pencereyi aşağı kaydırır
@@ -194,7 +199,12 @@ async function boot(): Promise<void> {
   const net: OnlineUi = new OnlineUi(game, online, saved, hud, {
     open,
     share: send,
-    save: () => save(saved),
+    save: () => {
+      save(saved);
+      // Takma ad değiştiyse formanın sırtı da değişir
+      wear();
+      locker.refresh();
+    },
     play: (t, rival, total) => {
       renew();
       bonusXp = 0;
@@ -205,7 +215,25 @@ async function boot(): Promise<void> {
       net.begin(today());
     },
   });
-  const boxes = [pauseBox, helpBox, ballsBox, moreBox, settingsBox, ...net.boxes];
+  const locker: LockerUi = new LockerUi(saved, {
+    change: () => {
+      save(saved);
+      wear(false);
+      world.dress(skin());
+    },
+    look: (at, spin) => world.lookAt(at, spin),
+    portrait: portraits(stage),
+    ao: () => assets.kitAo,
+    wigs: () => assets.loadWigs(stage.renderer),
+    rename: online.enabled ? () => net.rename() : null,
+    closed: () => {
+      save(saved);
+      wear();
+      $('menu').hidden = false;
+    },
+    toast: (a, b) => hud.toast(a, b),
+  });
+  const boxes = [pauseBox, helpBox, moreBox, settingsBox, ...net.boxes];
   const blocked = () => boxes.some((b) => b.open);
   const controls = bindControls(game, world, { gesture: () => sound.unlock(), blocked });
 
@@ -222,6 +250,7 @@ async function boot(): Promise<void> {
     online.drop();
     hud.menu(saved);
     net.news();
+    locker.news();
     world.scoreboard('9.15', 'FRİKİK GECESİ');
   };
   const click = (id: string, f: () => void) =>
@@ -256,19 +285,7 @@ async function boot(): Promise<void> {
   click('home', toMenu);
   click('help', () => open(helpBox));
   click('helpClose', () => helpBox.close());
-  const portrait = portraits(stage, world, () => saved.ball);
-  const fillShelf = () =>
-    hud.shelf(saved, portrait, (id) => {
-      saved.ball = id;
-      save(saved);
-      world.dress(skin());
-      fillShelf();
-    });
-  click('balls', () => {
-    fillShelf();
-    open(ballsBox);
-  });
-  click('ballsClose', () => ballsBox.close());
+  click('player', () => locker.open());
   click('share', () => {
     if (game.mode === 'duello') return net.openDuels();
     const name = { duello: 'Düello', sonsuz: 'Sonsuz', sure: 'Süreye karşı', gunluk: `Günün maçı ${new Date().toLocaleDateString('tr-TR')}` }[game.mode];

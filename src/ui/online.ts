@@ -275,6 +275,11 @@ export class OnlineUi {
     else this.askName();
   }
 
+  /** Soyunma odasından: sırttaki ad takma addır */
+  rename(): void {
+    this.askName();
+  }
+
   /** Takma ad ve hesap penceresi; ad kaydedilince then çalışır. fresh: ilk girişten hemen sonra */
   private askName(then: (() => void) | null = null, fresh = false): void {
     const { member } = this;

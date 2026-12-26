@@ -82,6 +82,12 @@ export class Stage {
     return mean;
   }
 
+  /** Soyunma odasında projektörlere sırtını dönmüş yüz de görünsün diye ortam ışığı artar. */
+  fill(on: boolean): void {
+    this.ambient.intensity = AMBIENT * (on ? 5 : 1);
+    this.scene.environmentIntensity = MIRROR * (on ? 1.6 : 1);
+  }
+
   /** Gölge haritalarını topla kale arasındaki bölgeye odaklar. */
   focus(ball: { x: number; z: number }): void {
     const c = new Vector3(ball.x * 0.5, 0, ball.z * 0.5);

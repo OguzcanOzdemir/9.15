@@ -213,7 +213,8 @@ def curl_fingers(v, joint, angles):
     return v
 
 
-def build(name, race, skin, hair, brow, extra=(), keeper=False, height=1.82, muscle=0.6):
+def shape(race, extra, keeper, muscle):
+    """Irk, kas ve yüz hedefleriyle biçimlenmiş gövde (MakeHuman biriminde)"""
     v = BASE_V.copy()
     for r, a in race.items():
         target(v, f"macrodetails/{r}-male-young", a)
@@ -225,7 +226,38 @@ def build(name, race, skin, hair, brow, extra=(), keeper=False, height=1.82, mus
         target(v, t, a)
     joint = lambda j: v[SKEL["joints"][j]].mean(0)
     v = curl_fingers(v, joint, (10, 14, 10) if keeper else (26, 38, 26))
-    joints = {j: joint(j) for j in SKEL["joints"]}
+    return v, {j: joint(j) for j in SKEL["joints"]}
+
+
+def simple(r):
+    return soup(r[0], normals(r[0], r[3]), r[1], r[2], r[3])
+
+
+def solid(t):
+    """Bütün köşeleri baş kemiğine bağlar."""
+    head = np.zeros(len(BONES))
+    head[IDX["head"]] = 1
+    return np.concatenate([t[..., :8], np.broadcast_to(head, t[..., 8:].shape)], -1)
+
+
+def wardrobe(name, styles, race, extra, height, muscle):
+    """Oyuncunun seçebileceği saçlar: hepsi aynı başa oturtulur, her biri ayrı parçadır."""
+    v, joints = shape(race, extra, False, muscle)
+    hp = fit(f"{AS}/clothes/shoes06/shoes06.mhclo", v)[0]
+    body_ids = sorted({c[0] for f, g in zip(BASE_F, BASE_G) if g == "body" for c in f})
+    low, top = hp[:, 1].min(), v[body_ids, 1].max()
+    T = lambda p: (p - [0, low, 0]) * (height / (top - low))
+    J = np.array([T(joints[SKEL["bones"][b[2][0]]["head"]]) for b in BONES])
+    prims = []
+    for h in styles:
+        r = fit(f"{AS}/hair/{h}/{h}.mhclo", v)
+        prims.append((h, solid(simple((T(r[0]),) + r[1:]))))
+    write_glb(f"{OUT}/{name}.glb", prims, J)
+    print(name, {n: len(t) for n, t in prims})
+
+
+def build(name, race, skin, hair, brow, extra=(), keeper=False, height=1.82, muscle=0.6):
+    v, joints = shape(race, extra, keeper, muscle)
 
     d = f"{AS}/clothes"
     suit = "male_casualsuit02" if keeper else "male_casualsuit04"
@@ -334,12 +366,6 @@ def build(name, race, skin, hair, brow, extra=(), keeper=False, height=1.82, mus
     if keeper:
         pass
 
-    def simple(r):
-        return soup(r[0], normals(r[0], r[3]), r[1], r[2], r[3])
-
-    head = np.zeros(len(BONES))
-    head[IDX["head"]] = 1
-    solid = lambda t: np.concatenate([t[..., :8], np.broadcast_to(head, t[..., 8:].shape)], -1)
     prims = [("skin", skin_t), ("kit", np.concatenate(kit)), ("eyes", solid(simple(eyes))), ("brows", solid(simple(brows)))]
     if hairs:
         prims.append(("hair", solid(np.concatenate([simple(h) for h in hairs]))))
@@ -409,5 +435,7 @@ def write_glb(path, prims, J):
 os.makedirs(OUT, exist_ok=True)
 build("player-a", {"caucasian": 1.0}, "light1", ["short04"], "eyebrow006", [("head/head-rectangular", 0.5)], height=1.83)
 build("player-b", {"african": 1.0}, "dark", [], "eyebrow001", [("head/head-oval", 0.5)], height=1.86, muscle=0.75)
-build("player-c", {"caucasian": 0.5, "asian": 0.5}, "light2", ["short02"], "eyebrow006", [("head/head-square", 0.4)], height=1.79, muscle=0.5)
+C = dict(race={"caucasian": 0.5, "asian": 0.5}, extra=[("head/head-square", 0.4)], height=1.79, muscle=0.5)
+build("player-c", skin="light2", hair=["short02"], brow="eyebrow006", **C)
+wardrobe("hair", ["short01", "short02", "short03", "short04", "afro01", "bob02", "ponytail01"], **C)
 build("keeper", {"caucasian": 0.8, "african": 0.2}, "light1", ["short01"], "eyebrow001", [("head/head-oval", 0.4)], keeper=True, height=1.91)

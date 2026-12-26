@@ -1,4 +1,5 @@
 import type { Mode } from './game';
+import { repairLook, type Look } from './locker';
 import { BALLS, fillMissions, levelOf, MISSIONS, type MissionState } from './progress';
 
 export interface Saved {
@@ -10,6 +11,9 @@ export interface Saved {
   games: number;
   xp: number;
   ball: string;
+  look: Look;
+  /** Soyunma odasına en son girildiğindeki seviye; sonrasında açılanlar yenidir */
+  seenLevel: number;
   missions: MissionState[];
   nextMission: number;
   muted: boolean;
@@ -44,7 +48,7 @@ export function repair(raw: unknown): Saved {
     }
   const s: Saved = {
     best: { sonsuz: num(best.sonsuz), sure: num(best.sure), gunluk: num(best.gunluk), duello: 0 }, rules: RULES, day: typeof o.day === 'string' ? o.day : '', games: num(o.games), xp: num(o.xp),
-    ball: BALLS[0]!.id, missions, nextMission: num(o.nextMission), muted: o.muted === true, spiker: o.spiker !== false, name: typeof o.name === 'string' ? o.name.slice(0, 16) : '', duelSeen: typeof o.duelSeen === 'string' ? o.duelSeen : '', drawn: o.drawn === true,
+    ball: BALLS[0]!.id, look: repairLook(o.look, levelOf(num(o.xp)).level), seenLevel: Math.max(1, num(o.seenLevel)), missions, nextMission: num(o.nextMission), muted: o.muted === true, spiker: o.spiker !== false, name: typeof o.name === 'string' ? o.name.slice(0, 16) : '', duelSeen: typeof o.duelSeen === 'string' ? o.duelSeen : '', drawn: o.drawn === true,
   };
   const ball = BALLS.find((b) => b.id === o.ball);
   if (ball && ball.level <= levelOf(s.xp).level) s.ball = ball.id;

@@ -3,8 +3,9 @@ import { Character, type Look } from '../actors/character';
 import { fieldSpots } from '../actors/field';
 import { ACTS, Deck } from '../actors/party';
 import { arrive, FieldMan, Keeper, Kicker, WallMan, type Celebration } from '../actors/players';
-import { HOME, RIVALS } from '../actors/teams';
+import { clash, RIVALS, rivalsFor } from '../actors/teams';
 import type { Game } from '../core/game';
+import { backName, BOOTS, byId, HAIR_COLORS, HAIRS, KITS, SKINS, type Look as Style } from '../core/locker';
 import type { BallSkin } from '../core/progress';
 import { BALL_R } from '../physics/constants';
 import type { Setup } from '../physics/setup';
@@ -32,6 +33,9 @@ const EXTRAS: { look: Look; home: boolean; number: number }[] = [
 ];
 /** Bir rakibin kaldığı atış sayısı */
 const STAY = 5;
+const HOME = KITS[0]!.outfit;
+/** Soyunma odasında bakılan yer */
+export type Closeup = 'sirt' | 'ayak' | 'top' | 'yuz';
 
 /** Bütün sahne: tek bir "atış zamanı"ndan her şeyin duruşunu üretir. */
 export class World {
@@ -81,8 +85,16 @@ export class World {
   /** Sıradaki rakibin önceden dikilen formaları */
   private readonly sewn = new Map<number, Texture>();
   private sewnFor = -1;
+  private home = HOME;
+  private foes = rivalsFor(HOME);
+  /** Üstündeki forma ve takım arkadaşlarınınki; aynıysa yeniden dikilmez */
+  private worn = '';
+  private mates = '';
+  private styled = '';
+  /** Soyunma odası açıksa oyuncunun neresine bakıldığı ve çevresinde dönülen açı */
+  private closeup: { at: Closeup; spin: number } | null = null;
 
-  constructor(private readonly stage: Stage, assets: Assets, private readonly calm: boolean) {
+  constructor(private readonly stage: Stage, private readonly assets: Assets, private readonly calm: boolean) {
     const { scene, q } = stage;
     this.pitch = makePitch(assets.texture('grass'), assets.texture('grass-normal'), q.tufts);
     this.goal = makeGoal();
@@ -110,6 +122,39 @@ export class World {
     this.ball.dress(skin);
     this.trail.dress(skin.trail);
     this.partyTint = skin.trail;
+  }
+
+  lookAt(at: Closeup | null, spin: number): void {
+    this.closeup = at && { at, spin };
+    this.stage.fill(at === 'yuz');
+  }
+
+  /** Vuranı giydirir. full: takım arkadaşları ve karışan rakip de değişir (soyunma odasında gezerken beklenir). */
+  wear(s: Style, name: string, full = true): void {
+    const kit = byId(KITS, s.kit);
+    const boot = byId(BOOTS, s.boots).boot;
+    const worn = [s.kit, s.boots, s.number, name].join('|');
+    if (worn !== this.worn) {
+      this.worn = worn;
+      const c = this.kicker.c;
+      c.wear(c.sew({ ...kit.outfit, number: s.number, boot, ...(name.trim() && { name: backName(name) }) }));
+    }
+    const styled = [s.skin, s.hair, s.hairColor, !!this.assets.model('hair')].join('|');
+    if (styled !== this.styled) {
+      this.styled = styled;
+      this.kicker.c.style(byId(SKINS, s.skin), byId(HAIRS, s.hair), byId(HAIR_COLORS, s.hairColor).color);
+    }
+    const mates = `${s.kit}|${s.number}`;
+    if (!full || mates === this.mates) return;
+    this.mates = mates;
+    this.home = kit.outfit;
+    this.foes = rivalsFor(this.home);
+    // Aynı numara iki kişide olmaz
+    this.field.forEach((m, i) => {
+      const n = EXTRAS[i]!.number;
+      if (m.home) m.c.wear(m.c.sew({ ...this.home, number: n === s.number ? 20 : n }));
+    });
+    if (clash(this.home, RIVALS[this.rival]!.team)) this.change(this.foes[0]!);
   }
 
   /** Topun ekrandaki yeri, piksel */
@@ -163,19 +208,21 @@ export class World {
     return t;
   }
 
+  private change(now: number): void {
+    this.rivals.forEach((m, i) => m.c.wear(this.sew(now, i)));
+    // Giyilen dokular artık oyuncuların malıdır
+    this.sewn.clear();
+    this.rival = now;
+    this.stadium.away(RIVALS[now]!.fans);
+  }
+
   /** Her oyun başka rakiple başlar, her beş atışta rakip değişir. Formalar takılma olmasın diye atış atış hazırlanır. */
   private meet(index: number): void {
     if (index === 0) this.first++;
-    const n = RIVALS.length;
-    const now = (Math.max(0, this.first) + Math.floor(index / STAY)) % n;
-    if (now !== this.rival) {
-      this.rivals.forEach((m, i) => m.c.wear(this.sew(now, i)));
-      // Giyilen dokular artık oyuncuların malıdır
-      this.sewn.clear();
-      this.rival = now;
-      this.stadium.away(RIVALS[now]!.fans);
-    }
-    const next = (now + 1) % n;
+    const turn = Math.max(0, this.first) + Math.floor(index / STAY);
+    const foe = (k: number) => this.foes[k % this.foes.length]!;
+    if (foe(turn) !== this.rival) this.change(foe(turn));
+    const next = foe(turn + 1);
     const step = index % STAY;
     for (let i = 0; i < this.rivals.length; i++) if (i % STAY === step) this.sew(next, i);
   }
@@ -307,6 +354,7 @@ export class World {
     const aimX = game.strike ? game.strike.x : 0;
     const want = Math.atan2(aimX - setup.ball.x, setup.ball.z) - Math.atan2(-setup.ball.x, setup.ball.z);
     if (!f) this.yaw += (want - this.yaw) * (1 - Math.exp(-dt * 18));
+    this.kicker.shift = 0.66 * clamp((1 - this.stage.camera.aspect) / 0.3, 0, 1);
     this.kicker.place(setup, this.yaw);
     const scored = !!f && f.outcome === 'goal' && t > f.decided;
     // Golcü barajın olmadığı yandaki köşeye doğru koşar
@@ -318,6 +366,8 @@ export class World {
     if (party) this.kicker.celebrate(t, clock, party, eye);
     else if (f) this.kicker.update(t, clock, phase === 'replay', phase === 'replay');
     else this.kicker.aim(game.armed, dt, clock);
+    // Yakından bakılırken bekleme hareketinin birkaç santimlik boşluğu görünmesin
+    if (this.closeup) this.kicker.c.rig.ground();
     // Kamera topun peşine takılırken vuranın içinden geçmez
     const k = this.kicker.c.group;
     k.visible = !f || !!party || t < 0.12 || Math.hypot(eye.x - k.position.x, eye.z - k.position.z) > 5;
@@ -372,12 +422,17 @@ export class World {
     this.party = Math.max(0, this.party - dt * 0.5);
     this.stadium.party(Math.min(1, this.party * 2), fire ? '#ff5a1f' : this.partyTint);
     this.pitch.update(clock);
-    this.rig.update({ phase, setup, t, time: f?.path.time ?? 1, ball: ball.position, dramatic: game.dramatic, scored, star, intro: this.intro }, dt, clock);
+    const root = this.kicker.c.rig.root.clone().applyAxisAngle(new Vector3(0, 1, 0), k.rotation.y).add(k.position);
+    const closeup = this.closeup && { ...this.closeup, x: this.closeup.at === 'top' ? p.x : root.x, z: this.closeup.at === 'top' ? p.z : root.z, yaw: k.rotation.y };
+    this.rig.update({ phase, setup, t, time: f?.path.time ?? 1, ball: ball.position, dramatic: game.dramatic, scored, star, intro: this.intro, closeup }, dt, clock);
 
     const cam = this.stage.camera;
     cam.updateMatrixWorld();
     this.frustum.setFromProjectionMatrix(new Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
-    for (const m of this.field) m.cull(this.frustum);
+    for (const m of this.field) {
+      m.cull(this.frustum);
+      if (this.closeup) m.c.group.visible = false;
+    }
 
     // Mercek: uçuşta hız, kıl payı anda ağır zaman, çarpmada renk saçılması
     const flying = phase === 'flight' && !!f && t < f.decided && !game.dramatic;

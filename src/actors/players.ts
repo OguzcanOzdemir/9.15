@@ -73,6 +73,8 @@ export class Kicker {
   private readonly rate: number;
   /** 0 bekliyor, 1 ayağı gerili */
   private wind = 0;
+  /** Dik ekranda kadraja girsin diye topa bu kadar yakın bekler, m; koşarken gerçek yoluna döner */
+  shift = 0;
 
   constructor(readonly c: Character) {
     this.contact = c.clips.info.kick!.contact!;
@@ -92,7 +94,7 @@ export class Kicker {
     const start = rig.root.clone();
     clips.sample('idle2', clock * FPS, temp, true);
     const p = temp.root;
-    p.set(start.x + p.x * 0.4, p.y, start.z + p.z * 0.4);
+    p.set(start.x + p.x * 0.4 - this.shift, p.y, start.z + p.z * 0.4);
     rig.copy(temp);
     rig.fk();
     void group;
@@ -179,6 +181,7 @@ export class Kicker {
         temp.root.set(root.x, temp.root.y, root.z);
         rig.blend(temp, w);
       }
+      rig.root.x -= this.shift * (1 - smooth(-APPROACH, -0.16, t));
       rig.fk();
       this.swing(t);
       if (t > 0.45) lookAt(rig, V(0, 1.5, 20), smooth(0.45, 0.8, t) * 0.8);

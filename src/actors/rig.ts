@@ -112,6 +112,27 @@ export class Rig {
     this.root.y += rest - Math.min(this.pos[f]!.y, this.pos[Rig.id('footR')]!.y);
   }
 
+  /** İki ayağı da zemine düz bastırır. */
+  ground(): void {
+    this.fk();
+    const feet = (['L', 'R'] as const).map((side) => {
+      const f = Rig.id('foot' + side);
+      let rest = 0;
+      for (let i = f; i >= 0; i = this.parent[i]!) rest += this.offset[i]!.y;
+      return { side, f, t: Rig.id('toe' + side), rest, p: this.pos[f]!.clone() };
+    });
+    this.root.y -= Math.max(0, ...feet.map((x) => x.p.y - x.rest));
+    this.fk();
+    for (const x of feet) {
+      const fwd = new Vector3(0, 0, 1).applyQuaternion(this.world[x.f]!);
+      this.limb('leg', x.side, x.p.setY(x.rest), new Vector3(0, 0, 1));
+      this.setWorld(x.f, _q.setFromAxisAngle(_a.set(0, 1, 0), Math.atan2(fwd.x, fwd.z)));
+      this.local[x.t]!.identity();
+      this.fk(x.f);
+    }
+    this.apply();
+  }
+
   blend(r: Rig, w: number): void {
     if (w <= 0) return;
     this.root.lerp(r.root, w);

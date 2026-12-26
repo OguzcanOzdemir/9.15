@@ -9,6 +9,8 @@ const BASE = `${import.meta.env.BASE_URL}assets/`;
 const MODELS = ['player-a', 'player-b', 'player-c', 'keeper'];
 const COLOR = ['skin-light1', 'skin-light2', 'skin-dark', 'eye', 'hair-short01', 'hair-short02', 'hair-short04', 'brow-001', 'brow-006', 'grass'];
 const LINEAR = ['grass-normal'];
+/** Yalnızca saçını değiştiren oyuncuya gerekenler */
+const WIGS = ['hair-short03', 'hair-afro01', 'hair-bob02', 'hair-ponytail01'];
 
 /** Dışarıdan yüklenen her şey; lisanslar public/assets/LICENSES.md dosyasında. */
 export class Assets {
@@ -18,6 +20,7 @@ export class Assets {
   clips!: Clips;
   private readonly models = new Map<string, Group>();
   private readonly textures = new Map<string, Texture>();
+  private wigs: Promise<void> | null = null;
 
   model(n: string): Group {
     return this.models.get(n)!;
@@ -25,6 +28,27 @@ export class Assets {
 
   texture(n: string): Texture {
     return this.textures.get(n)!;
+  }
+
+  /** Seçilebilen saçlar açılışı bekletmesin diye gerekince yüklenir. */
+  loadWigs(renderer: WebGLRenderer): Promise<void> {
+    return (this.wigs ??= (async () => {
+      const ktx = new KTX2Loader().setTranscoderPath(`${import.meta.env.BASE_URL}basis/`).detectSupport(renderer);
+      try {
+        const [g, ...t] = await Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${BASE}hair.glb`), ...WIGS.map((n) => ktx.loadAsync(`${BASE}${n}.ktx2`))] as const);
+        t.forEach((x, i) => {
+          x.colorSpace = SRGBColorSpace;
+          x.anisotropy = 4;
+          this.textures.set(WIGS[i]!, x);
+        });
+        this.models.set('hair', g.scene);
+      } catch (e) {
+        this.wigs = null;
+        throw e;
+      } finally {
+        ktx.dispose();
+      }
+    })());
   }
 
   async load(renderer: WebGLRenderer, progress: (p: number) => void): Promise<void> {
