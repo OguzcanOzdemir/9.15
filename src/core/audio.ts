@@ -1,14 +1,28 @@
 import type { EventType } from '../physics/simulate';
 
-/** Bütün sesler çalışma anında üretilir; dışarıdan ses dosyası kullanılmaz. */
+/** Spikerin paketinde bir söz: başlangıç, uzunluk (bayt) ve süre (s) */
+type Clip = [number, number, number];
+
+/** Spikerin ses düzeyi */
+const BOOTH = 0.9;
+
+/** Oyunun sesleri çalışma anında üretilir; yalnızca spikerin sözleri kayıttan gelir. */
 export class Sound {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
   private noise!: AudioBuffer;
   private crowd!: GainNode;
   private roar!: GainNode;
+  /** Spiker konuşurken tribünü kısar */
+  private duck!: GainNode;
   /** Ağır çekimde bütün sesi boğan süzgeç */
   private muffle!: BiquadFilterNode;
+  /** Spikerin sesi ağır çekimde boğulmaz, tribünün üstünde kalır */
+  private booth!: GainNode;
+  private pack: { clips: Record<string, Clip>; data: ArrayBuffer; from: number } | null = null;
+  private speech: AudioBufferSourceNode[] = [];
+  /** Çözülürken kesilen söz çalmasın diye her konuşma numaralanır */
+  private turn = 0;
   private beat = 0;
   private step = 0;
   constructor(public muted: boolean) {}
@@ -33,6 +47,9 @@ export class Sound {
     this.muffle.frequency.value = 20000;
     this.muffle.Q.value = 0.8;
     this.master.connect(this.muffle).connect(comp).connect(c.destination);
+    this.booth = c.createGain();
+    this.booth.gain.value = this.muted ? 0 : BOOTH;
+    this.booth.connect(comp);
     this.noise = c.createBuffer(1, c.sampleRate * 4, c.sampleRate);
     const d = this.noise.getChannelData(0);
     let low = 0;
@@ -44,10 +61,12 @@ export class Sound {
     this.crowd = c.createGain();
     this.crowd.gain.value = 0;
     this.crowd.gain.linearRampToValueAtTime(0.16, c.currentTime + 2);
-    this.crowd.connect(this.master);
+    this.duck = c.createGain();
+    this.duck.connect(this.master);
+    this.crowd.connect(this.duck);
     this.roar = c.createGain();
     this.roar.gain.value = 0.0001;
-    this.roar.connect(this.master);
+    this.roar.connect(this.duck);
     // Uğultu: birbirinden bağımsız dalgalanan üç bant
     for (const [f, q, g, rate] of [[320, 0.7, 0.9, 0.13], [640, 0.9, 0.6, 0.21], [1250, 1.1, 0.22, 0.34]] as const) {
       const lfo = c.createOscillator();
@@ -80,12 +99,62 @@ export class Sound {
 
   setMuted(m: boolean): void {
     this.muted = m;
-    if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.8, this.ctx.currentTime, 0.05);
+    if (!this.ctx) return;
+    this.master.gain.setTargetAtTime(m ? 0 : 0.8, this.ctx.currentTime, 0.05);
+    this.booth.gain.setTargetAtTime(m ? 0 : BOOTH, this.ctx.currentTime, 0.05);
   }
 
   suspend(hidden: boolean): void {
     if (!this.ctx) return;
     void (hidden ? this.ctx.suspend() : this.ctx.resume());
+  }
+
+  /** Spikerin kayıtlarını indirir. Gelene kadar yalnızca altyazı görünür. */
+  async loadSpeech(url: string): Promise<void> {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`${url}: ${res.status}`);
+    const data = await res.arrayBuffer();
+    const n = new DataView(data).getUint32(0, true);
+    this.pack = { clips: JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, n))) as Record<string, Clip>, data, from: 4 + n };
+  }
+
+  /** Sözleri art arda söyler, öncekini keser. Dönen süreler ses kapalıyken de altyazıyı yürütür. */
+  speak(texts: string[]): number[] {
+    this.hush();
+    const clips = texts.map((t) => this.pack?.clips[t]);
+    const times = texts.map((t, i) => clips[i]?.[2] ?? 1 + t.length * 0.05);
+    const c = this.ctx;
+    const { pack, turn } = this;
+    if (c?.state === 'running' && !this.muted && pack)
+      void Promise.all(clips.map((x) => (x ? c.decodeAudioData(pack.data.slice(pack.from + x[0], pack.from + x[0] + x[1])) : null))).then((bufs) => {
+        if (turn !== this.turn) return;
+        let at = c.currentTime + 0.01;
+        for (const [i, b] of bufs.entries()) {
+          if (b) {
+            const s = c.createBufferSource();
+            s.buffer = b;
+            s.connect(this.booth);
+            s.start(at);
+            this.speech.push(s);
+          }
+          at += times[i]!;
+        }
+        this.duck.gain.setTargetAtTime(0.5, c.currentTime, 0.06);
+        this.duck.gain.setTargetAtTime(1, at, 0.25);
+      }, console.error);
+    return times;
+  }
+
+  hush(): void {
+    this.turn++;
+    if (!this.ctx) return;
+    for (const s of this.speech) {
+      s.disconnect();
+      s.stop();
+    }
+    this.speech = [];
+    this.duck.gain.cancelScheduledValues(this.ctx.currentTime);
+    this.duck.gain.setTargetAtTime(1, this.ctx.currentTime, 0.1);
   }
 
   /** Ağır çekim: dünya boğuklaşır, derin bir uğultu iner; bitince geri açılır. */

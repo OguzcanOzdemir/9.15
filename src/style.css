@@ -83,7 +83,7 @@ body:not([data-phase='aim']) .twist { opacity: 0; }
 body[data-draw] .twist { opacity: 0; }
 
 /* Vuruş anında topun hızı: sert vuruş büyür ve kızarır */
-.radar { --heat: 0; position: absolute; left: 50%; bottom: calc(var(--b) + 34px); translate: -50% 0; display: flex; align-items: baseline; gap: 7px; font-weight: 700; font-size: 18px; pointer-events: none; opacity: 0; text-shadow: 0 2px 14px #000a; }
+.radar { --heat: 0; position: absolute; left: 50%; bottom: calc(var(--b) + 66px); translate: -50% 0; display: flex; align-items: baseline; gap: 7px; font-weight: 700; font-size: 18px; pointer-events: none; opacity: 0; text-shadow: 0 2px 14px #000a; }
 .radar b { font: 900 calc(58px + 46px * var(--heat))/.8 var(--tall); font-variant-numeric: tabular-nums; color: color-mix(in oklab, #ff6a2a calc(var(--heat) * 100%), var(--ink)); }
 .radar.in { animation: radar 1s both; }
 @keyframes radar { from { opacity: 0; transform: scale(1.9); } 14% { opacity: 1; transform: none; } 72% { opacity: 1; } to { opacity: 0; transform: translateY(-8px); } }
@@ -102,12 +102,20 @@ body[data-draw] .twist { opacity: 0; }
 .call .plus { font: 900 clamp(44px, 12vmin, 84px)/1 var(--tall); margin-top: 12px; font-variant-numeric: tabular-nums; animation: pop .45s .3s var(--spring) both; }
 .call :is(p, ul):empty { display: none; }
 /* Golcü sevinirken yazı kısalır, oyuncunun önünü açar */
-body[data-party] .radar { display: none; }
+/* display: none olsaydı yazı geri gelince baştan canlanırdı */
+body:is([data-party], [data-phase='replay']) .radar { visibility: hidden; }
 body[data-party] .call :is(.sub, ul) { opacity: 0; animation: none; }
 @media (orientation: landscape) { body[data-party] .call { right: 46%; top: 22%; } }
 body[data-party] .call .plus { transform: translateY(-104px); animation: none; }
 @keyframes slam { from { opacity: 0; transform: scale(2.3) rotate(-4deg); } }
 @keyframes pop { from { opacity: 0; transform: translateY(16px) scale(.8); } }
+.booth { position: absolute; z-index: 2; left: 50%; bottom: calc(var(--b) + 4px); translate: -50% 0; width: max-content; max-width: min(92vw, 520px); padding: 9px 16px; border-radius: 14px 14px 14px 3px; background: var(--ink); color: #0a1020; font-weight: 700; font-size: 18px; line-height: 1.22; text-align: center; text-wrap: balance; pointer-events: none; animation: pop .3s var(--spring); }
+/* Spiker konuşurken yer açılır */
+body:has(#booth:not([hidden])) .coach p { visibility: hidden; }
+body[data-phase='replay'] .booth { bottom: calc(7vh + 82px); }
+body[data-phase='over'] .booth { bottom: auto; top: 46%; left: var(--l); translate: none; text-align: left; }
+@media (max-aspect-ratio: 1/1) { .booth { max-width: min(88vw, 330px); } }
+@media (min-aspect-ratio: 1/1) { body[data-phase='over'] .booth { top: calc(var(--t) + 58px); left: max(var(--l), 5vw); } }
 .slow { position: absolute; left: var(--l); bottom: calc(7vh + 14px); font: 850 34px/1 var(--tall); text-shadow: 0 1px 10px #000; pointer-events: none; }
 .slow span { display: block; font: 500 15px/1.5 var(--text); color: var(--dim); }
 .toasts { position: absolute; z-index: 3; right: var(--r); top: calc(var(--t) + 62px); display: grid; gap: 8px; justify-items: end; pointer-events: none; }

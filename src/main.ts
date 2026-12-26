@@ -3,6 +3,7 @@ import { Color, DirectionalLight, HemisphereLight, PerspectiveCamera, Scene } fr
 import { Sound } from './core/audio';
 import { daySeed, Game, type Mode } from './core/game';
 import { BALLS, fillMissions, levelOf, missionOf, trackMissions } from './core/progress';
+import { Spiker } from './core/spiker';
 import { load, save, today } from './core/storage';
 import { kmh } from './core/scoring';
 import { bindControls } from './input/controls';
@@ -63,6 +64,7 @@ async function boot(): Promise<void> {
   const saved = load();
   const sound = new Sound(saved.muted);
   const hud = new Hud();
+  const spiker = new Spiker(sound, (t) => hud.subtitle(t), saved.spiker);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   let stage: Stage;
@@ -114,6 +116,7 @@ async function boot(): Promise<void> {
     setup: (s) => {
       world.setSetup(s);
       hud.setup(s, game);
+      spiker.setup(game);
       world.scoreboard(int(game.total), game.mode === 'gunluk' ? `PUAN · ${s.index + 1}/10` : `${s.index + 1}. FRİKİK`);
       // Süreli oyunda düdük her atışta çalmaz, tempoyu bölmesin
       if (game.mode !== 'sure' || !s.index) sound.whistle();
@@ -139,7 +142,9 @@ async function boot(): Promise<void> {
       if (goal) world.celebrate(r.score.bonuses.some((b) => b.id === 'hedef'));
       else world.cheer(0.2);
       for (let i = 0; goal && i < n; i++) setTimeout(() => sound.chime(i, game.streak), 90 + i * 85);
-      if (hud.record(game.total)) {
+      const record = hud.record(game.total);
+      spiker.result(r, game, record);
+      if (record) {
         hud.toast('Yeni rekor!', 'Bundan sonrası bonus');
         sound.fanfare();
       }
@@ -157,6 +162,7 @@ async function boot(): Promise<void> {
       const s = settle();
       hud.over(game, s.record, s.best, s.gained, saved);
       world.cheer(s.record ? 0.9 : 0.25);
+      spiker.over(s.record);
       if (s.record) sound.fanfare();
     },
   });
@@ -175,6 +181,7 @@ async function boot(): Promise<void> {
   };
   const toMenu = () => {
     renew();
+    spiker.stop();
     game.toMenu();
     hud.menu(saved);
     world.scoreboard('9.15', 'FRİKİK GECESİ');
@@ -259,6 +266,14 @@ async function boot(): Promise<void> {
       save(saved);
     });
   hud.sound(saved.muted);
+  for (const b of document.querySelectorAll('[data-spiker]'))
+    b.addEventListener('click', () => {
+      saved.spiker = spiker.on = !saved.spiker;
+      if (!spiker.on) spiker.stop();
+      hud.spikerOn(spiker.on);
+      save(saved);
+    });
+  hud.spikerOn(saved.spiker);
   document.addEventListener('visibilitychange', () => {
     sound.suspend(document.hidden);
     if (document.hidden) pause();
@@ -293,6 +308,7 @@ async function boot(): Promise<void> {
     }
     const playing = game.phase !== 'menu' && game.phase !== 'over' && !blocked();
     sound.drums(game.streak, playing);
+    spiker.update(dt, playing && game.phase === 'aim' && !game.armed && !game.strike);
     // İlk vuruşta ya da oyuncu durakladığında fiskeyi gösterir
     hud.lesson(game.phase === 'aim' && !game.armed && (!saved.drawn || game.age > 4));
   };
@@ -351,11 +367,13 @@ async function boot(): Promise<void> {
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
+  // Spiker oyunun açılmasını bekletmez
+  sound.loadSpeech(`${import.meta.env.BASE_URL}assets/spiker.bin`).catch(console.error);
 
   if (import.meta.env.DEV)
     Object.assign(window, {
       oyun: {
-        game, world, stage, saved, opening: () => opening,
+        game, world, stage, saved, spiker, sound, opening: () => opening,
         /** Testler için: zamanı elle ilerletir */
         advance(seconds: number, render = true) {
           manual = true;

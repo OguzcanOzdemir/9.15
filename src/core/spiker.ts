@@ -1,0 +1,169 @@
+import type { Game, ShotResult } from './game';
+import LINES from './lines.json';
+import { nearMiss } from './scoring';
+
+export type Cue = keyof typeof LINES;
+export { LINES };
+
+/** Oyuncu bu kadar oyalanınca spiker söylenir, s */
+const IDLE = 6;
+/** Düdükten sonra söze girme ve söz bitmediyse vazgeçme anları, s */
+const ENTER = 0.3;
+const GIVE_UP = 1.4;
+const SLOW_POWER = 0.45;
+const NARROW = (15 * Math.PI) / 180;
+
+type Rnd = () => number;
+const one = <T>(xs: readonly T[], rnd: Rnd): T => xs[Math.floor(rnd() * xs.length)]!;
+
+/** Atıştan önce söylenecek söz; null susar. Söz yalnızca sahada gerçekten olanı anlatır. */
+export function setupCue(g: Pick<Game, 'mode' | 'index' | 'lives' | 'streak' | 'setup'>, rnd: Rnd = Math.random): Cue | null {
+  const { setup: s } = g;
+  const quick = g.mode === 'sure';
+  if (!g.index) return quick ? 'basla_sure' : 'basla';
+  const twist = ({ wind: 'ruzgar', moving: 'gezen', gold: 'altin', boss: 'usta', mega: 'dev_baraj', none: null } as const)[s.twist];
+  if (g.mode === 'sonsuz' && g.lives === 1 && rnd() < 0.6) return 'son_can';
+  if (twist && rnd() < (quick ? 0.4 : 0.8)) return twist;
+  if (rnd() > (quick ? 0.2 : 0.6)) return null;
+  const pool: Cue[] = ['baraj', 'baraj', 'hazir'];
+  if (s.distance < 20) pool.push('yakin', 'yakin');
+  if (s.distance > 24) pool.push('uzak', 'uzak');
+  if (s.view < NARROW) pool.push('aci', 'aci');
+  if (g.streak >= 3) pool.push('seride', 'seride');
+  return one(pool, rnd);
+}
+
+/** Sonuca uyan söz. record: rekor bu golle geçildi. */
+export function resultCue(r: ShotResult, g: Pick<Game, 'streak' | 'results'>, record: boolean, rnd: Rnd = Math.random): Cue {
+  const f = r.flight;
+  const o = f.outcome;
+  if (o === 'goal') {
+    const has = (id: string) => r.score.bonuses.some((b) => b.id === id);
+    if (record) return 'rekor';
+    if (r.life) return 'can';
+    if (has('alt')) return 'alt';
+    if (has('direk')) return 'direk_gol';
+    if (r.topCorner) return 'doksan';
+    if (has('hedef')) return 'hedef';
+    const pool: Cue[] = ['gol', 'gol'];
+    if (g.streak >= 3) pool.push('seri', 'seri');
+    if (has('sert')) pool.push('sert');
+    return one(pool, rnd);
+  }
+  // Bu atıştan önceki seri ve üst üste kaçanlar
+  const before = g.results.slice(0, -1).reverse();
+  const run = (goal: boolean) => {
+    const i = before.findIndex((x) => (x.flight.outcome === 'goal') !== goal);
+    return i < 0 ? before.length : i;
+  };
+  if (run(true) >= 3 && rnd() < 0.6) return 'bozuldu';
+  if (run(false) >= 1 && rnd() < 0.3) return 'yine_kacti';
+  if (o === 'post') return 'direk';
+  if (o === 'wall') return 'barajda';
+  if (o === 'short') return 'kisa';
+  if (rnd() < 0.4) return 'kacti';
+  if (f.crossing && nearMiss(o, f.crossing)) return 'kil_payi';
+  if (o === 'saved') return f.strike.power < SLOW_POWER ? 'yavas' : 'kurtardi';
+  return o === 'over' ? 'ustten' : 'yandan';
+}
+
+/** Her durumun sözleri karışık gelir, hepsi söylenmeden hiçbiri yinelenmez. */
+export class Bag {
+  private left = new Map<Cue, string[]>();
+  private last = new Map<Cue, string>();
+  constructor(private readonly rnd: Rnd = Math.random) {}
+
+  draw(cue: Cue): string {
+    let left = this.left.get(cue);
+    if (!left?.length) {
+      left = [...LINES[cue]];
+      this.left.set(cue, left);
+    }
+    // Torba yeni dolduysa az önce söylenen söz hemen geri gelmez
+    const fresh = left.length > 1 ? left.filter((x) => x !== this.last.get(cue)) : left;
+    const text = one(fresh, this.rnd);
+    left.splice(left.indexOf(text), 1);
+    this.last.set(cue, text);
+    return text;
+  }
+}
+
+export interface Mouth {
+  /** Sözleri art arda söyler, öncekini keser. Dönen: her sözün süresi, s */
+  speak(texts: string[]): number[];
+  hush(): void;
+}
+
+/** Maçı anlatan alaycı spiker. Oyunu hiç bekletmez: yeni sonuç eski sözü keser. */
+export class Spiker {
+  private bag = new Bag();
+  private queue: { text: string; time: number }[] = [];
+  private next: { cue: Cue; at: number; until: number } | null = null;
+  private idle = 0;
+  private nags = 0;
+
+  constructor(private readonly mouth: Mouth, private readonly show: (text: string | null) => void, public on: boolean) {}
+
+  get talking(): boolean {
+    return this.queue.length > 0;
+  }
+
+  setup(g: Game): void {
+    this.idle = this.nags = 0;
+    const cue = setupCue(g);
+    this.next = cue && { cue, at: ENTER, until: GIVE_UP };
+  }
+
+  result(r: ShotResult, g: Game, record: boolean): void {
+    this.next = null;
+    const line = this.on ? this.bag.draw(resultCue(r, g, record)) : '';
+    if (r.flight.outcome !== 'goal') return this.say([line]);
+    // Süreye karşı oyunda sonraki atış hemen gelir, nida ile şaka birlikte sığmaz
+    const shout = this.on ? this.bag.draw('nida') : '';
+    this.say(g.mode !== 'sure' ? [shout, line] : Math.random() < 0.35 ? [shout] : [line]);
+  }
+
+  /** Son sözün bitmesini bekler, sonra kapanışı yapar. */
+  over(record: boolean): void {
+    this.next = { cue: record ? 'rekor' : 'bitti', at: 0.2, until: 6 };
+  }
+
+  stop(): void {
+    this.next = null;
+    if (this.talking) this.mouth.hush();
+    this.queue = [];
+    this.show(null);
+  }
+
+  /** waiting: oyuncu vuruşa başlamadan bekliyor */
+  update(dt: number, waiting: boolean): void {
+    const now = this.queue[0];
+    if (now && (now.time -= dt) <= 0) {
+      this.queue.shift();
+      this.show(this.queue[0]?.text ?? null);
+    }
+    if (!this.on) return;
+    const n = this.next;
+    if (n) {
+      n.at -= dt;
+      n.until -= dt;
+      if (n.until < 0) this.next = null;
+      else if (n.at <= 0 && !this.talking) {
+        this.next = null;
+        this.say([this.bag.draw(n.cue)]);
+      }
+    }
+    this.idle = waiting && !this.talking ? this.idle + dt : 0;
+    if (this.idle > IDLE * (1 + this.nags)) {
+      this.nags++;
+      this.say([this.bag.draw('bekle')]);
+    }
+  }
+
+  private say(texts: string[]): void {
+    if (!this.on) return;
+    const times = this.mouth.speak(texts);
+    this.queue = texts.map((text, i) => ({ text, time: times[i]! }));
+    this.show(texts[0]!);
+  }
+}

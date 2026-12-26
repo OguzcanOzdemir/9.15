@@ -1,0 +1,130 @@
+// Tarayıcı projesinde node türleri yok; dosyayı yalnızca bu test okur
+// @ts-expect-error
+import { existsSync, readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import type { Game, ShotResult } from '../src/core/game';
+import type { BonusId } from '../src/core/scoring';
+import { Bag, LINES, resultCue, setupCue, Spiker, type Cue } from '../src/core/spiker';
+import { makeSetup, type Setup } from '../src/physics/setup';
+import type { Outcome } from '../src/physics/simulate';
+
+const setup = (o: Partial<Setup> = {}): Setup => ({ ...makeSetup(1, 0), twist: 'none', distance: 22, view: 0.4, ...o });
+const game = (o: object = {}) => ({ mode: 'sonsuz', index: 3, lives: 3, streak: 0, results: [], setup: setup(), ...o }) as unknown as Game;
+const shot = (outcome: Outcome, o: { bonus?: BonusId[]; top?: boolean; life?: boolean; power?: number; at?: [number, number] } = {}) =>
+  ({
+    flight: { outcome, strike: { power: o.power ?? 0.8 }, crossing: o.at ? { x: o.at[0], y: o.at[1], t: 1 } : null },
+    score: { bonuses: (o.bonus ?? []).map((id) => ({ id, points: 1 })) }, topCorner: !!o.top, life: !!o.life,
+  }) as unknown as ShotResult;
+/** Rastgele seçimin verebileceği bütün sonuçlar */
+const all = (f: (rnd: () => number) => Cue | null) => {
+  const s = new Set<Cue | null>();
+  for (let i = 0; i < 400; i++) s.add(f(Math.random));
+  return s;
+};
+
+describe('spikerin sözleri', () => {
+  it('olanı anlatır: baraja çarpan top için yandan aut denmez', () => {
+    const g = game();
+    expect(all((r) => resultCue(shot('wall'), g, false, r))).toEqual(new Set(['barajda']));
+    expect(all((r) => resultCue(shot('post'), g, false, r))).toEqual(new Set(['direk']));
+    expect(all((r) => resultCue(shot('over', { at: [0, 6] }), g, false, r))).toEqual(new Set(['ustten', 'kacti']));
+    expect(all((r) => resultCue(shot('wide', { at: [9, 1] }), g, false, r))).toEqual(new Set(['yandan', 'kacti']));
+    expect(all((r) => resultCue(shot('wide', { at: [3.9, 1] }), g, false, r))).toEqual(new Set(['kil_payi', 'kacti']));
+    expect(all((r) => resultCue(shot('saved', { power: 0.2 }), g, false, r))).toEqual(new Set(['yavas', 'kacti']));
+    expect(resultCue(shot('goal', { top: true }), g, false)).toBe('doksan');
+    expect(resultCue(shot('goal', { bonus: ['alt'], top: true }), g, false)).toBe('alt');
+    expect(resultCue(shot('goal'), g, true)).toBe('rekor');
+    expect(all((r) => resultCue(shot('goal'), g, false, r))).toEqual(new Set(['gol']));
+  });
+
+  it('biten seriyi ve üst üste kaçanları fark eder', () => {
+    const goal = shot('goal');
+    const miss = shot('wall');
+    expect(all((r) => resultCue(miss, game({ results: [goal, goal, goal, miss] }), false, r))).toEqual(new Set(['bozuldu', 'barajda']));
+    expect(all((r) => resultCue(miss, game({ results: [goal, miss, miss] }), false, r))).toEqual(new Set(['yine_kacti', 'barajda']));
+  });
+
+  it('atıştan önce sahadakini söyler', () => {
+    expect(setupCue(game({ index: 0 }))).toBe('basla');
+    expect(setupCue(game({ index: 0, mode: 'sure' }))).toBe('basla_sure');
+    const calm = all((r) => setupCue(game(), r));
+    expect(calm).toEqual(new Set([null, 'baraj', 'hazir']));
+    expect(all((r) => setupCue(game({ setup: setup({ twist: 'wind' }) }), r)).has('ruzgar')).toBe(true);
+    expect(all((r) => setupCue(game({ lives: 1 }), r)).has('son_can')).toBe(true);
+    expect(all((r) => setupCue(game({ mode: 'gunluk', lives: 1 }), r)).has('son_can')).toBe(false);
+  });
+
+  it('hepsi söylenmeden hiçbir söz yinelenmez', () => {
+    const bag = new Bag();
+    let last = '';
+    for (let round = 0; round < 5; round++) {
+      const heard = LINES.gol.map(() => bag.draw('gol'));
+      expect(new Set(heard).size).toBe(LINES.gol.length);
+      expect(heard[0]).not.toBe(last);
+      last = heard.at(-1)!;
+    }
+  });
+
+  it('kayıt paketinde her sözün sesi var', () => {
+    const file = 'public/assets/spiker.bin';
+    expect(existsSync(file)).toBe(true);
+    const b = readFileSync(file);
+    const n = b.readUInt32LE(0);
+    const clips = JSON.parse(b.subarray(4, 4 + n).toString()) as Record<string, [number, number, number]>;
+    expect(Object.keys(clips).sort()).toEqual(Object.values(LINES).flat().sort());
+    for (const [from, size, sec] of Object.values(clips)) {
+      expect(4 + n + from + size).toBeLessThanOrEqual(b.length);
+      expect(sec).toBeGreaterThan(0.5);
+      expect(sec).toBeLessThan(6);
+    }
+  });
+});
+
+describe('spikerin sırası', () => {
+  const make = (on = true) => {
+    const said: string[][] = [];
+    const seen: (string | null)[] = [];
+    const s = new Spiker({ speak: (t) => (said.push(t), t.map(() => 2)), hush: () => {} }, (t) => seen.push(t), on);
+    const run = (sec: number, waiting = false) => {
+      for (let t = 0; t < sec; t += 1 / 60) s.update(1 / 60, waiting);
+    };
+    return { s, said, seen, run };
+  };
+
+  it('golde önce bağırır, sonra şakasını yapar, altyazı ikisini izler', () => {
+    const { s, said, seen, run } = make();
+    s.result(shot('goal'), game({ streak: 1 }), false);
+    expect(LINES.nida).toContain(said[0]![0]);
+    expect(LINES.gol).toContain(said[0]![1]);
+    run(4.1);
+    expect(seen).toEqual([said[0]![0], said[0]![1], null]);
+  });
+
+  it('yeni sonuç eski sözü keser, süren söz varken atış öncesi laf atılmaz', () => {
+    const { s, said, run } = make();
+    s.result(shot('wall'), game(), false);
+    s.setup(game({ index: 0 }));
+    run(1.5);
+    expect(said.length).toBe(1);
+    s.result(shot('wall'), game(), false);
+    expect(said.length).toBe(2);
+  });
+
+  it('oyalanan oyuncuya takılır, vuran oyuncuyu rahat bırakır', () => {
+    const { said, run } = make();
+    run(10);
+    expect(said.length).toBe(0);
+    run(6.2, true);
+    expect(LINES.bekle).toContain(said[0]![0]);
+  });
+
+  it('susturulunca ne ses ne yazı çıkar', () => {
+    const { s, said, seen, run } = make(false);
+    s.setup(game({ index: 0 }));
+    s.result(shot('goal'), game(), false);
+    s.over(false);
+    run(8, true);
+    expect(said).toEqual([]);
+    expect(seen).toEqual([]);
+  });
+});

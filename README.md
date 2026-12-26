@@ -120,6 +120,7 @@ Sahnede 1 birim 1 metredir.
 - Golden sonra kamera golcüye döner. On iki sevinç var, kimini takım birlikte yapar; hepsi görülmeden hiçbiri yinelenmez (`src/actors/party.ts`)
 - Açılışta yazı ne diyorsa statta o olur: ışıklar yanar, taraftar gelir, pankartlar açılır, takımlar çıkar. Dokununca geçilir (`src/scene/show.ts`)
 - Güzel gollerden sonra ağır çekim tekrar
+- Alaycı bir Türk spiker: barajı, rüzgârı, golü ve kaçanı 130'dan fazla sözle tiye alır, sözler altyazıyla da çıkar. Ne söyleyeceğini o an sahada olan belirler (`src/core/spiker.ts`), sözler `src/core/lines.json` dosyasındadır. Menüden susturulabilir
 - Vuruş, direk, file ve seyirci sesleri; seriyle hızlanan tribün davulu
 
 ### Performans hedefleri
@@ -164,13 +165,15 @@ src/
   ui/          Skor ve menüler
   fonts/       Yazı tipleri
 tests/         Fizik ve puanlama testleri
-tools/         Modelleri, klipleri ve dokuları üreten betikler
+tools/         Modelleri, klipleri, dokuları ve spikerin sesini üreten betikler
 ```
 
 `physics` klasörü Three.js'e bağımlı değildir. Böylece ayrı test edilir ve ileride online modda sunucuda da çalıştırılabilir.
+
+Spikere söz eklemek için `src/core/lines.json` dosyasına yaz, sonra `tools/build_spiker.py` ile seslendirip paketle; sesi olmayan söz testten geçmez.
 
 `tools/` yalnızca varlıkları yeniden üretmek için gerekir; oyunu çalıştırmak veya derlemek için kullanılmaz.
 
 ## İçerik kuralı
 
-Oyunda gerçek kulüp, sponsor, futbolcu veya spiker adı, logosu ve sesi kullanılmaz. Dışarıdan alınan her model, doku ve sesin kaynağı ve lisansı repoda belirtilir: [public/assets/LICENSES.md](public/assets/LICENSES.md). Sesler kodla üretilir.
+Oyunda gerçek kulüp, sponsor, futbolcu veya spiker adı, logosu ve sesi kullanılmaz. Dışarıdan alınan her model, doku ve sesin kaynağı ve lisansı repoda belirtilir: [public/assets/LICENSES.md](public/assets/LICENSES.md). Spikerin sesi yapay zekâyla üretilmiştir, gerçek bir spikeri taklit etmez; diğer sesler kodla üretilir.

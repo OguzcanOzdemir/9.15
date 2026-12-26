@@ -41,6 +41,19 @@ export class Hud {
     }
   }
 
+  spikerOn(on: boolean): void {
+    for (const b of all('[data-spiker]')) b.textContent = on ? 'Spikeri sustur' : 'Spikeri aç';
+  }
+
+  /** Spikerin o an söylediği söz */
+  subtitle(text: string | null): void {
+    const p = $('booth');
+    p.hidden = !text;
+    if (!text) return;
+    p.textContent = text;
+    p.getAnimations().forEach((a) => (a.currentTime = 0));
+  }
+
   /** Menüdeki rekorlar, seviye ve görevler */
   menu(s: Saved): void {
     const best = (n: number, none: string) => (n ? `Rekor ${int(n)}` : none);
