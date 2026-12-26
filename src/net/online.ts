@@ -89,6 +89,18 @@ export interface Person {
   /** Oyna modundaki rekoru */
   best: number | null;
 }
+export interface Players {
+  /** Çevrim içi kişi sayısı, adını yazmamış olanlarla birlikte */
+  online: number;
+  /** Çevrim içi olup adını yazmış olanların sayısı */
+  named: number;
+  /** Adını yazmış bütün oyuncuların sayısı */
+  total: number;
+  /** Çevrim içi olanlar; yalnızca ilk sayfada */
+  near: Person[];
+  /** Çevrim dışı olanların bir sayfası */
+  far: Person[];
+}
 export interface Hello {
   online: number;
   /** Bekleyen arkadaşlık isteği */
@@ -247,9 +259,9 @@ export class Online {
 
   // Arkadaşlar
 
-  /** Çevrim içi oyuncular; others: adını yazmamış olanların sayısı */
-  people(): Promise<{ rows: Person[]; others: number }> {
-    return this.call('people', {}, false);
+  /** Adını yazmış bütün oyuncular; skip: çevrim dışı olanlardan kaçı daha önce alındı */
+  players(skip = 0): Promise<Players> {
+    return this.call('players', { p_skip: skip }, false);
   }
   friends(): Promise<Person[]> {
     return this.call('my_friends');

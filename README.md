@@ -146,7 +146,7 @@ Derlenen oyunun tamamı yaklaşık 7,6 MB'dir, yani ilk yükleme iki hedefin de 
 - [x] **6. Oynanış:** Fiskeyle vuruş, sonsuz mod, süreye karşı, günlük maç, görevler, gece maçı
 - [ ] **7. Yayın:** Mobil performans, gerçek cihaz testleri, web yayını
 - [ ] **Sonra:** Mağaza paketleri (Capacitor)
-- [x] **8. Çevrimiçi:** Misafir hesabı, haftalık lider tablosu, canlı düello, arkadaşlar, kimlerin çevrim içi olduğu, Google ve Apple ile giriş
+- [x] **8. Çevrimiçi:** Misafir hesabı, haftalık lider tablosu, canlı düello, arkadaşlar, oyuncu listesi, Google ve Apple ile giriş
 
 ### Çevrimiçi bölüm
 

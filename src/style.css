@@ -262,8 +262,10 @@ dialog > [data-logins] { margin-top: 20px; }
 .or .brand { min-height: 48px; font-size: 17px; }
 .or .bad { margin: 0; }
 dialog > .signed { margin: -8px 0 16px; color: var(--volt); font-weight: 650; }
-/* Arkadaşlar: boy sabit kalır ki sekme değişince pencere zıplamasın */
-.people { height: min(330px, calc(100dvh - 300px)); min-height: 110px; overflow: auto; overscroll-behavior: contain; margin: 0 -8px; padding: 4px 8px 0; }
+/* Arkadaşlar: pencerenin boyu sabittir, yalnızca liste kayar; sekme değişince bir şey zıplamaz */
+#friendsBox[open] { display: flex; flex-direction: column; height: min(680px, 92dvh); overflow: hidden; }
+#friendsBox > * { flex: none; }
+#friendsBox > .people { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; margin: 0 -8px; padding: 4px 8px 0; }
 #friendList li { display: flex; align-items: center; gap: 8px; min-height: 60px; border-bottom: 1px solid #ffffff14; }
 #friendList li::before { content: ''; flex: none; width: 10px; height: 10px; margin-right: 4px; border-radius: 50%; background: #ffffff38; }
 #friendList .on::before { background: #3ee07a; }
@@ -277,7 +279,17 @@ dialog > .signed { margin: -8px 0 16px; color: var(--volt); font-weight: 650; }
 #friendList .sent { background: none; padding: 0; color: var(--dim); font-weight: 600; font-size: 15px; }
 #friendList .dots { min-width: 44px; padding: 0; background: none; font-size: 22px; }
 dialog .people .note { margin: 14px 0; color: #c4cee0; }
-#findForm { margin: 10px 0 4px; }
+#findForm { margin: 10px 0 0; }
+#findForm #findField { min-height: 50px; font-size: 18px; font-weight: 600; }
+#findForm input::-webkit-search-cancel-button { filter: invert(1); }
+.crowd { display: flex; justify-content: space-between; align-items: center; font-weight: 700; }
+.crowd b { display: flex; align-items: center; gap: 9px; color: #6df09a; font-weight: 750; }
+.crowd b::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: #3ee07a; box-shadow: 0 0 0 4px #3ee07a38; margin-left: 4px; }
+.crowd span { color: var(--dim); font-weight: 600; }
+#friendList .head { min-height: 0; padding: 14px 0 4px; border: 0; color: var(--dim); font-size: 14px; font-weight: 700; }
+#friendList .head::before { display: none; }
+#friendList li:not(.on, .head) b { color: #c4cee0; }
+#friendMore { width: 100%; }
 .duels { display: grid; gap: 6px; max-height: 32dvh; overflow: auto; overscroll-behavior: contain; }
 .duels button { width: 100%; min-height: 48px; display: grid; grid-template-columns: minmax(62px, auto) 1fr; align-items: center; gap: 12px; padding: 6px 14px; border-radius: 11px; background: #ffffff12; text-align: left; font-weight: 600; }
 .duels b { font: 850 25px/1 var(--tall); font-variant-numeric: tabular-nums; }
@@ -321,6 +333,15 @@ dialog .people .note { margin: 14px 0; color: #c4cee0; }
   .call { top: 11%; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+/* Yatay telefonda arama solda, liste sağda */
+@media (max-height: 480px) and (min-width: 560px) {
+  #friendsBox[open] { display: grid; grid-template: auto auto auto auto 1fr / 210px 1fr; column-gap: 20px; width: min(92vw, 680px); padding: 16px 20px; }
+  #friendsBox h2 { font-size: 32px; margin-bottom: 8px; }
+  #friendsBox > * { grid-column: 1; }
+  #friendsBox > .people { grid-area: 1 / 2 / 6 / 3; }
+  #friendsBox > .mode { align-self: end; }
+}
 
 /* Dar ekranda çarpan ve rekor puanın altına iner; büyük puan duraklat düğmesini dışarı itmez */
 @media (max-width: 559px) {

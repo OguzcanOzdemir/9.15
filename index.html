@@ -169,13 +169,14 @@
       <h2>Arkadaşlar</h2>
       <div class="tabs" id="friendTabs" role="group" aria-label="Liste">
         <button data-tab="arkadas">Arkadaşlarım</button>
-        <button data-tab="cevrim">Çevrim içi</button>
-        <button data-tab="ara">Ara</button>
+        <button data-tab="oyuncu">Oyuncular</button>
       </div>
-      <form id="findForm" hidden><input id="findField" type="search" maxlength="16" placeholder="Takma ad" aria-label="Takma ad ara" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" /></form>
-      <div class="people">
+      <form id="findForm" hidden><input id="findField" type="search" maxlength="16" placeholder="Oyuncu ara" aria-label="Takma adıyla oyuncu ara" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" /></form>
+      <p class="crowd" id="crowd" hidden><b></b><span></span></p>
+      <div class="people" id="people">
         <ul id="friendList"></ul>
         <p class="note" id="friendNote" role="status"></p>
+        <button class="link" id="friendMore" hidden>Daha fazla göster</button>
       </div>
       <button class="mode" id="friendsClose"><b>Kapat</b></button>
     </dialog>

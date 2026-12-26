@@ -184,8 +184,19 @@ describe.skipIf(!url)('sunucu', () => {
     expect(await why(c.ask(pa!.tag))).toBe('ad_gerek');
     await b.setName(nb);
     await b.hello();
-    expect((await a.people()).rows.filter((p) => p.name === na || p.name === nb).map((p) => [p.name, p.me]).sort()).toEqual([[na, true], [nb, false]].sort());
-    expect((await player().people()).rows.some((p) => p.me)).toBe(false);
+    const all = await a.players();
+    expect(all.near[0]).toMatchObject({ name: na, me: true, on: true });
+    expect(all.near.some((p) => p.name === nb && !p.me)).toBe(true);
+    expect(all.online).toBeGreaterThanOrEqual(all.named);
+    expect(all.total).toBeGreaterThanOrEqual(2);
+    // Oyunu hiç açmamış oyuncu da listededir, hesabı olmayan da listeyi görür
+    const d = player();
+    await d.setName(`Uzak ${id}`);
+    const seen = await player().players();
+    expect(seen.far.find((p) => p.name === `Uzak ${id}`)).toMatchObject({ on: false, me: false, bond: null });
+    expect([...seen.near, ...seen.far].some((p) => p.me)).toBe(false);
+    expect((await a.players(1)).near).toEqual([]);
+    await d.deleteAccount();
 
     const [pb] = await a.find(`cagri ${id}`);
     expect(await a.ask(pb!.tag)).toBe('giden');
