@@ -25,6 +25,8 @@ export class Stage {
   private slow = 0;
   private fast = 0;
   private avg = 16;
+  /** Çözünürlük ve gölgeler kısıldı ama cihaz hâlâ yetişemiyor */
+  strained = false;
 
   constructor(canvas: HTMLCanvasElement, readonly q: Quality) {
     this.renderer = new WebGLRenderer({ canvas, antialias: false, stencil: false, depth: false, powerPreference: 'high-performance' });
@@ -126,6 +128,7 @@ export class Stage {
       // Çözünürlük yetmedi: gölgeler sondan başlayarak kapanır
       const l = [...this.lights].reverse().find((x) => x.castShadow);
       if (l) l.castShadow = false;
+      else this.strained = true;
       this.slow = 0;
     } else if (this.fast > 600 && this.dpr < max) {
       this.dpr = Math.min(max, this.dpr * 1.12);

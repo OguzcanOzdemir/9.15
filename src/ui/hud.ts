@@ -45,7 +45,7 @@ export class Hud {
   menu(s: Saved): void {
     const best = (n: number, none: string) => (n ? `Rekor ${int(n)}` : none);
     $('bestSonsuz').textContent = best(s.best.sonsuz, 'Üç can');
-    $('bestSure').textContent = best(s.best.sure, 'Goller süre ekler');
+    $('bestSure').textContent = best(s.best.sure, '2 dakika');
     $('bestDay').textContent = best(s.best.gunluk, 'Bugün oynanmadı');
     this.progress(s);
   }
@@ -136,7 +136,6 @@ export class Hud {
     if (s.gold) rows.push(['Altın top', '×2', true]);
     if (s.mult > 1) rows.push([`${game.streak} gollük seri`, `×${dec(s.mult)}`, true]);
     if (r.life) rows.push(['Can', '+1', true]);
-    if (r.time) rows.push(['Süre', `+${dec(r.time)} sn`, true]);
     $('callRows').replaceChildren(
       ...rows.map(([a, b, hot], i) => {
         const li = el('li', a, hot ? 'hot' : '');
@@ -227,6 +226,7 @@ export class Hud {
     } else if (game.total === 0) $('total').textContent = '0';
     document.body.toggleAttribute('data-draw', game.phase === 'aim' && !!game.strike);
     document.body.toggleAttribute('data-drama', game.dramatic);
+    document.body.toggleAttribute('data-party', game.party);
   }
 
   /** Süreli oyunun saati. Son beş saniyede her yeni saniyede true döner. */
@@ -237,7 +237,7 @@ export class Hud {
     const down = this.second > s;
     this.second = s;
     const c = $('clock');
-    c.textContent = String(s);
+    c.textContent = s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : String(s);
     c.classList.toggle('low', s <= 5);
     return down && s <= 5;
   }

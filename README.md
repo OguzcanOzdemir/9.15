@@ -37,7 +37,7 @@ Direk, doksan, kalecinin parmak ucu ve kıl payı auta giden toplar kendiliğind
 | Mod | Kural |
 | --- | --- |
 | Oyna | Üç can, bitene kadar. Art arda beş gol bir can geri verir |
-| Süreye karşı | 30 saniyeyle başlar. Her gol süre ekler, eklenen süre giderek azalır. Sonuç gösterilirken saat durur |
+| Süreye karşı | İki dakikada en çok puan. Saat hiç durmaz; sonuca dokunmak vakit kazandırır |
 | Günün maçı | O gün herkese aynı on frikik |
 
 Üçüncü atıştan sonra sürprizler gelir: rüzgâr, gezen hedef, altın top, altı kişilik baraj. Her beşinci atışta usta kaleci çıkar.
@@ -115,7 +115,9 @@ Sahnede 1 birim 1 metredir.
 - Biçme şeritli, yakında tek tek görünen çimler
 - Topun çarpmasıyla dalgalanan file
 - Her beş atışta değişen, formaları farklı beş rakip takım
-- Hareket yakalama animasyonlu oyuncu, baraj ve kaleci
+- Hareket yakalama animasyonlu oyuncu ve baraj, fizikle hareket eden kaleci
+- Sahada iki takımdan eşleşmiş oyuncular: vuruşla kaleye koşar, sonuca sevinir ya da üzülür. Topun yolundan uzak dururlar, sonucu etkilemezler (`src/actors/field.ts`)
+- Golden sonra kamera golcüye döner: diz kayması, uçak koşusu ya da dönerek sıçrama, arkasından koşan takım arkadaşları (`src/actors/moves.ts`)
 - Güzel gollerden sonra ağır çekim tekrar
 - Vuruş, direk, file ve seyirci sesleri; seriyle hızlanan tribün davulu
 

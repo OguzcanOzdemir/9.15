@@ -7,14 +7,16 @@ export interface Quality {
   tufts: number;
   crowd: number;
   particles: number;
+  /** Sahadaki görüntülük oyuncu sayısı */
+  extras: number;
   /** İşleme hattındaki kenar yumuşatma örneği */
   samples: number;
 }
 
 export const TIERS: Record<Quality['name'], Quality> = {
-  low: { name: 'low', maxDpr: 1.25, shadow: 1024, shadowLights: 1, tufts: 2200, crowd: 13000, particles: 160, samples: 0 },
-  mid: { name: 'mid', maxDpr: 1.75, shadow: 1024, shadowLights: 2, tufts: 5500, crowd: 22000, particles: 260, samples: 4 },
-  high: { name: 'high', maxDpr: 2, shadow: 2048, shadowLights: 3, tufts: 15000, crowd: 36000, particles: 420, samples: 4 },
+  low: { name: 'low', maxDpr: 1.25, shadow: 1024, shadowLights: 1, tufts: 2200, crowd: 13000, particles: 160, extras: 3, samples: 0 },
+  mid: { name: 'mid', maxDpr: 1.75, shadow: 1024, shadowLights: 2, tufts: 5500, crowd: 22000, particles: 260, extras: 5, samples: 4 },
+  high: { name: 'high', maxDpr: 2, shadow: 2048, shadowLights: 3, tufts: 15000, crowd: 36000, particles: 420, extras: 7, samples: 4 },
 };
 
 /** İlk tahmin; oyun sırasında kare süresine göre çözünürlük ayrıca ayarlanır. */

@@ -218,8 +218,8 @@ export function makeWind(): { mesh: Mesh; update: (clock: number, wind: number) 
   };
 }
 
-/** Golde kale direklerinin dışından fışkıran konfeti */
-export function makeConfetti(count: number): { mesh: Mesh; fire: (clock: number) => void; update: (clock: number) => void } {
+/** Golde kale direklerinin dışından, sevinçte golcünün iki yanından fışkıran konfeti */
+export function makeConfetti(count: number): { mesh: Mesh; fire: (clock: number, x?: number, z?: number, half?: number) => void; update: (clock: number) => void } {
   const r = makeRng(77);
   const g = new InstancedBufferGeometry();
   const q = new PlaneGeometry(0.1, 0.16);
@@ -237,13 +237,13 @@ export function makeConfetti(count: number): { mesh: Mesh; fire: (clock: number)
   g.instanceCount = count;
   const m = new ShaderMaterial({
     side: DoubleSide,
-    uniforms: { uT: { value: 0 } },
+    uniforms: { uT: { value: 0 }, uAt: { value: new Vector3() } },
     vertexShader: /* glsl */ `
-      attribute vec4 vel; attribute vec3 tint; uniform float uT; varying vec3 vC;
+      attribute vec4 vel; attribute vec3 tint; uniform float uT; uniform vec3 uAt; varying vec3 vC;
       void main(){
         float t = uT; float s = vel.w < .5 ? -1. : 1.;
         float k = (1. - exp(-1.9 * t)) / 1.9; // hava direnci
-        vec3 p = vec3(s * 4.6, .3, -.6) + vec3(vel.x - s * 1.4, vel.y, vel.z) * k;
+        vec3 p = vec3(uAt.x + s * uAt.z, .3, uAt.y) + vec3(vel.x - s * 1.4, vel.y, vel.z) * k;
         p.y -= 1.5 * t * t * (.6 + vel.w * .5) * exp(-.12 * t);
         p.x += sin(t * 3. + vel.w * 40.) * .25;
         float a = t * (6. + vel.w * 9.) + vel.w * 30.;
@@ -262,7 +262,11 @@ export function makeConfetti(count: number): { mesh: Mesh; fire: (clock: number)
   let at = -9;
   return {
     mesh,
-    fire: (clock) => (at = clock),
+    // Yer: x, z ve iki fıskiyenin ortadan uzaklığı
+    fire(clock, x = 0, z = -0.6, half = 4.6) {
+      at = clock;
+      m.uniforms.uAt!.value.set(x, z, half);
+    },
     update(clock) {
       const t = clock - at;
       mesh.visible = t >= 0 && t < 3.5;

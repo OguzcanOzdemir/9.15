@@ -101,6 +101,11 @@ body[data-draw] .twist { opacity: 0; }
 .call li.hot b { color: inherit; }
 .call .plus { font: 900 clamp(44px, 12vmin, 84px)/1 var(--tall); margin-top: 12px; font-variant-numeric: tabular-nums; animation: pop .45s .3s var(--spring) both; }
 .call :is(p, ul):empty { display: none; }
+/* Golcü sevinirken yazı kısalır, oyuncunun önünü açar */
+body[data-party] .radar { display: none; }
+body[data-party] .call :is(.sub, ul) { opacity: 0; animation: none; }
+@media (orientation: landscape) { body[data-party] .call { right: 46%; top: 22%; } }
+body[data-party] .call .plus { transform: translateY(-104px); animation: none; }
 @keyframes slam { from { opacity: 0; transform: scale(2.3) rotate(-4deg); } }
 @keyframes pop { from { opacity: 0; transform: translateY(16px) scale(.8); } }
 .slow { position: absolute; left: var(--l); bottom: calc(7vh + 14px); font: 850 34px/1 var(--tall); text-shadow: 0 1px 10px #000; pointer-events: none; }

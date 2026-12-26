@@ -19,6 +19,8 @@ export class Character {
   readonly rig: Rig;
   /** Karıştırma için ikinci duruş */
   readonly temp: Rig;
+  /** Sevinç gibi iki aşamalı karışımlar için üçüncüsü */
+  readonly spare: Rig;
   readonly clips: Clips;
   private readonly shirt: MeshStandardMaterial;
 
@@ -52,6 +54,7 @@ export class Character {
     this.group.add(model);
     this.rig = new Rig(model);
     this.temp = new Rig(model);
+    this.spare = new Rig(model);
     this.clips = assets.clips;
   }
 

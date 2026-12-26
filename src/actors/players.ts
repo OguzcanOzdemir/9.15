@@ -1,4 +1,4 @@
-import { Matrix4, Quaternion, Vector3 } from 'three';
+import { Matrix4, Quaternion, Sphere, Vector3, type Frustum } from 'three';
 import { RUNUP } from '../core/game';
 import { JUMP_TIME, TAKEOFF, jumpHeight } from '../physics/bodies';
 import { along, at, J, joints, shape, type Frame, type Joints } from '../physics/body';
@@ -8,6 +8,8 @@ import type { Setup } from '../physics/setup';
 import { sampleKeeper, type Flight } from '../physics/simulate';
 import { clamp, smooth, sub, type Vec3 } from '../physics/vec';
 import type { Character } from './character';
+import { dodge, fadeIn, gatherAt, RUN_SPEED, spotAt, type Spot } from './field';
+import { arms, gait, partyPose, partyRun, put, travel, type Mood, type Party } from './moves';
 import { Rig } from './rig';
 
 const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
@@ -30,6 +32,19 @@ function lookAt(rig: Rig, target: Vector3, w = 0.8): void {
   rig.fk(neck);
   rig.setWorld(HEAD, half.multiply(rig.world[HEAD]!));
   rig.fk(HEAD);
+}
+
+/** Golcünün sevinci: s, golden beri geçen süre; yaw, koştuğu yön (dünya) */
+export interface Celebration {
+  kind: Party;
+  s: number;
+  decided: number;
+  yaw: number;
+}
+export interface Star {
+  x: number;
+  z: number;
+  yaw: number;
 }
 
 /** Topa geliş hareketinin süresi ve ayağın gerili beklediği an, temasa göre s */
@@ -100,6 +115,34 @@ export class Kicker {
     return -APPROACH + (APPROACH + COCKED) * this.wind + 0.008 * Math.sin(clock * 2.6) * this.wind;
   }
 
+  /** Golcünün s anında bulunacağı yer */
+  star(p: Celebration, s = p.s): Star {
+    const { group, clips, temp } = this.c;
+    const last = clips.info.kick!.frames - 1;
+    clips.sample('kick', Math.min(this.contact + p.decided * FPS, last), temp);
+    const at = V(temp.root.x, 0, temp.root.z).applyAxisAngle(Y, group.rotation.y).add(group.position);
+    const { d } = partyRun(p.kind, s);
+    return { x: at.x + Math.sin(p.yaw) * d, z: at.z + Math.cos(p.yaw) * d, yaw: p.yaw };
+  }
+
+  /** Golden sonra: vuruşun sonundan koşuya geçer ve sevincini yapar. */
+  celebrate(t: number, clock: number, p: Celebration, eye: Vector3): void {
+    const { rig, temp, spare, group } = this.c;
+    this.wind = 0;
+    this.pose(t, clock, false);
+    const turn = p.yaw - group.rotation.y;
+    const yaw = Math.atan2(Math.sin(turn), Math.cos(turn));
+    const local = (x: number, z: number, y = 0) => V(x - group.position.x, y, z - group.position.z).applyAxisAngle(Y, -group.rotation.y);
+    const { x, z } = this.star(p);
+    const at = local(x, z);
+    const spin = partyPose(spare, temp, p.kind, p.s);
+    put(spare, at.x, at.z, yaw * smooth(0, 0.35, p.s) + spin);
+    rig.blend(spare, smooth(0, 0.3, p.s));
+    rig.fk();
+    if (!spin || spin > 6.2) lookAt(rig, local(eye.x, eye.z, eye.y), 0.6 * smooth(0.4, 0.8, p.s));
+    rig.apply();
+  }
+
   /** t: temasa göre zaman. Koşu payı, ayağın o an gerildiği yerden topa iner. */
   update(t: number, clock: number, happy: boolean, replay: boolean): void {
     if (t < 0 && !replay) return this.pose(this.cocked(clock) * clamp(-t / RUNUP, 0, 1), clock, happy);
@@ -167,8 +210,8 @@ export class WallMan {
     this.c.place(s.x, s.z, Math.atan2(setup.ball.x - s.x, setup.ball.z - s.z));
   }
 
-  /** eye: kamera; topu kovalarken barajın içinden geçerse önünü kapatan oyuncu gizlenir */
-  update(t: number, clock: number, ball: Vector3, eye: Vector3): void {
+  /** eye: kamera; topu kovalarken barajın içinden geçerse önünü kapatan oyuncu gizlenir. lost: yenen golden beri geçen süre */
+  update(t: number, clock: number, ball: Vector3, eye: Vector3, lost: number): void {
     const s = this.spec;
     if (!s) return;
     this.c.group.visible = t < 0 || Math.hypot(eye.x - s.x, eye.z - s.z) > 2.3;
@@ -204,7 +247,96 @@ export class WallMan {
     rig.limb('arm', 'L', at(close), V(0.9, 0.1, -0.5));
     rig.limb('arm', 'R', at(-close), V(-0.9, 0.1, -0.5));
     const b = ball.clone().sub(group.position).applyAxisAngle(Y, -group.rotation.y);
-    lookAt(rig, b, 0.75);
+    const sad = smooth(0.15, 0.6, lost + this.slot * -0.05);
+    if (sad > 0) arms(rig, this.slot % 3 ? 'bas' : 'bel', clock, sad);
+    lookAt(rig, b, 0.75 * (1 - 0.7 * sad));
+    rig.apply();
+  }
+}
+
+const ball3 = new Sphere();
+const turnTo = (a: number, b: number, k: number): number => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
+
+/** Sahadaki öteki oyuncular: vuruşla kaleye koşar, sonuca sevinir ya da üzülür. Topa dokunmazlar. */
+export class FieldMan {
+  private spot: Spot | null = null;
+  private flight: Flight | null = null;
+
+  constructor(readonly c: Character, readonly home: boolean, private readonly i: number) {}
+
+  place(s: Spot | undefined): void {
+    this.spot = s ?? null;
+    this.flight = null;
+    this.c.group.visible = !!s;
+  }
+
+  /** Ekrana girmeyen oyuncu çizilmez; pay, gölgesi görünenler için */
+  cull(view: Frustum): void {
+    const { group } = this.c;
+    if (group.visible) group.visible = view.intersectsSphere(ball3.set(group.position.clone().setY(1), 2.2));
+  }
+
+  follow(f: Flight): void {
+    this.flight = f;
+    if (this.spot) this.spot = dodge(this.spot, f);
+  }
+
+  /** t: vuruştan beri geçen süre; star: golcünün duracağı yer (gol olduysa) */
+  update(t: number, clock: number, ball: Vector3, eye: Vector3, star: Star | null): void {
+    const { spot, i, flight: f } = this;
+    if (!spot) return;
+    const { rig, temp, clips, group } = this.c;
+    const run = spotAt(spot, t);
+    let { x, z, d, v } = run;
+    const s = f ? t - f.decided : -1;
+    const kicked = Math.atan2(spot.tx - spot.x, spot.tz - spot.z);
+    let face = Math.atan2(ball.x - x, ball.z - z);
+    let way = kicked;
+    let mood: Mood = 'kollar';
+    let w = 0;
+    if (star && this.home && s > 0) {
+      // Golcüye koşar: başlangıcı, o anki koşusundan yumuşakça ayrılır
+      const g = gatherAt(star, i);
+      const from = spotAt(spot, f!.decided);
+      const D = Math.hypot(g.x - from.x, g.z - from.z);
+      const go = travel(D, RUN_SPEED + 0.9, s - 0.05 - i * 0.05);
+      const k = D ? go.d / D : 0;
+      const m = fadeIn(s);
+      x += (from.x + (g.x - from.x) * k - x) * m;
+      z += (from.z + (g.z - from.z) * k - z) * m;
+      way = turnTo(kicked, Math.atan2(g.x - from.x, g.z - from.z), m);
+      d += go.d;
+      v += (go.v - v) * m;
+      face = Math.atan2(star.x - x, star.z - z);
+      const near = smooth(1.2, 0.3, D - go.d);
+      mood = near > 0.5 && i % 2 ? 'alkis' : 'kollar';
+      w = smooth(0.05, 0.3, s) * (mood === 'kollar' ? 1 : smooth(0.5, 0.9, near));
+    } else if (s > 0) {
+      // Kendi takımının işine gelmeyen sonuçta elleri başında ya da belinde kalır, gelen sonuçta alkışlar
+      mood = (f!.outcome === 'goal') !== this.home ? (i % 2 ? 'bas' : 'bel') : 'alkis';
+      w = smooth(0.2, 0.6, s - 0.06 * i);
+    }
+    const moving = smooth(0.15, 1.3, v);
+    this.c.place(x, z, turnTo(face, way, moving));
+    group.visible = Math.hypot(eye.x - x, eye.z - z) > (t < 0 ? 0.8 : 1.7);
+    if (!group.visible) return;
+    clips.sample(i % 2 ? 'idle' : 'idle2', clock * FPS * 0.85 + i * 97, rig, true);
+    if (i && w < 1) {
+      // Ceza sahasındakiler kaleciye benzer hafif çömelik bir duruşta tetiktedir
+      clips.sample('ready', clock * FPS * 0.7 + i * 31, temp, true);
+      rig.blend(temp, 0.45 * (1 - w));
+    }
+    rig.root.x *= 0.25;
+    rig.root.z *= 0.25;
+    if (w > 0.5 && mood !== 'bas' && mood !== 'bel') rig.root.y += 0.12 * Math.abs(Math.sin(clock * 7 + i)) * (1 - moving) * (w - 0.5) * 2;
+    if (moving > 0) {
+      gait(temp, d + i * 0.7, v);
+      rig.blend(temp, moving);
+    }
+    rig.fk();
+    if (w > 0) arms(rig, mood, clock + i * 0.37, w);
+    const look = star && this.home && s > 0.3 ? V(star.x, 1.4, star.z) : ball.clone();
+    lookAt(rig, look.sub(group.position).applyAxisAngle(Y, -group.rotation.y), mood === 'bas' && w > 0.5 ? 0.2 : 0.7);
     rig.apply();
   }
 }

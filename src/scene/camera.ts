@@ -21,6 +21,8 @@ export interface Shot {
   dramatic: boolean;
   /** Gol oldu ve kutlanıyor */
   scored: boolean;
+  /** Kamera golcüdeyken onun yeri ve koştuğu yön */
+  star: { x: number; z: number; yaw: number } | null;
 }
 
 /** Yayın kamerası: nişan, kaleye süzülen uçuş, kıl payı yakın plan, gol, tekrar ve menü açıları */
@@ -32,6 +34,7 @@ export class CameraRig {
   private angle = 0;
   private shake = 0;
   private punch = 0;
+  private onStar = false;
 
   constructor(private readonly cam: PerspectiveCamera, private readonly calm: boolean) {}
 
@@ -62,7 +65,20 @@ export class CameraRig {
     const d = goalDir(setup.ball);
     const rx = -d.z;
     const rz = d.x;
-    if (phase === 'menu' || phase === 'over') {
+    const { star } = s;
+    if (!!star !== this.onStar) {
+      this.onStar = !!star;
+      this.cut = true;
+    }
+    if (star) {
+      // Sevinç: golcünün önünde alçaktan geri çekilen kamera; yazılar üstte kalsın diye oyuncu alta yakın durur
+      const a = star.yaw + 0.3 * Math.sign(Math.sin(star.yaw) || 1);
+      const far = tall ? 5.4 : 5.8;
+      p.set(star.x + Math.sin(a) * far, 0.95, star.z + Math.cos(a) * far);
+      l.set(star.x, tall ? 1.5 : 1.25, star.z);
+      fov = tall ? 50 : 36;
+      rate = 14;
+    } else if (phase === 'menu' || phase === 'over') {
       // Topun dibinden, projektörlerin altında ağır ağır dönen çekim
       const a = this.calm ? 0.3 : Math.sin(clock * 0.11) * 0.55 + 0.1;
       const c = Math.cos(a);

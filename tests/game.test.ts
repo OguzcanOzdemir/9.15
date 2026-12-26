@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daySeed, dramaOf, Game, LIVES, START_TIME, timeFor, type GameEvents, type Mode } from '../src/core/game';
+import { daySeed, dramaOf, Game, LIVES, START_TIME, type GameEvents, type Mode } from '../src/core/game';
 import { SHOTS_PER_GAME } from '../src/physics/setup';
 import type { Strike } from '../src/physics/strike';
 
@@ -112,6 +112,38 @@ describe('oyun akışı', () => {
   });
 });
 
+describe('golcünün sevinci', () => {
+  /** Golden sonra dokunmadan sıradaki topa kadar geçen süre ve sevincin görünüp görünmediği */
+  const after = (mode: Mode) => {
+    const g = new Game(quiet);
+    g.start(mode, 11);
+    kick(g, corner(g));
+    expect(g.results[0]!.flight.outcome).toBe('goal');
+    let time = 0;
+    let party = false;
+    while (g.phase === 'flight') {
+      g.update(DT);
+      party ||= g.party;
+      time += DT;
+    }
+    return { time, party };
+  };
+  it('oyunda görünür ama uzamaz, süreli modda tempoyu bölmez', () => {
+    expect(after('sonsuz').party).toBe(true);
+    expect(after('sonsuz').time).toBeLessThan(3);
+    expect(after('sure').party).toBe(false);
+    expect(after('sure').time).toBeLessThan(1);
+  });
+  it('dokunuşla atlanır', () => {
+    const g = new Game(quiet);
+    g.start('sonsuz', 11);
+    kick(g, corner(g));
+    while (!g.party) g.update(DT);
+    g.skip();
+    expect(g.phase).toBe('aim');
+  });
+});
+
 describe('süreye karşı', () => {
   it('oynanmazsa süre dolunca biter', () => {
     const g = new Game(quiet);
@@ -119,22 +151,24 @@ describe('süreye karşı', () => {
     expect(g.phase).toBe('over');
     expect(g.results).toHaveLength(0);
   });
-  it('gol süre ekler, sonuç beklerken saat durur', () => {
+  it('iki dakikadır: gol süre eklemez, sonuç beklerken de saat akar', () => {
+    expect(START_TIME).toBe(120);
     const g = new Game(quiet);
     g.start('sure', 11);
     kick(g, corner(g));
     const r = g.results[0]!;
     expect(r.flight.outcome).toBe('goal');
-    expect(r.time).toBeGreaterThan(0);
     const { clock } = g;
+    expect(clock).toBeLessThan(START_TIME);
     g.update(DT);
-    expect(g.clock).toBe(clock);
+    expect(g.clock).toBeCloseTo(clock - DT, 6);
   });
-  it('hep gol atan bile sonsuza kadar oynayamaz', () => {
+  it('hep gol atan da iki dakika oynar, son top sayılır', () => {
     const g = new Game(quiet);
-    expect(play(g, 'sure', () => corner(g), 0.7)).toBeLessThan(300);
+    const time = play(g, 'sure', () => corner(g), 0.7);
+    expect(time).toBeGreaterThan(START_TIME - 0.1);
+    expect(time).toBeLessThan(START_TIME + 5);
     expect(g.phase).toBe('over');
-    expect(timeFor(1, false)).toBeGreaterThan(timeFor(15, false));
   });
 });
 

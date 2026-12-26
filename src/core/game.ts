@@ -4,7 +4,7 @@ import { Path, type Strike } from '../physics/strike';
 import { FIRE, isTopCorner, nearMiss, NO_SCORE, scoreGoal, type Score } from './scoring';
 
 export type Phase = 'menu' | 'aim' | 'run' | 'flight' | 'replay' | 'over';
-/** sonsuz: üç can, bitene kadar. sure: süre bitene kadar, goller süre ekler. gunluk: herkese aynı on atış. */
+/** sonsuz: üç can, bitene kadar. sure: iki dakikada en çok puan. gunluk: herkese aynı on atış. */
 export type Mode = 'sonsuz' | 'sure' | 'gunluk';
 
 export interface ShotResult {
@@ -13,8 +13,6 @@ export interface ShotResult {
   topCorner: boolean;
   /** Bu golle can kazanıldı */
   life: boolean;
-  /** Bu golün saate eklediği süre, s */
-  time: number;
 }
 
 export interface GameEvents {
@@ -31,7 +29,11 @@ export interface GameEvents {
 /** Bırakınca ayağın topa değmesine kadar geçen süre, s. Oyuncu çizim sırasında zaten gerilmiştir. */
 export const RUNUP = 0.07;
 export const LIVES = 3;
-export const START_TIME = 30;
+/** Süreye karşı modun uzunluğu, s */
+export const START_TIME = 120;
+/** Golden bu kadar sonra kamera golcüye döner; sevinç dahil bekleme, s */
+const PARTY_AT = 0.8;
+const PARTY_END = 2.9;
 export const REPLAY_SPEED = 0.5;
 /** Kıl payı anlarda zamanın hızı ve ağır çekimin o andan ne kadar önce başlayıp ne kadar sonra bittiği, s */
 const DRAMA_SPEED = 0.2;
@@ -49,9 +51,6 @@ export function dramaOf(f: Flight): number | null {
   if (f.outcome === 'saved') return f.tip.gap === 0 && Math.abs(f.path.strike.x) > 2.7 ? f.tip.t : null;
   return c && nearMiss(f.outcome, c) ? c.t : null;
 }
-
-/** Golün saate eklediği süre: oyun uzadıkça azalır, özel goller biraz fazlasını verir. */
-export const timeFor = (goals: number, special: boolean): number => Math.round((Math.max(0.4, 2.4 - 0.1 * goals) + (special ? 0.6 : 0)) * 10) / 10;
 
 /** Oyunun kuralları ve zaman akışı. Çizimi ve arayüzü bilmez. */
 export class Game {
@@ -100,6 +99,11 @@ export class Game {
   /** Kıl payı bir an ağır çekimde mi */
   get dramatic(): boolean {
     return this.phase === 'flight' && this.drama !== null && this.t > this.drama - DRAMA_LEAD && this.t < this.drama + DRAMA_TAIL;
+  }
+
+  /** Kamera golcünün sevincinde mi. Süreli oyunda tempo bölünmesin diye kaleden ayrılmaz. */
+  get party(): boolean {
+    return this.phase === 'flight' && this.shown && this.mode !== 'sure' && this.flight!.outcome === 'goal' && this.wait > PARTY_AT;
   }
 
   private go(p: Phase): void {
@@ -193,9 +197,9 @@ export class Game {
     const sdt = dt * this.speed;
     this.freeze = Math.max(0, this.freeze - dt);
     this.age += sdt;
-    // Saat sonucu beklerken durur; süre biterken havada olan top son şanstır
-    if (this.mode === 'sure' && !this.shown && (this.phase === 'aim' || this.phase === 'flight')) {
-      this.clock = Math.max(0, this.clock - sdt);
+    // Saat gerçek zamanla akar, ağır çekimde de durmaz; süre biterken havada olan top son şanstır
+    if (this.mode === 'sure' && this.phase !== 'menu' && this.phase !== 'over') {
+      this.clock = Math.max(0, this.clock - dt);
       if (!this.clock && this.phase === 'aim') {
         this.finish();
         return sdt;
@@ -219,7 +223,7 @@ export class Game {
       if (!this.shown) return sdt;
       this.wait += dt;
       const quick = this.mode === 'sure';
-      if (this.wait < (goal ? (quick ? 0.85 : 1.35) : quick ? 0.6 : 0.95)) return sdt;
+      if (this.wait < (goal ? (quick ? 0.85 : PARTY_END) : quick ? 0.6 : 0.95)) return sdt;
       if (goal && !quick && this.special(this.results[this.results.length - 1]!)) {
         this.t = -0.1;
         this.cursor = 0;
@@ -263,9 +267,7 @@ export class Game {
       }
     }
     const topCorner = goal && !!f.crossing && isTopCorner(f.crossing.x, f.crossing.y);
-    const time = goal && this.mode === 'sure' ? timeFor(this.goals, topCorner || score.bonuses.some((b) => b.id === 'hedef')) : 0;
-    this.clock += time;
-    const r: ShotResult = { flight: f, score, topCorner, life, time };
+    const r: ShotResult = { flight: f, score, topCorner, life };
     this.results.push(r);
     this.on.result(r);
   }
