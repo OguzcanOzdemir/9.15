@@ -5,6 +5,7 @@ import {
 } from 'three';
 import { LensEffect } from './lens';
 import type { Quality } from './quality';
+import { litAt } from './show';
 
 /** Projektör kuleleri; ilki ana ışıktır ve en koyu gölgeyi verir. */
 const LAMPS = [
@@ -12,6 +13,9 @@ const LAMPS = [
   { at: new Vector3(42, 46, 22), power: 1.25, color: 0xdfeaff },
   { at: new Vector3(-16, 40, -42), power: 1.3, color: 0xcfe2ff },
 ];
+
+const AMBIENT = 0.32;
+const MIRROR = 0.42;
 
 /** Çizici, ışıklar, görüntü işleme hattı ve cihaz hızına uyum */
 export class Stage {
@@ -21,6 +25,7 @@ export class Stage {
   readonly lens = new LensEffect();
   private readonly composer: EffectComposer;
   private readonly lights: DirectionalLight[] = [];
+  private readonly ambient = new HemisphereLight(0x8fb0ff, 0x1c4a2a, AMBIENT);
   private dpr: number;
   private slow = 0;
   private fast = 0;
@@ -41,8 +46,8 @@ export class Stage {
     this.scene.fog = new Fog(0x0b1a33, 60, 300);
     this.scene.add(sky());
     this.scene.environment = this.environment();
-    this.scene.environmentIntensity = 0.42;
-    this.scene.add(new HemisphereLight(0x8fb0ff, 0x1c4a2a, 0.32));
+    this.scene.environmentIntensity = MIRROR;
+    this.scene.add(this.ambient);
     LAMPS.forEach((l, i) => {
       const d = new DirectionalLight(l.color, l.power);
       d.position.copy(l.at);
@@ -65,6 +70,16 @@ export class Stage {
     // Çok örnekli tamponu olmayan cihazda kenarları SMAA yumuşatır
     this.composer.addPass(new EffectPass(this.camera, ...(q.samples ? [bloom, tone] : [new SMAAEffect(), bloom, tone])));
     this.resize();
+  }
+
+  /** Açılışta sahayı projektörlerle birlikte aydınlatır; ortalama parlaklığı döndürür. */
+  power(): number {
+    const on = [30, 20, 0].map(litAt);
+    this.lights.forEach((l, i) => (l.intensity = LAMPS[i]!.power * on[i]!));
+    const mean = (on[0]! + on[1]! + on[2]!) / 3;
+    this.ambient.intensity = AMBIENT * (0.18 + 0.82 * mean);
+    this.scene.environmentIntensity = MIRROR * (0.05 + 0.95 * mean);
+    return mean;
   }
 
   /** Gölge haritalarını topla kale arasındaki bölgeye odaklar. */

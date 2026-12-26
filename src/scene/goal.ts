@@ -254,6 +254,8 @@ function netTexture(): CanvasTexture {
 }
 
 export interface Goal {
+  /** Filenin parlaklığı 0..1; ip ışıktan bağımsız çizilir */
+  light: (k: number) => void;
   group: Group;
   net: { update: (dt: number, ball: Vec3) => void; reset: () => void };
 }
@@ -284,6 +286,7 @@ export function makeGoal(): Goal {
   group.add(net.mesh);
   return {
     group,
+    light: (k) => (net.mesh.material as MeshBasicMaterial).color.setScalar(k),
     net: {
       update: (dt, b) => {
         net.track(b);

@@ -8,6 +8,7 @@ import { kmh } from './core/scoring';
 import { bindControls } from './input/controls';
 import { Assets } from './scene/assets';
 import { guessQuality } from './scene/quality';
+import { SHOW_END, SHOW_TAIL, STEPS } from './scene/show';
 import { Stage } from './scene/stage';
 import { World } from './scene/world';
 import { Hud } from './ui/hud';
@@ -275,9 +276,12 @@ async function boot(): Promise<void> {
 
   let clock = 0;
   let slow = false;
+  /** Açılış gösterisinin saniyesi; -1 başlamadı ya da bitti */
+  let opening = -1;
   const step = (dt: number) => {
     const d = blocked() ? 0 : dt;
     controls(d);
+    if (opening >= 0) show(opening + dt);
     const s = game.update(d);
     clock += s;
     world.update(game, d, s, clock);
@@ -292,12 +296,46 @@ async function boot(): Promise<void> {
     // İlk vuruşta ya da oyuncu durakladığında fiskeyi gösterir
     hud.lesson(game.phase === 'aim' && !game.armed && (!saved.drawn || game.age > 4));
   };
+  /** Yazı değiştiği anda stattaki olay da başlar. */
+  const show = (s: number) => {
+    const i = STEPS.findLastIndex((x) => s >= x.at);
+    if (s < SHOW_END && $('loadText').textContent !== STEPS[i]!.text) {
+      $('loadText').textContent = STEPS[i]!.text;
+      $('loadText').getAnimations().forEach((a) => (a.currentTime = 0));
+      world.scoreboard(STEPS[i]!.board[0], STEPS[i]!.board[1]);
+    }
+    $('loadBar').style.transform = `scaleX(${Math.min(1, s / SHOW_END)})`;
+    if (opening < SHOW_END && s >= SHOW_END) enter();
+    // Oyun başladıysa sahne beklemeden yerine oturur
+    const on = game.phase === 'menu' && s < SHOW_TAIL;
+    world.opening(on ? s : null);
+    opening = on ? s : -1;
+  };
+  /** Perde kalkar, menü gelir. */
+  const enter = () => {
+    toMenu();
+    $('load').classList.add('done');
+  };
+  const skip = () => {
+    if (opening < 0 || opening >= SHOW_END) return;
+    show(SHOW_TAIL);
+  };
+  $('load').addEventListener('pointerdown', skip);
+  addEventListener('keydown', (e) => {
+    if (opening < 0 || opening >= SHOW_END) return;
+    e.preventDefault();
+    skip();
+  });
+
   // Gölgelendiriciler ilk kareden önce derlenir, oyun başında takılma olmaz
   step(0);
   await stage.renderer.compileAsync(stage.scene, stage.camera);
   stage.render();
-  toMenu();
-  $('load').classList.add('done');
+  if (calm) enter();
+  else {
+    $('load').classList.add('show');
+    show(0);
+  }
 
   let last = performance.now();
   let manual = false;
@@ -317,7 +355,7 @@ async function boot(): Promise<void> {
   if (import.meta.env.DEV)
     Object.assign(window, {
       oyun: {
-        game, world, stage, saved,
+        game, world, stage, saved, opening: () => opening,
         /** Testler için: zamanı elle ilerletir */
         advance(seconds: number, render = true) {
           manual = true;

@@ -2,9 +2,12 @@ import {
   CanvasTexture, Color, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, NoColorSpace, PlaneGeometry, ShaderMaterial, Sphere, UniformsLib, UniformsUtils, Vector3, type IUniform,
 } from 'three';
 import { makeRng } from '../physics/rng';
+import { LIT, show } from './show';
 
 export interface Seat {
   p: Vector3;
+  /** Açılışta geldiği yol: sırasının merdiven başı (x, z) ve merdivenin yukarısı (x, z) */
+  way: [number, number, number, number];
   /** Projektör ışığı 0..1 */
   sun: number;
   side: 'home' | 'away';
@@ -188,9 +191,11 @@ function sector(seats: Seat[], r: () => number, mat: ShaderMaterial): Mesh {
   const at = new Float32Array(n * 4);
   const col = new Float32Array(n * 4);
   const rnd = new Float32Array(n * 4);
+  const way = new Float32Array(n * 4);
   const c = new Color();
   seats.forEach((s, i) => {
     at.set([s.p.x, s.p.y, s.p.z, s.sun], i * 4);
+    way.set(s.way, i * 4);
     const plain = r() < (s.ultra ? 0.06 : 0.24);
     const pal = plain ? PLAIN : HOME;
     c.set(pal[Math.floor(r() * pal.length)]!).multiplyScalar(0.78 + r() * 0.24);
@@ -201,6 +206,7 @@ function sector(seats: Seat[], r: () => number, mat: ShaderMaterial): Mesh {
   });
   geo.setAttribute('seat', new InstancedBufferAttribute(at, 4));
   geo.setAttribute('tint', new InstancedBufferAttribute(col, 4));
+  geo.setAttribute('way', new InstancedBufferAttribute(way, 4));
   geo.setAttribute('rnd', new InstancedBufferAttribute(rnd, 4));
   geo.instanceCount = n;
   geo.boundingSphere = new Sphere().setFromPoints(seats.map((s) => s.p));
@@ -214,12 +220,13 @@ function material(): ShaderMaterial {
     fog: true,
     alphaToCoverage: true,
     vertexShader: /* glsl */ `
-      attribute vec4 seat, tint, rnd;
-      uniform float uTime, uHype; uniform vec3 uAway;
-      varying vec2 vUv, vM; varying vec3 vTint, vScarf; varying vec2 vRnd; varying float vSun, vHead;
+      attribute vec4 seat, tint, rnd, way;
+      uniform float uTime, uHype, uFill; uniform vec3 uAway;
+      varying vec2 vUv, vM; varying vec3 vTint, vScarf; varying vec2 vRnd; varying float vSun, vHead, vLit;
+      ${LIT}
       #include <fog_pars_vertex>
       void main(){
-        vRnd = rnd.xy; vSun = seat.w;
+        vRnd = rnd.xy; vSun = seat.w; vLit = mix(.1, 1., lit(seat.z));
         vTint = tint.w > .9 ? uAway * (.65 + .5 * fract(rnd.x * 17.)) : tint.rgb;
         vScarf = tint.w > 0. ? uAway * .9 : vec3(.012, .035, .20);
         // Coşku arttıkça daha çok kişi ayağa kalkar; kale arkası hep ayaktadır ve birlikte zıplar
@@ -232,11 +239,23 @@ function material(): ShaderMaterial {
         float pose = fract(rnd.x * 41.3);
         float row = up < .5 ? 0. : pose < .42 ? 1. : pose < .7 ? 2. : 3.;
         if (wave > .35){ up = 1.; row = 1.; }
+        // Açılışta tribün boştur: herkes merdivenden iner, sırasına girer, yerine oturur
+        float go = clamp((uFill - .74 * fract(rnd.x * 7.3 + rnd.y * 3.1)) / .26, 0., 1.);
+        bool walk = go < 1.;
+        if (walk){ up = 1.; row = 3.; hop = abs(sin(uTime * 13. + rnd.x * 40.)) * .4; }
         // Oturanın dörtgeni küçüktür: boşuna piksel boyanmaz
         vec2 size = up > .5 ? vec2(1.04, 2.24) : vec2(.66, 1.42);
         vM = vec2((uv.x - .5) * size.x, uv.y * size.y);
         vHead = up > .5 ? 1.64 : 1.22;
-        vec3 wp = seat.xyz; wp.y += up * hop * .2 - .06;
+        vec3 wp = seat.xyz;
+        if (walk){
+          size *= step(.001, go);
+          float slope = seat.y < 10. ? .525 : seat.y < 20. ? .718 : .868;
+          wp.xz = go < .5 ? mix(way.zw, way.xy, go * 2.) : mix(way.xy, seat.xz, go * 2. - 1.);
+          wp.y += slope * distance(way.xy, way.zw) * max(0., 1. - go * 2.);
+          vM = vec2((uv.x - .5) * size.x, uv.y * size.y);
+        }
+        wp.y += up * hop * .2 - .06;
         vec4 mvPosition = viewMatrix * vec4(wp, 1.);
         float tall = .92 + fract(rnd.y * 7.9) * .16;
         float sway = sin(uTime * (.9 + rnd.y) + rnd.x * 30.) * .03 + fan * sin(uTime * 2.2) * .05;
@@ -250,7 +269,7 @@ function material(): ShaderMaterial {
       }`,
     fragmentShader: /* glsl */ `
       uniform sampler2D uMap; uniform float uTime, uHype;
-      varying vec2 vUv, vM; varying vec3 vTint, vScarf; varying vec2 vRnd; varying float vSun, vHead;
+      varying vec2 vUv, vM; varying vec3 vTint, vScarf; varying vec2 vRnd; varying float vSun, vHead, vLit;
       #include <common>
       #include <fog_pars_fragment>
       void main(){
@@ -265,7 +284,7 @@ function material(): ShaderMaterial {
         vec3 c = vTint * (m.r - sc) + skin * m.g + hair * (m.b - sc) + mix(vScarf, vec3(.82), smoothstep(.55, .85, sc)) * smoothstep(.1, .35, sc);
         // Projektör yukarıdan vurur: baş ve omuz parlak, bacaklar öndeki sıranın gölgesinde
         vec3 light = mix(vec3(.028,.04,.08), vec3(.33,.355,.42), vSun * vSun);
-        c *= light * (.22 + .9 * smoothstep(.25, 1., vM.y / vHead));
+        c *= vLit * light * (.22 + .9 * smoothstep(.25, 1., vM.y / vHead));
         // Telefon flaşları: coşkuyla çoğalır
         float beat = floor(uTime * 7. + vRnd.x * 91.);
         float pop = step(1. - .0012 - .012 * uHype, fract(sin(beat * 12.9 + vRnd.y * 4711.) * 43758.5));
@@ -279,5 +298,6 @@ function material(): ShaderMaterial {
       }`,
   });
   mat.uniforms.uMap!.value = atlas();
+  Object.assign(mat.uniforms, { uLit: show.uLit, uFill: show.uFill });
   return mat;
 }

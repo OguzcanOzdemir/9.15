@@ -33,7 +33,7 @@ export const LIVES = 3;
 export const START_TIME = 120;
 /** Golden bu kadar sonra kamera golcüye döner; sevinç dahil bekleme, s */
 const PARTY_AT = 0.8;
-const PARTY_END = 2.9;
+const PARTY_END = 3.4;
 export const REPLAY_SPEED = 0.5;
 /** Kıl payı anlarda zamanın hızı ve ağır çekimin o andan ne kadar önce başlayıp ne kadar sonra bittiği, s */
 const DRAMA_SPEED = 0.2;

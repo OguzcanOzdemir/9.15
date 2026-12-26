@@ -5,6 +5,8 @@ import type { Setup } from '../physics/setup';
 import { goalDir } from '../physics/strike';
 import type { Flight } from '../physics/simulate';
 import { clamp, lerp, smooth } from '../physics/vec';
+import type { PartyCam } from '../actors/party';
+import { SHOW_END, STEPS } from './show';
 
 const deg = Math.PI / 180;
 const tmp = new Vector3();
@@ -22,7 +24,9 @@ export interface Shot {
   /** Gol oldu ve kutlanıyor */
   scored: boolean;
   /** Kamera golcüdeyken onun yeri ve koştuğu yön */
-  star: { x: number; z: number; yaw: number } | null;
+  star: { x: number; z: number; yaw: number; s: number; cam: PartyCam } | null;
+  /** Açılış gösterisinin saniyesi */
+  intro: number | null;
 }
 
 /** Yayın kamerası: nişan, kaleye süzülen uçuş, kıl payı yakın plan, gol, tekrar ve menü açıları */
@@ -35,6 +39,7 @@ export class CameraRig {
   private shake = 0;
   private punch = 0;
   private onStar = false;
+  private low = false;
 
   constructor(private readonly cam: PerspectiveCamera, private readonly calm: boolean) {}
 
@@ -65,19 +70,40 @@ export class CameraRig {
     const d = goalDir(setup.ball);
     const rx = -d.z;
     const rz = d.x;
-    const { star } = s;
+    const { star, intro } = s;
+    // Takımlar çıkarken kamera tribünden sahaya kesilir
+    const low = intro !== null && intro >= STEPS[3].at;
+    if (low !== this.low) {
+      this.low = low;
+      this.cut ||= intro !== null;
+    }
     if (!!star !== this.onStar) {
       this.onStar = !!star;
       this.cut = true;
     }
     if (star) {
-      // Sevinç: golcünün önünde alçaktan geri çekilen kamera; yazılar üstte kalsın diye oyuncu alta yakın durur
-      const a = star.yaw + 0.3 * Math.sign(Math.sin(star.yaw) || 1);
-      const far = tall ? 5.4 : 5.8;
-      p.set(star.x + Math.sin(a) * far, 0.95, star.z + Math.cos(a) * far);
+      // Sevinç: her hareketin kendi açısı var; yazılar üstte kalsın diye oyuncu alta yakın durur
+      const { cam } = star;
+      const a = star.yaw + (cam.a + cam.orbit * star.s) * Math.sign(Math.sin(star.yaw) || 1);
+      const far = cam.far * (tall ? 0.93 : 1) * (tall && cam.wide ? 1.3 : 1);
+      p.set(star.x + Math.sin(a) * far, cam.y, star.z + Math.cos(a) * far);
       l.set(star.x, tall ? 1.5 : 1.25, star.z);
+      if (cam.back) l.addScaledVector(new Vector3(Math.sin(star.yaw), 0, Math.cos(star.yaw)), -cam.back);
       fov = tall ? 50 : 36;
       rate = 14;
+    } else if (intro !== null && !low) {
+      // Açılış: sahanın üstünden kale arkası tribüne süzülür
+      const k = smooth(0, STEPS[3].at + 0.4, intro);
+      p.set(lerp(7, -3, k), lerp(8.5, 5.2, k), lerp(47, 20, k));
+      l.set(lerp(-2, 0, k), lerp(24, 8.6, smooth(0.3, 3.4, intro)), -12);
+      fov = tall ? 62 : 42;
+      rate = 12;
+    } else if (intro !== null && intro < SHOW_END) {
+      const k = intro - STEPS[3].at;
+      p.set(x - d.x * (6.4 - k * 0.6) + rx * 0.7, 1.5, z - d.z * (6.4 - k * 0.6) + rz * 0.7);
+      l.set(x + d.x * 6, tall ? 0.9 : 1.15, z + d.z * 6);
+      fov = tall ? 54 : 38;
+      rate = 10;
     } else if (phase === 'menu' || phase === 'over') {
       // Topun dibinden, projektörlerin altında ağır ağır dönen çekim
       const a = this.calm ? 0.3 : Math.sin(clock * 0.11) * 0.55 + 0.1;

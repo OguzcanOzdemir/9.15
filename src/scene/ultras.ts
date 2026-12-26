@@ -2,6 +2,7 @@ import {
   BufferAttribute, CanvasTexture, Color, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, ShaderMaterial, SRGBColorSpace, BufferGeometry, type Vector3,
 } from 'three';
 import { makeRng } from '../physics/rng';
+import { LIT, show } from './show';
 
 /** Taraftarın kendi eliyle boyadığı sözler. Sert ama küfürsüz; kimseyi kimliğiyle hedef almaz. */
 const WORDS = [
@@ -137,20 +138,26 @@ export function makeBanners(list: Hanging[]): Mesh<BufferGeometry, ShaderMateria
   g.setIndex(idx);
   const m = new Mesh(g, new ShaderMaterial({
     side: DoubleSide,
-    uniforms: { uTime: { value: 0 }, uHype: { value: 0 }, uMap: { value: cloths() } },
+    uniforms: { ...show, uTime: { value: 0 }, uHype: { value: 0 }, uMap: { value: cloths() } },
     vertexShader: /* glsl */ `
-      attribute vec3 k; uniform float uTime, uHype; varying vec2 vUv; varying float vL;
+      attribute vec3 k; uniform float uTime, uHype, uCloth; varying vec2 vUv; varying float vL, vOpen;
+      ${LIT}
       void main(){
+        // Açılışta soldan sağa açılır; her bez ayrı anda başlar
+        vOpen = k.x - (uCloth * 1.6 - .6 * fract(k.z * .37)) * 1.02;
         vUv = uv; vec3 p = position;
         float a = k.x * 11. + k.z - uTime * (2. + uHype);
         float amp = mix(.03, .16, k.y);
         p.y += sin(a) * amp + k.y * abs(sin(uTime * 4.4 + k.z)) * .1;
-        vL = 1. + cos(a) * mix(.05, .16, k.y);
+        vL = 1. + cos(a) * mix(.05, .16, k.y); vL *= mix(.08, 1., lit(p.z));
+        // Açılan ucun rulosu öne kıvrılır
+        p.y += smoothstep(-.08, .0, vOpen) * .12;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
       }`,
     fragmentShader: /* glsl */ `
-      uniform sampler2D uMap; varying vec2 vUv; varying float vL;
+      uniform sampler2D uMap; varying vec2 vUv; varying float vL, vOpen;
       void main(){
+        if (vOpen > 0.) discard;
         gl_FragColor = vec4(texture2D(uMap, vUv).rgb * vL * .42, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -182,16 +189,16 @@ export function makeFlares(spots: Vector3[], puffs: number): Mesh<InstancedBuffe
   geo.instanceCount = at.length / 3;
   const m = new Mesh(geo, new ShaderMaterial({
     transparent: true, depthWrite: false, premultipliedAlpha: true,
-    uniforms: { uTime: { value: 0 }, uHype: { value: 0 }, uTint: { value: new Color(1, 0.13, 0.05) } },
+    uniforms: { uTime: { value: 0 }, uHype: { value: 0 }, uTint: { value: new Color(1, 0.13, 0.05) }, uCloth: show.uCloth },
     vertexShader: /* glsl */ `
-      attribute vec3 at; attribute vec4 k; uniform float uTime, uHype;
+      attribute vec3 at; attribute vec4 k; uniform float uTime, uHype, uCloth;
       varying vec2 vP; varying float vLife, vOn, vSmoke, vSeed;
       void main(){
         vP = position.xy * 2.; vSmoke = k.w; vSeed = k.z;
         // Her meşale sırayla yanıp söner; golde hepsi birden yanar
         float turn = uTime * .09 + k.x * .37;
         float own = smoothstep(.0, .06, fract(turn)) * smoothstep(.5, .4, fract(turn));
-        vOn = max(own, smoothstep(.5, .8, uHype));
+        vOn = max(own, smoothstep(.5, .8, uHype)) * smoothstep(.0, .12, uCloth - .5 * fract(k.x * .37));
         float life = fract(uTime * .13 + k.y); vLife = life;
         vec3 p = at;
         float size = 2.6 + .5 * sin(uTime * 31. + k.x * 9.) + .3 * sin(uTime * 53.);

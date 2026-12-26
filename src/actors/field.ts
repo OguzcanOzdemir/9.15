@@ -56,11 +56,11 @@ export function fieldSpots(s: Setup, count: number): Spot[] {
 export const RUN_SPEED = 5.2;
 
 /** Koşan oyuncunun vuruştan t saniye sonraki yeri */
-export function spotAt(s: Spot, t: number): { x: number; z: number; d: number; v: number } {
+export function spotAt(s: Spot, t: number): { x: number; z: number; v: number; p: number } {
   const D = Math.hypot(s.tx - s.x, s.tz - s.z);
-  const { d, v } = travel(D, RUN_SPEED, t - s.delay);
+  const { d, v, p } = travel(D, RUN_SPEED, t - s.delay);
   const k = D ? d / D : 0;
-  return { x: lerp(s.x, s.tx, k), z: lerp(s.z, s.tz, k), d, v };
+  return { x: lerp(s.x, s.tx, k), z: lerp(s.z, s.tz, k), v, p };
 }
 
 /** Atışın kaydı bellidir: seken ya da çok kavisli top bir oyuncunun içinden geçecekse o oyuncu açılarak koşar. */
@@ -78,13 +78,6 @@ export function dodge(s: Spot, f: Flight): Spot {
     if (clear) return o;
   }
   return s;
-}
-
-/** Golcünün etrafında toplanma yeri: hep arkasında ve yanlarında, kamerayla arasına girmez. */
-export function gatherAt(star: { x: number; z: number; yaw: number }, i: number): { x: number; z: number } {
-  const a = star.yaw + Math.PI + [0.55, -1.15, 1.35, -0.3][i % 4]!;
-  const r = [0.95, 1.05, 1.15, 1.3][i % 4]!;
-  return { x: star.x + Math.sin(a) * r, z: star.z + Math.cos(a) * r };
 }
 
 export const fadeIn = (s: number): number => smooth(0, 0.45, s);

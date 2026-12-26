@@ -130,7 +130,7 @@ describe('golcünün sevinci', () => {
   };
   it('oyunda görünür ama uzamaz, süreli modda tempoyu bölmez', () => {
     expect(after('sonsuz').party).toBe(true);
-    expect(after('sonsuz').time).toBeLessThan(3);
+    expect(after('sonsuz').time).toBeLessThan(3.5);
     expect(after('sure').party).toBe(false);
     expect(after('sure').time).toBeLessThan(1);
   });

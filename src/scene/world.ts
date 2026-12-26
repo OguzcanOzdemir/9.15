@@ -1,8 +1,8 @@
 import { Frustum, Matrix4, Quaternion, Raycaster, Vector2, Vector3, type Texture } from 'three';
 import { Character, type Look } from '../actors/character';
 import { fieldSpots } from '../actors/field';
-import { PARTIES } from '../actors/moves';
-import { FieldMan, Keeper, Kicker, WallMan, type Celebration } from '../actors/players';
+import { ACTS, Deck } from '../actors/party';
+import { arrive, FieldMan, Keeper, Kicker, WallMan, type Celebration } from '../actors/players';
 import { HOME, RIVALS } from '../actors/teams';
 import type { Game } from '../core/game';
 import type { BallSkin } from '../core/progress';
@@ -21,6 +21,7 @@ import { ShotGuide } from './guide';
 import { makeConfetti, makeWind, Particles, Target, Trail } from './juice';
 import { makePitch, type Pitch } from './pitch';
 import { makeStadium, type Stadium } from './stadium';
+import { setShow, SHOW_TAIL, STEPS } from './show';
 import type { Stage } from './stage';
 
 const NUMBERS = [5, 8, 6, 9, 4, 3];
@@ -47,6 +48,11 @@ export class World {
   private readonly rivals: { c: Character; keeper: boolean; number: number }[];
   /** Kamera golcüye döndü mü */
   private starred = false;
+  private readonly deck = new Deck();
+  /** Sevincin geçen karedeki saniyesi; yere vurma anı bununla yakalanır */
+  private partyAt = 0;
+  /** Açılış gösterisinin saniyesi; null ise bitti */
+  private intro: number | null = null;
   private readonly guide = new ShotGuide();
   private readonly target = new Target();
   private readonly trail = new Trail();
@@ -87,7 +93,7 @@ export class World {
     const looks: Look[] = ['b', 'a', 'c', 'b', 'a', 'c'];
     this.wall = looks.map((l, i) => new WallMan(new Character(assets, l, { ...RIVALS[0]!.team, number: NUMBERS[i]! }, 512)));
     this.keeper = new Keeper(new Character(assets, 'keeper', { ...RIVALS[0]!.keeper, number: 1 }));
-    this.field = EXTRAS.slice(0, q.extras).map((e, i) => new FieldMan(new Character(assets, e.look, { ...(e.home ? HOME : RIVALS[0]!.team), number: e.number }, 512), e.home, i));
+    this.field = EXTRAS.slice(0, q.extras).map((e, i) => new FieldMan(new Character(assets, e.look, { ...(e.home ? HOME : RIVALS[0]!.team), number: e.number }, 512), e.home, i, EXTRAS.slice(0, i).filter((x) => x.home).length));
     this.rivals = [
       ...this.wall.map((w, i) => ({ c: w.c, keeper: false, number: NUMBERS[i]! })), { c: this.keeper.c, keeper: true, number: 1 },
       ...this.field.flatMap((m, i) => (m.home ? [] : [{ c: m.c, keeper: false, number: EXTRAS[i]!.number }])),
@@ -238,6 +244,35 @@ export class World {
     } else if (e.type === 'ground' && e.speed > 3) this.bits.burst('grass', e.p, 8);
   }
 
+  /** Açılış gösterisini s anına getirir; null bitirir ve her şeyi yerine koyar. */
+  opening(s: number | null): void {
+    if (s !== null && s >= SHOW_TAIL) s = null;
+    if (s === null && this.intro === null) return;
+    this.intro = s;
+    setShow(s);
+    this.goal.light(0.12 + 0.88 * this.stage.power());
+    this.hypeTo = s === null ? 0.16 : s < STEPS[1].at ? 0 : s < STEPS[2].at ? 0.3 : 0.75;
+    if (s === null) {
+      this.stage.power();
+      this.keeper.c.group.visible = true;
+    }
+  }
+
+  /** Açılışta oyuncular sıraları gelince iki yandan koşarak çıkar. */
+  private enter(s: number): void {
+    const t = s - STEPS[3].at;
+    const run = (c: Character, way: number, late: number) => {
+      c.group.visible &&= t > 0;
+      if (c.group.visible) arrive(c, way, t - late);
+    };
+    run(this.kicker.c, 1, 0);
+    this.wall.forEach((w, i) => run(w.c, -1, 0.05 * i));
+    this.keeper.c.group.visible = true;
+    run(this.keeper.c, -1, 0.1);
+    // Vuranın yanındaki oyuncu sağdan gelir, kameranın önünden geçmez
+    this.field.forEach((m, i) => run(m.c, m.home && i ? 1 : -1, 0.06 * i));
+  }
+
   scoreboard(big: string, small: string): void {
     this.stadium.board(big, small);
   }
@@ -277,7 +312,7 @@ export class World {
     const d = goalDir(setup.ball);
     const side = -setup.wallSide;
     const party: Celebration | null = scored && phase !== 'replay' ? {
-      kind: PARTIES[game.goals % PARTIES.length]!, s: t - f.decided, decided: f.decided, yaw: Math.atan2(d.x * 0.42 - d.z * side * 0.9, d.z * 0.42 + d.x * side * 0.9),
+      kind: this.deck.next, s: t - f.decided, decided: f.decided, yaw: Math.atan2(d.x * 0.42 - d.z * side * 0.9, d.z * 0.42 + d.x * side * 0.9),
     } : null;
     if (party) this.kicker.celebrate(t, clock, party, eye);
     else if (f) this.kicker.update(t, clock, phase === 'replay', phase === 'replay');
@@ -288,17 +323,33 @@ export class World {
     const pre = f ? t : -9;
     const lost = f?.outcome === 'goal' ? t - f.decided : -1;
     for (const w of this.wall) w.update(pre, clock, ball.position, eye, lost);
-    const end = party && this.kicker.star(party, 9);
-    for (const m of this.field) m.update(pre, clock, ball.position, eye, end);
-    const star = party && game.party ? this.kicker.star(party) : null;
+    const end = party && { ...this.kicker.star(party, 9), kind: party.kind };
+    for (const m of this.field) m.update(pre, clock, ball.position, eye, end, game.party);
+    const star = party && game.party ? { ...this.kicker.star(party), s: party.s, cam: ACTS[party.kind].cam } : null;
+    if (star) {
+      const { act, thud, drag } = ACTS[party!.kind];
+      const u = party!.s - act;
+      const at = { x: star.x, y: 0.04, z: star.z };
+      if (drag && u > (thud ?? 0.12) && u < drag && sdt > 0) this.bits.burst('grass', at, 3, { x: Math.sin(star.yaw) * 0.8, y: 0.5, z: Math.cos(star.yaw) * 0.8 });
+      if (thud && u >= thud && this.partyAt < thud) {
+        this.bits.burst('grass', at, 24, { x: 0, y: 0.8, z: 0 });
+        this.rig.kick(0.05);
+      }
+      this.partyAt = u;
+    } else {
+      if (this.starred) this.deck.shown();
+      this.partyAt = 0;
+    }
     if (star && !this.starred) this.confetti.fire(clock, star.x - Math.sin(star.yaw) * 4, star.z - Math.cos(star.yaw) * 4, 3.6);
     this.starred = !!star;
     this.keeper.follow(f);
     this.keeper.update(pre, clock, dt, game.armed, ball.position);
+    if (this.intro !== null) this.enter(this.intro);
     this.goal.net.update(sdt, p);
 
     this.guide.update(phase === 'aim' || phase === 'run' ? game.path : null, clock, eye);
     this.target.update(clock, f ? f.age + t : game.age);
+    if (this.intro !== null) this.target.mesh.visible = false;
     const fire = game.fire || (phase === 'replay' && game.streak > FIRE);
     this.trail.update(f, t, fire, clock, eye);
     this.confetti.update(clock);
@@ -320,7 +371,7 @@ export class World {
     this.party = Math.max(0, this.party - dt * 0.5);
     this.stadium.party(Math.min(1, this.party * 2), fire ? '#ff5a1f' : this.partyTint);
     this.pitch.update(clock);
-    this.rig.update({ phase, setup, t, time: f?.path.time ?? 1, ball: ball.position, dramatic: game.dramatic, scored, star }, dt, clock);
+    this.rig.update({ phase, setup, t, time: f?.path.time ?? 1, ball: ball.position, dramatic: game.dramatic, scored, star, intro: this.intro }, dt, clock);
 
     const cam = this.stage.camera;
     cam.updateMatrixWorld();

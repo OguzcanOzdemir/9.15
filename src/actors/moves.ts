@@ -7,7 +7,7 @@ const X = V(1, 0, 0);
 const Y = V(0, 1, 0);
 const Z = V(0, 0, 1);
 const q = new Quaternion();
-const SIDES = ['L', 'R'] as const;
+export const SIDES = ['L', 'R'] as const;
 type Side = (typeof SIDES)[number];
 const sign = (s: Side): number => (s === 'L' ? 1 : -1);
 
@@ -46,7 +46,19 @@ function read(c: Curve, p: number): number {
 
 /** 0 yürüyüş, 1 koşu */
 export const pace = (speed: number): number => smooth(1.2, 3.2, speed);
-export const strideOf = (speed: number): number => lerp(STRIDE.walk, STRIDE.run, pace(speed));
+const strideOf = (speed: number): number => lerp(STRIDE.walk, STRIDE.run, pace(speed));
+
+/** Yavaşken adım kısalır: 0'dan v hızına çıkarken atılan fazladan adım, birim ivmeyle */
+const EXTRA = [0];
+const DV = 0.05;
+for (let v = DV / 2; v < 3.3; v += DV) EXTRA.push(EXTRA[EXTRA.length - 1]! + (1 / strideOf(v) - 1 / STRIDE.run) * v * DV);
+const extra = (v: number): number => {
+  const k = clamp(v / DV, 0, EXTRA.length - 1.001);
+  return lerp(EXTRA[Math.floor(k)]!, EXTRA[Math.floor(k) + 1]!, k % 1);
+};
+/** d metrede atılan adım döngüsü: peak hızına up ivmesiyle çıkan, down ivmesiyle duran koşuda, hız v iken */
+export const strides = (d: number, v: number, peak: number, up: number, down: number, slowing: boolean): number =>
+  d / STRIDE.run + (slowing ? extra(peak) / up + (extra(peak) - extra(v)) / down : extra(v) / up);
 
 /** Ayak tabanını verilen yüksekliğe oturtur. */
 function plant(rig: Rig, height = 0): void {
@@ -64,12 +76,11 @@ function leg(rig: Rig, s: Side, hip: number, knee: number, ankle: number, out = 
   rig.local[Rig.id('foot' + s)]!.setFromAxisAngle(X, -ankle * r);
 }
 
-/** Yürüyen ya da koşan gövde. Yer: başlangıç, yön: +z. d: alınan yol, m. */
-export function gait(rig: Rig, d: number, speed: number): void {
+/** Yürüyen ya da koşan gövde. Yer: başlangıç, yön: +z. p: adım döngüsü. */
+export function gait(rig: Rig, p: number, speed: number): void {
   for (const b of rig.local) b.identity();
   rig.root.set(0, 0, 0);
   const k = pace(speed);
-  const p = d / strideOf(speed);
   const mix = (n: 'hip' | 'knee' | 'ankle', o: number) => lerp(read(WALK[n], p + o), read(RUN[n], p + o), k);
   leg(rig, 'L', mix('hip', 0), mix('knee', 0), mix('ankle', 0));
   leg(rig, 'R', mix('hip', 0.5), mix('knee', 0.5), mix('ankle', 0.5));
@@ -119,8 +130,8 @@ export function kneel(rig: Rig, back: number): void {
   rig.fk();
   for (const s of SIDES) {
     const g = sign(s);
-    rig.limb('leg', s, V(g * 0.2, 0.09, -0.26), V(g * 0.35, -0.5, 1));
-    rig.setWorld(Rig.id('foot' + s), q.setFromAxisAngle(X, 1.25).clone());
+    rig.limb('leg', s, V(g * 0.2, 0.12, -0.26), V(g * 0.35, -0.5, 1));
+    rig.setWorld(Rig.id('foot' + s), q.setFromAxisAngle(X, 2.75).clone());
     rig.fk(Rig.id('foot' + s));
   }
 }
@@ -135,6 +146,15 @@ export function stand(rig: Rig, wide: number, low: number, lift = 0): void {
   rig.fk();
 }
 
+/** Karışımda ayak çimin altına indiyse gövdeyi kaldırır. */
+export function lift(rig: Rig): void {
+  let low = 0.03;
+  for (const p of rig.pos) low = Math.min(low, p.y);
+  if (low === 0.03) return;
+  rig.root.y += 0.03 - low;
+  rig.fk();
+}
+
 /** Gövdeyi model uzayında yerine taşır. */
 export function put(rig: Rig, x: number, z: number, yaw: number): void {
   q.setFromAxisAngle(Y, yaw);
@@ -145,104 +165,34 @@ export function put(rig: Rig, x: number, z: number, yaw: number): void {
   rig.fk();
 }
 
-/** Durduğu yerden kalkıp D metre ötede duran koşu: s saniyede alınan yol ve hız */
-export function travel(D: number, top: number, s: number): { d: number; v: number } {
-  if (s <= 0 || D <= 0) return { d: 0, v: 0 };
+/** Durduğu yerden kalkıp D metre ötede duran koşu: s saniyede alınan yol, hız ve adım */
+export function travel(D: number, top: number, s: number): { d: number; v: number; p: number } {
+  if (s <= 0 || D <= 0) return { d: 0, v: 0, p: 0 };
   const A = 6.5;
   const B = 5.5;
   const v = Math.min(top, Math.sqrt((2 * D * A * B) / (A + B)));
   const ta = v / A;
   const tb = v / B;
   const cruise = (D - (v * (ta + tb)) / 2) / v;
-  if (s < ta) return { d: (A * s * s) / 2, v: A * s };
-  if (s < ta + cruise) return { d: (v * ta) / 2 + v * (s - ta), v };
+  const at = (d: number, now: number, slowing = false) => ({ d, v: now, p: strides(d, now, v, A, B, slowing) });
+  if (s < ta) return at((A * s * s) / 2, A * s);
+  if (s < ta + cruise) return at((v * ta) / 2 + v * (s - ta), v);
   const e = ta + cruise + tb - s;
-  return e > 0 ? { d: D - (B * e * e) / 2, v: B * e } : { d: D, v: 0 };
+  return e > 0 ? at(D - (B * e * e) / 2, B * e, true) : at(D, 0, true);
 }
 
-export type Party = 'kayma' | 'ucak' | 'sicrama';
-export const PARTIES: Party[] = ['kayma', 'sicrama', 'ucak'];
-const TOP = 6;
-/** Koşunun bitip asıl hareketin başladığı an ve havada kalma süresi, s */
-const ACT = { kayma: 1.05, ucak: 1.75, sicrama: 1.1 };
-const AIR = 0.62;
-const SLIDE = 1.15;
+export type Mood = 'kollar' | 'alkis' | 'bas' | 'bel' | 'kanat';
 
-/** Golcünün sevinci: s saniyede koştuğu yol ve hızı */
-export function partyRun(kind: Party, s: number): { d: number; v: number } {
-  const act = ACT[kind];
-  const free = (t: number) => (t < TOP / 7 ? { d: 3.5 * t * t, v: 7 * t } : { d: (TOP * TOP) / 14 + TOP * (t - TOP / 7), v: TOP });
-  if (s <= 0) return { d: 0, v: 0 };
-  if (s <= act) return free(s);
-  const a = free(act);
-  const stop = kind === 'kayma' ? SLIDE : kind === 'ucak' ? 0.7 : AIR + 0.2;
-  const u = Math.min(s - act, stop);
-  return { d: a.d + a.v * u - (a.v * u * u) / (2 * stop), v: a.v * (1 - u / stop) };
-}
-
-/** Golcünün s anındaki duruşu; yer: başlangıç, yön: +z. Dönen değer ek dönüş (rad). */
-export function partyPose(rig: Rig, temp: Rig, kind: Party, s: number): number {
-  const { d, v } = partyRun(kind, s);
-  const u = s - ACT[kind];
-  const wave = Math.sin(s * 9);
-  if (kind === 'kayma' && u > 0) {
-    // Dizlerinin üstüne iner, geriye yaslanıp kollarını açar, sonra yumruklarını sıkıp öne kapanır
-    const roar = smooth(SLIDE - 0.1, SLIDE + 0.25, u);
-    gait(rig, partyRun(kind, ACT.kayma).d, v);
-    kneel(temp, smooth(0.05, 0.3, u) - 1.5 * roar);
-    rig.blend(temp, smooth(0, 0.2, u));
-    rig.fk();
-    const w = smooth(0, 0.22, u);
-    for (const h of SIDES) reach(rig, h, lerp(0.44, 0.24, roar), lerp(0.26 + 0.03 * wave, 0.02, roar), lerp(-0.02, 0.3, roar), [0.3, -1, -0.4], w);
-    return 0;
-  }
-  if (kind === 'sicrama' && u > 0) {
-    // Dönerek sıçrar, bacaklarını açıp yere basar ve kollarını iki yana savurur
-    const a = clamp(u / AIR, 0, 1);
-    const land = u - AIR;
-    const squash = land > 0 ? smooth(0, 0.09, land) * (1 - 0.65 * smooth(0.12, 0.4, land)) : 0;
-    stand(temp, smooth(0.5, 1, a), a < 1 ? 0.35 * Math.sin(Math.PI * a) : 0.62 * squash, 4.9 * AIR * AIR * a * (1 - a));
-    gait(rig, d, v);
-    rig.blend(temp, smooth(0, 0.14, u));
-    rig.fk();
-    const down = smooth(-0.1, 0.07, land);
-    for (const h of SIDES) {
-      const up = h === 'R' ? 0.5 : 0.1;
-      reach(rig, h, lerp(0.1, 0.42, down), lerp(up, -0.32 + 0.02 * wave, down), lerp(0.14, -0.16, down), [1, -0.3, -0.5], smooth(0, 0.14, u));
-    }
-    return Math.PI * 2 * smooth(0.02, 0.98, a);
-  }
-  gait(rig, d, v);
-  if (u > 0) {
-    stand(temp, 0.5, 0.08 + 0.05 * wave);
-    rig.blend(temp, smooth(0.3, 0.75, u));
-    rig.fk();
-  }
-  if (kind === 'ucak') {
-    // Kollar kanat olur, gövde sağa sola yatar
-    const w = smooth(0.15, 0.45, s);
-    const roll = Math.sin(s * 4.6) * 0.3 * w * (1 - smooth(0.2, 0.6, u));
-    rig.turn('spine', Z, roll);
-    for (const h of SIDES) reach(rig, h, 0.52, 0.03 + 0.25 * smooth(0.3, 0.7, u), -0.05, [0, -0.6, -1], w);
-  } else {
-    // Koşarken bir yumruğunu havada sallar
-    reach(rig, 'R', 0.14, 0.42 + 0.07 * wave, 0.12, [1, -0.2, -0.4], smooth(0.1, 0.35, s));
-  }
-  return 0;
-}
-
-export type Mood = 'kollar' | 'alkis' | 'bas' | 'bel' | 'kucak';
-
-/** Eldeki duruşun üstüne kol hareketi: sevinç, alkış, elleri başında, elleri belinde, kucaklama */
+/** Eldeki duruşun üstüne kol hareketi: sevinç, alkış, elleri başında, elleri belinde, uçak */
 export function arms(rig: Rig, mood: Mood, clock: number, w: number): void {
   if (w <= 0) return;
   const beat = Math.sin(clock * 10);
   if (mood === 'bas' || mood === 'bel') rig.turn('neck', X, 0.3 * w);
   for (const s of SIDES) {
     if (mood === 'kollar') reach(rig, s, 0.17, 0.48 + 0.04 * beat, 0.08, [1, 0, -0.4], w);
-    else if (mood === 'alkis') reach(rig, s, -0.17 + 0.09 * (1 + beat), 0.05, 0.4, [0.8, -1, 0], w);
+    else if (mood === 'alkis') reach(rig, s, -0.15 + 0.08 * (1 + beat), 0.02, 0.31, [1, -0.9, 0], w);
     else if (mood === 'bas') reach(rig, s, -0.1, 0.27, 0.1, [1, 0.35, 0.1], w);
     else if (mood === 'bel') reach(rig, s, -0.02, -0.42, 0.06, [1, 0, -0.6], w);
-    else reach(rig, s, 0.02, 0.1, 0.46, [1, -0.5, 0], w);
+    else reach(rig, s, 0.5, 0.06 * sign(s) * Math.sin(clock * 5), -0.04, [0, -0.6, -1], w);
   }
 }

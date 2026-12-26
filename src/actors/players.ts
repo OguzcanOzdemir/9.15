@@ -6,10 +6,11 @@ import { stance } from '../physics/keeper';
 import { makeRng, range } from '../physics/rng';
 import type { Setup } from '../physics/setup';
 import { sampleKeeper, type Flight } from '../physics/simulate';
-import { clamp, smooth, sub, type Vec3 } from '../physics/vec';
+import { clamp, lerp, smooth, sub, type Vec3 } from '../physics/vec';
 import type { Character } from './character';
-import { dodge, fadeIn, gatherAt, RUN_SPEED, spotAt, type Spot } from './field';
-import { arms, gait, partyPose, partyRun, put, travel, type Mood, type Party } from './moves';
+import { dodge, fadeIn, RUN_SPEED, spotAt, type Spot } from './field';
+import { arms, gait, lift, put, travel, type Mood } from './moves';
+import { ACTS, gatherAt, matePose, partyPose, partyRun, type Party } from './party';
 import { Rig } from './rig';
 
 const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
@@ -41,6 +42,20 @@ export interface Celebration {
   decided: number;
   yaw: number;
 }
+/** Açılışta saha kenarından koşarak yerini alır. Oyuncunun o anki duruşu varacağı yerdir; way: koştuğu yön (±x). */
+export function arrive(c: Character, way: number, s: number): void {
+  const { rig, temp, group } = c;
+  const D = 11;
+  const { d, v, p } = travel(D, 6.2, s + 0.55);
+  if (D - d < 1e-3) return;
+  const turn = (way * Math.PI) / 2 - group.rotation.y;
+  rig.root.add(V(way * (d - D), 0, 0).applyAxisAngle(Y, -group.rotation.y));
+  gait(temp, p, v);
+  put(temp, rig.root.x, rig.root.z, Math.atan2(Math.sin(turn), Math.cos(turn)));
+  rig.blend(temp, smooth(0.15, 1.6, v));
+  rig.apply();
+}
+
 export interface Star {
   x: number;
   z: number;
@@ -139,7 +154,7 @@ export class Kicker {
     put(spare, at.x, at.z, yaw * smooth(0, 0.35, p.s) + spin);
     rig.blend(spare, smooth(0, 0.3, p.s));
     rig.fk();
-    if (!spin || spin > 6.2) lookAt(rig, local(eye.x, eye.z, eye.y), 0.6 * smooth(0.4, 0.8, p.s));
+    if (!spin || spin > 6.2) lookAt(rig, local(eye.x, eye.z, eye.y), lerp(0.6, ACTS[p.kind].look, smooth(0, 0.3, p.s - ACTS[p.kind].act)) * smooth(0.4, 0.8, p.s));
     rig.apply();
   }
 
@@ -262,7 +277,7 @@ export class FieldMan {
   private spot: Spot | null = null;
   private flight: Flight | null = null;
 
-  constructor(readonly c: Character, readonly home: boolean, private readonly i: number) {}
+  constructor(readonly c: Character, readonly home: boolean, private readonly i: number, private readonly rank: number) {}
 
   place(s: Spot | undefined): void {
     this.spot = s ?? null;
@@ -281,36 +296,54 @@ export class FieldMan {
     if (this.spot) this.spot = dodge(this.spot, f);
   }
 
-  /** t: vuruştan beri geçen süre; star: golcünün duracağı yer (gol olduysa) */
-  update(t: number, clock: number, ball: Vector3, eye: Vector3, star: Star | null): void {
-    const { spot, i, flight: f } = this;
+  /** t: vuruştan beri geçen süre; star: golcünün duracağı yer ve sevinci (gol olduysa); cut: kamera golcüye döndü */
+  update(t: number, clock: number, ball: Vector3, eye: Vector3, star: (Star & { kind: Party }) | null, cut: boolean): void {
+    const { spot, i, rank, flight: f } = this;
     if (!spot) return;
     const { rig, temp, clips, group } = this.c;
     const run = spotAt(spot, t);
-    let { x, z, d, v } = run;
+    let { x, z, v, p } = run;
     const s = f ? t - f.decided : -1;
     const kicked = Math.atan2(spot.tx - spot.x, spot.tz - spot.z);
     let face = Math.atan2(ball.x - x, ball.z - z);
     let way = kicked;
     let mood: Mood = 'kollar';
     let w = 0;
+    let join = 0;
     if (star && this.home && s > 0) {
       // Golcüye koşar: başlangıcı, o anki koşusundan yumuşakça ayrılır
-      const g = gatherAt(star, i);
+      const g = gatherAt(star, star.kind, rank);
+      const { team, act, stop } = ACTS[star.kind];
       const from = spotAt(spot, f!.decided);
       const D = Math.hypot(g.x - from.x, g.z - from.z);
-      const go = travel(D, RUN_SPEED + 0.9, s - 0.05 - i * 0.05);
-      const k = D ? go.d / D : 0;
+      // Kamera golcüye kesilince golcünün arkasından girerler: önünü kapatmaz, sevince yetişirler
+      const far = cut ? 4.4 + rank * 0.8 : D;
+      const go = travel(far, RUN_SPEED + 0.9, s - 0.05 - rank * 0.04 - (cut ? Math.max(0, act + stop - 1.6) : 0));
       const m = fadeIn(s);
-      x += (from.x + (g.x - from.x) * k - x) * m;
-      z += (from.z + (g.z - from.z) * k - z) * m;
-      way = turnTo(kicked, Math.atan2(g.x - from.x, g.z - from.z), m);
-      d += go.d;
+      if (cut) {
+        way = star.yaw - g.side * 0.45;
+        x = g.x - Math.sin(way) * (far - go.d);
+        z = g.z - Math.cos(way) * (far - go.d);
+      } else {
+        const k = D ? go.d / D : 0;
+        x += (from.x + (g.x - from.x) * k - x) * m;
+        z += (from.z + (g.z - from.z) * k - z) * m;
+        way = turnTo(kicked, Math.atan2(g.x - from.x, g.z - from.z), m);
+      }
+      p += go.p;
       v += (go.v - v) * m;
       face = Math.atan2(star.x - x, star.z - z);
-      const near = smooth(1.2, 0.3, D - go.d);
-      mood = near > 0.5 && i % 2 ? 'alkis' : 'kollar';
-      w = smooth(0.05, 0.3, s) * (mood === 'kollar' ? 1 : smooth(0.5, 0.9, near));
+      const near = 1 - smooth(0.05, 1.1, far - go.d);
+      if (team !== 'halka') {
+        // Golcünün yanına dizilip onunla aynı hareketi yaparlar
+        join = near;
+        face = star.yaw;
+        w = smooth(0.05, 0.3, s) * (1 - near);
+      } else {
+        const then: Mood = rank === 1 ? 'alkis' : 'kollar';
+        mood = near > 0.5 ? then : star.kind === 'ucak' ? 'kanat' : 'kollar';
+        w = smooth(0.05, 0.3, s) * (mood === then && mood !== 'kollar' ? smooth(0.5, 0.9, near) : then === 'kollar' ? 1 : 1 - smooth(0.2, 0.5, near));
+      }
     } else if (s > 0) {
       // Kendi takımının işine gelmeyen sonuçta elleri başında ya da belinde kalır, gelen sonuçta alkışlar
       mood = (f!.outcome === 'goal') !== this.home ? (i % 2 ? 'bas' : 'bel') : 'alkis';
@@ -330,13 +363,18 @@ export class FieldMan {
     rig.root.z *= 0.25;
     if (w > 0.5 && mood !== 'bas' && mood !== 'bel') rig.root.y += 0.12 * Math.abs(Math.sin(clock * 7 + i)) * (1 - moving) * (w - 0.5) * 2;
     if (moving > 0) {
-      gait(temp, d + i * 0.7, v);
+      gait(temp, p + i * 0.26, v);
       rig.blend(temp, moving);
     }
+    if (join > 0) {
+      matePose(temp, star!.kind, s);
+      rig.blend(temp, join);
+    }
     rig.fk();
+    if (join > 0) lift(rig);
     if (w > 0) arms(rig, mood, clock + i * 0.37, w);
-    const look = star && this.home && s > 0.3 ? V(star.x, 1.4, star.z) : ball.clone();
-    lookAt(rig, look.sub(group.position).applyAxisAngle(Y, -group.rotation.y), mood === 'bas' && w > 0.5 ? 0.2 : 0.7);
+    const look = join > 0.5 ? eye.clone() : star && this.home && s > 0.3 ? V(star.x, 1.4, star.z) : ball.clone();
+    lookAt(rig, look.sub(group.position).applyAxisAngle(Y, -group.rotation.y), mood === 'bas' && w > 0.5 ? 0.2 : join > 0.5 ? ACTS[star!.kind].look : 0.7);
     rig.apply();
   }
 }

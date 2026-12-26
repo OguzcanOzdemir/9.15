@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dodge, fieldSpots, laneEdge, spotAt } from '../src/actors/field';
-import { PARTIES, partyRun, travel } from '../src/actors/moves';
+import { travel } from '../src/actors/moves';
+import { Deck, gatherAt, PARTIES, partyRun } from '../src/actors/party';
 import { RECORD_DT } from '../src/physics/constants';
 import { makeRng } from '../src/physics/rng';
 import { endlessLevel, makeSetup } from '../src/physics/setup';
@@ -67,4 +68,24 @@ it('koşular sıçramadan ilerler ve durur', () => {
     }
     expect(f(4).v).toBeCloseTo(0, 5);
   }
+});
+
+describe('gol sevinci', () => {
+  it('hepsi görülmeden hiçbiri yinelenmez, üst üste aynısı gelmez', () => {
+    const deck = new Deck(makeRng(3));
+    const seen: string[] = [];
+    for (let i = 0; i < PARTIES.length * 20; i++) {
+      seen.push(deck.next);
+      deck.shown();
+    }
+    for (let i = 0; i < seen.length; i += PARTIES.length) expect(new Set(seen.slice(i, i + PARTIES.length)).size).toBe(PARTIES.length);
+    for (let i = 1; i < seen.length; i++) expect(seen[i]).not.toBe(seen[i - 1]);
+  });
+  it('arkadaşlar golcünün ve birbirlerinin içinde durmaz', () => {
+    const star = { x: 3, z: 9, yaw: 0.9 };
+    for (const k of PARTIES) {
+      const at = [star, ...[0, 1, 2, 3].map((i) => gatherAt(star, k, i))];
+      at.forEach((a, i) => at.slice(i + 1).forEach((b) => expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(0.6)));
+    }
+  });
 });

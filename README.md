@@ -117,7 +117,8 @@ Sahnede 1 birim 1 metredir.
 - Her beş atışta değişen, formaları farklı beş rakip takım
 - Hareket yakalama animasyonlu oyuncu ve baraj, fizikle hareket eden kaleci
 - Sahada iki takımdan eşleşmiş oyuncular: vuruşla kaleye koşar, sonuca sevinir ya da üzülür. Topun yolundan uzak dururlar, sonucu etkilemezler (`src/actors/field.ts`)
-- Golden sonra kamera golcüye döner: diz kayması, uçak koşusu ya da dönerek sıçrama, arkasından koşan takım arkadaşları (`src/actors/moves.ts`)
+- Golden sonra kamera golcüye döner. On iki sevinç var, kimini takım birlikte yapar; hepsi görülmeden hiçbiri yinelenmez (`src/actors/party.ts`)
+- Açılışta yazı ne diyorsa statta o olur: ışıklar yanar, taraftar gelir, pankartlar açılır, takımlar çıkar. Dokununca geçilir (`src/scene/show.ts`)
 - Güzel gollerden sonra ağır çekim tekrar
 - Vuruş, direk, file ve seyirci sesleri; seriyle hızlanan tribün davulu
 

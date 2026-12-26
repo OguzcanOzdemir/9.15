@@ -5,6 +5,7 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from '../physics/rng';
 import { makeCrowd, type Seat } from './crowd';
+import { dim, LIT, show } from './show';
 import { makeBanners, makeFlares, RATIO, type Hanging } from './ultras';
 
 export interface Stadium {
@@ -107,8 +108,8 @@ function texture(c: HTMLCanvasElement): CanvasTexture {
   return t;
 }
 
-/** Bir dilim, dört sıra: basamaklar, mavi koltuklar, merdiven ve uzaktan dolu görünsün diye oturanlar */
-function seatTexture(): CanvasTexture {
+/** Bir dilim, dört sıra: basamaklar, mavi koltuklar, merdiven ve (full) uzaktan dolu görünsün diye oturanlar */
+function seatTexture(full: boolean): CanvasTexture {
   const W = 1024;
   const R = 64;
   const [c, g] = canvas(W, R * TEX_ROWS);
@@ -136,7 +137,7 @@ function seatTexture(): CanvasTexture {
       g.beginPath();
       g.roundRect(x + 3, y + 14, w - 6, 30, 7);
       g.fill();
-      if (r() < 0.12) continue;
+      if (!full || r() < 0.12) continue;
       g.globalAlpha = 0.8;
       g.fillStyle = people[Math.floor(r() * people.length)]!;
       g.beginPath();
@@ -306,12 +307,25 @@ export function makeStadium(crowd: number): Stadium {
   };
 
   const wall = new MeshStandardMaterial({ color: 0x1d273c, roughness: 0.8, side: DoubleSide });
-  const seat = new MeshStandardMaterial({ map: seatTexture(), roughness: 0.75, side: DoubleSide });
-  const glow = (map: CanvasTexture, k: number) => new MeshBasicMaterial({ map, color: new Color(k, k, k), side: DoubleSide });
-  const box = glow(boxTexture(), 0.95);
-  const roof = glow(roofTexture(), 0.55);
-  const louver = glow(louverTexture(), 0.45);
-  const door = glow(doorTexture(), 0.9);
+  const seat = new MeshStandardMaterial({ map: seatTexture(true), roughness: 0.75, side: DoubleSide });
+  const bare = { value: seatTexture(false) };
+  seat.onBeforeCompile = (s) => {
+    // Açılışta koltuklar boş başlar, taraftar geldikçe tek tek dolar
+    Object.assign(s.uniforms, { uFill: show.uFill, uBare: bare });
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uFill; uniform sampler2D uBare;')
+      .replace('#include <map_fragment>', /* glsl */ `#include <map_fragment>
+        if (uFill < 1.) {
+          vec2 id = floor(vec2((fract(vMapUv.x) * 11.5 - 1.) / 10.5 * ${SEATS}., vMapUv.y * ${TEX_ROWS}.)) + floor(vMapUv.x) * 37.;
+          float at = .24 + .74 * fract(sin(dot(id, vec2(12.99, 78.23))) * 43758.5);
+          if (uFill < at) diffuseColor.rgb = texture2D(uBare, vMapUv).rgb;
+        }`);
+  };
+  const glow = (map: CanvasTexture, k: number, rest: number) => dim(new MeshBasicMaterial({ map, color: new Color(k, k, k), side: DoubleSide }), rest);
+  const box = glow(boxTexture(), 0.95, 0.22);
+  const roof = glow(roofTexture(), 0.55, 0.04);
+  const louver = glow(louverTexture(), 0.45, 0.08);
+  const door = glow(doorTexture(), 0.9, 0.6);
   const steel = new MeshStandardMaterial({ color: 0x8090ac, roughness: 0.45, metalness: 0.3 });
 
   wrap(wall, 0, 0, 0, TIERS[0]!.y);
@@ -335,7 +349,7 @@ export function makeStadium(crowd: number): Stadium {
   const r = makeRng(90);
   /** Önem sırasına göre üç küme: kameranın hep gördüğü, ara sıra gördüğü, arkada kalan */
   const seats: { seat: Seat; rank: 0 | 1 | 2; sector: number }[] = [];
-  const lamp = new MeshBasicMaterial({ color: new Color(7, 7.4, 8), fog: false });
+  const lamp = dim(new MeshBasicMaterial({ color: new Color(7, 7.4, 8), fog: false }), 0.004);
   const flags: { p: Vector3; w: number; side: Seat['side'] }[] = [];
   all.forEach((b, i) => {
     const mid = b.at(0.5, 0, 0);
@@ -368,8 +382,10 @@ export function makeStadium(crowd: number): Stadium {
           const p = b.at(m / len, t.o + (row + 0.2) * t.run, t.y + row * t.rise + 0.04);
           const rank = p.z < 34 && ti < 2 ? 0 : p.z < 62 ? 1 : 2;
           const ultra = ti === 0 && Math.abs(mid.x) < 14 && mid.z < 0;
+          const foot = b.at(0.5 / len, t.o + (row + 0.2) * t.run, 0);
+          const top = b.at(0.5 / len, t.o + (row + 7.2) * t.run, 0);
           const sun = t.sun[0] + ((t.sun[1] - t.sun[0]) * row) / t.rows;
-          seats.push({ rank, sector: Math.floor((i / all.length) * 10), seat: { p, sun, side, around: (i + m / len) / all.length, ultra } });
+          seats.push({ rank, sector: Math.floor((i / all.length) * 10), seat: { p, way: [foot.x, foot.z, top.x, top.z], sun, side, around: (i + m / len) / all.length, ultra } });
         }
       }
     });
@@ -495,11 +511,11 @@ function makeBoards() {
   };
   const uniforms = { uTime: { value: 0 }, uParty: { value: 0 }, uTint: { value: new Color('#d8ff3e') } };
   const led = (map: CanvasTexture, gain: number) => new ShaderMaterial({
-    uniforms: { ...uniforms, uMap: { value: map }, uGain: { value: gain } },
+    uniforms: { ...uniforms, uLit: show.uLit, uMap: { value: map }, uGain: { value: gain } },
     side: DoubleSide,
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: /* glsl */ `
-      uniform sampler2D uMap; uniform float uTime, uParty, uGain; uniform vec3 uTint; varying vec2 vUv;
+      uniform sampler2D uMap; uniform float uTime, uParty, uGain, uLit; uniform vec3 uTint; varying vec2 vUv;
       void main(){
         vec3 c = texture2D(uMap, vec2(vUv.x + uTime * .018, vUv.y)).rgb;
         float wave = smoothstep(.35, 1., sin(vUv.x * 26. - uTime * 15.) * .5 + .5);
@@ -508,7 +524,8 @@ function makeBoards() {
         vec2 px = fract(vec2(vUv.x * 1600., vUv.y * 44.)) - .5;
         float fw = fwidth(vUv.y * 44.);
         c *= mix(.62 + .5 * smoothstep(.5, .2, length(px)), .86, smoothstep(.25, .8, fw));
-        gl_FragColor = vec4(c * uGain, 1.);
+        // Açılışta panolar şerit boyunca akarak yanar
+        gl_FragColor = vec4(c * uGain * step(fract(vUv.x * .5), uLit * 1.6 - .5), 1.);
       }`,
   });
   const mat = led(strip([
@@ -550,29 +567,37 @@ const LIGHTS = [[-31, -5], [31, -5], [-39.5, 34], [39.5, 34], [-36, 108], [36, 1
 function makeBeams(): Group {
   const group = new Group();
   const mat = new ShaderMaterial({
+    uniforms: { uLit: show.uLit, uZ: { value: 0 } },
     transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending,
     vertexShader: 'varying vec2 vUv; varying vec3 vN, vV; void main(){ vUv = uv; vec4 p = modelViewMatrix * vec4(position, 1.); vN = normalize(normalMatrix * normal); vV = normalize(-p.xyz); gl_Position = projectionMatrix * p; }',
-    fragmentShader: /* glsl */ `varying vec2 vUv; varying vec3 vN, vV;
-      void main(){ float edge = pow(abs(dot(normalize(vN), normalize(vV))), 2.2); float a = pow(vUv.y, 2.6) * edge * .13;
+    fragmentShader: /* glsl */ `varying vec2 vUv; varying vec3 vN, vV; uniform float uZ; ${LIT}
+      void main(){ float edge = pow(abs(dot(normalize(vN), normalize(vV))), 2.2); float a = pow(vUv.y, 2.6) * edge * .13 * lit(uZ);
         gl_FragColor = vec4(vec3(.62, .78, 1.) * a, a); }`,
   });
   const flare = new ShaderMaterial({
+    uniforms: { uLit: show.uLit, uZ: { value: 0 } },
     transparent: true, depthWrite: false, blending: AdditiveBlending,
     // Her zaman kameraya bakan ışık halesi
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; vec4 p = modelViewMatrix * vec4(0., 0., 0., 1.); p.xy += position.xy; gl_Position = projectionMatrix * p; }',
-    fragmentShader: /* glsl */ `varying vec2 vUv;
+    fragmentShader: /* glsl */ `varying vec2 vUv; uniform float uZ; ${LIT}
       void main(){ vec2 p = (vUv - .5) * 2.; float r = length(p);
-        float a = pow(max(0., 1. - r), 3.) * .75 + pow(max(0., 1. - abs(p.y) * 7.), 2.) * pow(max(0., 1. - abs(p.x)), 2.) * .4;
+        float a = pow(max(0., 1. - r), 3.) * .75 + pow(max(0., 1. - abs(p.y) * 7.), 2.) * pow(max(0., 1. - abs(p.x)), 2.) * .4; a *= lit(uZ);
         gl_FragColor = vec4(vec3(.75, .87, 1.) * a, a); }`,
   });
+  /** Aynı gölgelendirici, kendi kümesiyle yanan kopya */
+  const at = (m: ShaderMaterial, z: number) => {
+    const c = m.clone();
+    c.uniforms = { uLit: show.uLit, uZ: { value: z } };
+    return c;
+  };
   for (const [x, z] of LIGHTS) {
     const from = new Vector3(x, ROOF.y - 0.6, z);
     const to = new Vector3(x * -0.1, 0, z < 0 ? 20 : 60);
     const l = from.distanceTo(to);
-    const cone = new Mesh(new ConeGeometry(12, l, 24, 1, true), mat);
+    const cone = new Mesh(new ConeGeometry(12, l, 24, 1, true), at(mat, z));
     cone.position.copy(from).add(to).multiplyScalar(0.5);
     cone.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), from.clone().sub(to).normalize());
-    const f = new Mesh(new PlaneGeometry(20, 20), flare);
+    const f = new Mesh(new PlaneGeometry(20, 20), at(flare, z));
     f.position.copy(from).addScaledVector(to.clone().sub(from).normalize(), 1);
     f.frustumCulled = false;
     cone.renderOrder = f.renderOrder = 4;
@@ -608,9 +633,9 @@ function makeFlags(spots: { p: Vector3; w: number; side: 'home' | 'away' }[]): M
   geo.instanceCount = at.length / 3;
   const m = new Mesh(geo, new ShaderMaterial({
     side: DoubleSide,
-    uniforms: { uTime: { value: 0 }, uHype: { value: 0 } },
+    uniforms: { ...show, uTime: { value: 0 }, uHype: { value: 0 } },
     vertexShader: /* glsl */ `
-      attribute vec3 at; attribute vec4 size; attribute vec3 ca, cb; uniform float uTime, uHype;
+      attribute vec3 at; attribute vec4 size; attribute vec3 ca, cb; uniform float uTime, uHype, uCloth; ${LIT}
       varying vec2 vP; varying vec3 vA, vB; varying float vL, vS;
       void main(){
         vS = floor(fract(size.z * 3.7) * 4.); vA = ca; vB = cb; vP = vec2(position.x, -position.y);
@@ -619,7 +644,8 @@ function makeFlags(spots: { p: Vector3; w: number; side: 'home' | 'away' }[]): M
         float sw = size.w * sin(uTime * (1.4 + uHype * 1.6) + size.z) * (.25 + .5 * uHype);
         vec3 p = vec3(position.xy * size.xy, 0.);
         p.z += sin(k * 6. - t) * .16 * k * size.x; p.y -= k * k * .1 * size.y + sin(k * 5. - t) * .05 * k;
-        vL = .86 + .22 * cos(k * 6. - t) * min(1., k * 3.);
+        vL = .86 + .22 * cos(k * 6. - t) * min(1., k * 3.); vL *= mix(.08, 1., lit(at.z));
+        p *= smoothstep(0., .3, uCloth - .7 * fract(size.z * 1.7));
         float c = cos(sw), s = sin(sw); vec2 q = vec2(p.x, p.y + size.y * 1.2 * size.w);
         p.xy = mix(p.xy, mat2(c, -s, s, c) * q - vec2(0., size.y * 1.2), size.w);
         gl_Position = projectionMatrix * viewMatrix * vec4(at + p, 1.);
