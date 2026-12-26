@@ -81,10 +81,10 @@ describe('spikerin sözleri', () => {
 });
 
 describe('spikerin sırası', () => {
-  const make = (on = true) => {
+  const make = (on = true, luck = 0.9) => {
     const said: string[][] = [];
     const seen: (string | null)[] = [];
-    const s = new Spiker({ speak: (t) => (said.push(t), t.map(() => 2)), hush: () => {} }, (t) => seen.push(t), on);
+    const s = new Spiker({ speak: (t) => (said.push(t), t.map(() => 2)), hush: () => {} }, (t) => seen.push(t), on, () => luck);
     const run = (sec: number, waiting = false) => {
       for (let t = 0; t < sec; t += 1 / 60) s.update(1 / 60, waiting);
     };
@@ -98,6 +98,16 @@ describe('spikerin sırası', () => {
     expect(LINES.gol).toContain(said[0]![1]);
     run(4.1);
     expect(seen).toEqual([said[0]![0], said[0]![1], null]);
+  });
+
+  it('kaçana arada güler, golde ve süreli oyunda gülmez', () => {
+    const { s, said } = make(true, 0.1);
+    s.result(shot('wall'), game(), false);
+    expect(LINES.kahkaha).toContain(said[0]![1]);
+    s.result(shot('wall'), game({ mode: 'sure' }), false);
+    expect(said[1]!.length).toBe(1);
+    s.result(shot('goal'), game(), false);
+    expect(LINES.kahkaha).not.toContain(said[2]![1]);
   });
 
   it('yeni sonuç eski sözü keser, süren söz varken atış öncesi laf atılmaz', () => {

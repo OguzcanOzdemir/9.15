@@ -11,6 +11,8 @@ const IDLE = 6;
 const ENTER = 0.3;
 const GIVE_UP = 1.4;
 const SLOW_POWER = 0.45;
+/** Kaçan atıştan sonra kahkaha atma olasılığı */
+const LAUGH = 0.35;
 const NARROW = (15 * Math.PI) / 180;
 
 type Rnd = () => number;
@@ -102,7 +104,7 @@ export class Spiker {
   private idle = 0;
   private nags = 0;
 
-  constructor(private readonly mouth: Mouth, private readonly show: (text: string | null) => void, public on: boolean) {}
+  constructor(private readonly mouth: Mouth, private readonly show: (text: string | null) => void, public on: boolean, private readonly rnd: Rnd = Math.random) {}
 
   get talking(): boolean {
     return this.queue.length > 0;
@@ -117,10 +119,14 @@ export class Spiker {
   result(r: ShotResult, g: Game, record: boolean): void {
     this.next = null;
     const line = this.on ? this.bag.draw(resultCue(r, g, record)) : '';
-    if (r.flight.outcome !== 'goal') return this.say([line]);
+    if (r.flight.outcome !== 'goal') {
+      // Arada kendi şakasına güler; süreli oyunda buna vakit yok
+      const laugh = this.on && g.mode !== 'sure' && this.rnd() < LAUGH;
+      return this.say(laugh ? [line, this.bag.draw('kahkaha')] : [line]);
+    }
     // Süreye karşı oyunda sonraki atış hemen gelir, nida ile şaka birlikte sığmaz
     const shout = this.on ? this.bag.draw('nida') : '';
-    this.say(g.mode !== 'sure' ? [shout, line] : Math.random() < 0.35 ? [shout] : [line]);
+    this.say(g.mode !== 'sure' ? [shout, line] : this.rnd() < 0.35 ? [shout] : [line]);
   }
 
   /** Son sözün bitmesini bekler, sonra kapanışı yapar. */
