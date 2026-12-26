@@ -1,7 +1,8 @@
 import './style.css';
 import { Color, DirectionalLight, HemisphereLight, PerspectiveCamera, Scene } from 'three';
 import { Sound } from './core/audio';
-import { daySeed, Game, type Mode } from './core/game';
+import { Game, type Mode } from './core/game';
+import { daySeed, shotsIn } from './core/rules';
 import { BALLS, fillMissions, levelOf, missionOf, trackMissions } from './core/progress';
 import { Spiker } from './core/spiker';
 import { load, save, today } from './core/storage';
@@ -12,7 +13,9 @@ import { guessQuality } from './scene/quality';
 import { SHOW_END, SHOW_TAIL, STEPS } from './scene/show';
 import { Stage } from './scene/stage';
 import { World } from './scene/world';
+import { Online } from './net/online';
 import { Hud } from './ui/hud';
+import { OnlineUi } from './ui/online';
 import { int } from './ui/text';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -101,14 +104,16 @@ async function boot(): Promise<void> {
   };
   /** Oyunu deftere geçirir: rekor ve deneyim */
   const settle = (): { record: boolean; best: number; gained: number } => {
+    const duel = game.mode === 'duello';
     const best = saved.best[game.mode];
     if (!game.results.length) return { record: false, best, gained: 0 };
     const gained = Math.round(game.total / 5);
     saved.games++;
-    saved.best[game.mode] = Math.max(best, game.total);
+    // Düellonun rekoru yoktur, her birinin atışları başkadır
+    if (!duel) saved.best[game.mode] = Math.max(best, game.total);
     addXp(gained);
     save(saved);
-    return { record: game.total > best, best, gained: gained + bonusXp };
+    return { record: !duel && game.total > best, best, gained: gained + bonusXp };
   };
 
   const game: Game = new Game({
@@ -117,7 +122,7 @@ async function boot(): Promise<void> {
       world.setSetup(s, multFor(game.chain + 1));
       hud.setup(s, game);
       spiker.setup(game);
-      world.scoreboard(int(game.total), game.mode === 'gunluk' ? `PUAN · ${s.index + 1}/10` : `${s.index + 1}. FRİKİK`);
+      world.scoreboard(int(game.total), shotsIn(game.mode) < Infinity ? `PUAN · ${s.index + 1}/${shotsIn(game.mode)}` : `${s.index + 1}. FRİKİK`);
       // Süreli oyunda düdük her atışta çalmaz, tempoyu bölmesin
       if (game.mode !== 'sure' || !s.index) sound.whistle();
     },
@@ -142,10 +147,12 @@ async function boot(): Promise<void> {
       if (goal) world.celebrate(r.score.bonuses.some((b) => b.id === 'hedef'));
       else world.cheer(0.2);
       for (let i = 0; goal && i < n; i++) setTimeout(() => sound.chime(i, game.streak), 90 + i * 85);
-      const record = hud.record(game.total);
+      const passed = hud.record(game.total);
+      const record = passed && game.mode !== 'duello';
       spiker.result(r, game, record);
-      if (record) {
-        hud.toast('Yeni rekor!', 'Bundan sonrası bonus');
+      if (passed) {
+        if (record) hud.toast('Yeni rekor!', 'Bundan sonrası bonus');
+        else hud.toast('Öne geçtin!', 'Farkı aç');
         sound.fanfare();
       }
       world.scoreboard(goal ? (r.topCorner ? 'DOKSAN!' : 'GOL!') : int(game.total), goal ? `+${int(r.score.total)} PUAN` : 'PUAN');
@@ -161,6 +168,7 @@ async function boot(): Promise<void> {
     over: () => {
       const s = settle();
       hud.over(game, s.record, s.best, s.gained, saved);
+      void net.over(game);
       world.cheer(s.record ? 0.9 : 0.25);
       spiker.over(s.record);
       if (s.record) sound.fanfare();
@@ -168,8 +176,36 @@ async function boot(): Promise<void> {
   });
   world.setSetup(game.setup, multFor(1));
 
-  const boxes = ['pauseBox', 'helpBox', 'ballsBox'].map((id) => $<HTMLDialogElement>(id));
-  const [pauseBox, helpBox, ballsBox] = boxes as [HTMLDialogElement, HTMLDialogElement, HTMLDialogElement];
+  const [pauseBox, helpBox, ballsBox] = ['pauseBox', 'helpBox', 'ballsBox'].map((id) => $<HTMLDialogElement>(id)) as [HTMLDialogElement, HTMLDialogElement, HTMLDialogElement];
+  const open = (d: HTMLDialogElement) => {
+    d.showModal();
+    // Odak alttaki düğmeye gider ve kısa ekranda pencereyi aşağı kaydırır
+    d.scrollTop = 0;
+  };
+  const send = (text: string, url: string) => {
+    if (navigator.share) void navigator.share({ text, url }).catch(() => {});
+    else
+      void navigator.clipboard.writeText(`${text}\n${url}`).then(
+        () => hud.toast('Panoya kopyalandı', 'İstediğin yere yapıştır'),
+        () => hud.toast('Kopyalanamadı', 'Tarayıcı panoya izin vermedi'),
+      );
+  };
+  const online = new Online(import.meta.env.VITE_SUPABASE_URL ?? '', import.meta.env.VITE_SUPABASE_KEY ?? '');
+  const net: OnlineUi = new OnlineUi(online, saved, hud, {
+    open,
+    share: send,
+    save: () => save(saved),
+    play: (t, rival) => {
+      renew();
+      bonusXp = 0;
+      sound.unlock();
+      online.beginDuel(t);
+      hud.begin(rival?.total ?? 0, rival?.name);
+      game.start('duello', t.seed);
+      net.begin(game, today());
+    },
+  });
+  const boxes = [pauseBox, helpBox, ballsBox, ...net.boxes];
   const blocked = () => boxes.some((b) => b.open);
   const controls = bindControls(game, world, { gesture: () => sound.unlock(), blocked });
 
@@ -183,7 +219,9 @@ async function boot(): Promise<void> {
     renew();
     spiker.stop();
     game.toMenu();
+    online.drop();
     hud.menu(saved);
+    net.news();
     world.scoreboard('9.15', 'FRİKİK GECESİ');
   };
   const click = (id: string, f: () => void) =>
@@ -201,17 +239,13 @@ async function boot(): Promise<void> {
     }
     hud.begin(saved.best[mode]);
     game.start(mode, mode === 'gunluk' ? daySeed(today()) : undefined);
+    net.begin(game, today());
   };
   click('play', () => start('sonsuz'));
   click('playSure', () => start('sure'));
   click('playDay', () => start('gunluk'));
-  click('again', () => start(game.mode));
+  click('again', () => net.again(game) || start(game.mode));
   click('home', toMenu);
-  const open = (d: HTMLDialogElement) => {
-    d.showModal();
-    // Odak alttaki düğmeye gider ve kısa ekranda pencereyi aşağı kaydırır
-    d.scrollTop = 0;
-  };
   click('help', () => open(helpBox));
   click('helpClose', () => helpBox.close());
   const portrait = portraits(stage, world, () => saved.ball);
@@ -228,16 +262,11 @@ async function boot(): Promise<void> {
   });
   click('ballsClose', () => ballsBox.close());
   click('share', () => {
-    const name = { sonsuz: 'Sonsuz', sure: 'Süreye karşı', gunluk: `Günün maçı ${new Date().toLocaleDateString('tr-TR')}` }[game.mode];
+    if (game.mode === 'duello') return $('duel').click();
+    const name = { duello: 'Düello', sonsuz: 'Sonsuz', sure: 'Süreye karşı', gunluk: `Günün maçı ${new Date().toLocaleDateString('tr-TR')}` }[game.mode];
     const marks = game.results.slice(-20).map((r) => (r.flight.outcome !== 'goal' ? '❌' : r.topCorner ? '🎯' : '⚽')).join('');
     const text = `9.15 · ${name}\n${int(game.total)} puan, ${game.goals} gol\n${marks}`;
-    const url = location.origin + location.pathname;
-    if (navigator.share) void navigator.share({ text, url }).catch(() => {});
-    else
-      void navigator.clipboard.writeText(`${text}\n${url}`).then(
-        () => hud.toast('Panoya kopyalandı', 'İstediğin yere yapıştır'),
-        () => hud.toast('Kopyalanamadı', 'Tarayıcı panoya izin vermedi'),
-      );
+    send(text, location.origin + location.pathname);
   });
   const pause = () => {
     if (game.phase === 'menu' || game.phase === 'over' || blocked()) return;
@@ -249,6 +278,7 @@ async function boot(): Promise<void> {
   click('quit', () => {
     pauseBox.close();
     settle();
+    net.quit(game);
     toMenu();
   });
   addEventListener('keydown', (e) => {
@@ -331,6 +361,11 @@ async function boot(): Promise<void> {
   const enter = () => {
     toMenu();
     $('load').classList.add('done');
+    // Arkadaşın gönderdiği link doğrudan düelloyu açar
+    const code = new URLSearchParams(location.search).get('d');
+    if (!code || !online.enabled) return;
+    history.replaceState(null, '', location.pathname);
+    void net.showDuel(code);
   };
   const skip = () => {
     if (opening < 0 || opening >= SHOW_END) return;
@@ -373,7 +408,7 @@ async function boot(): Promise<void> {
   if (import.meta.env.DEV)
     Object.assign(window, {
       oyun: {
-        game, world, stage, saved, spiker, sound, opening: () => opening,
+        game, world, stage, saved, spiker, sound, online, opening: () => opening,
         /** Testler için: zamanı elle ilerletir */
         advance(seconds: number, render = true) {
           manual = true;

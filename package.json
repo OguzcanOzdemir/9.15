@@ -9,9 +9,11 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "sunucu": "rolldown server/finish.ts --platform neutral --format esm --file supabase/functions/finish/index.js"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.121.0",
     "postprocessing": "^6.39.6",
     "three": "^0.187.0"
   },

@@ -3,6 +3,7 @@ import { GRAVITY } from './constants';
 import { gauss, range, type Rng } from './rng';
 import type { Setup } from './setup';
 import { add, clamp, len, lerp, mix, scale, smooth, sub, v3, type Vec3 } from './vec';
+import { atan2, cos, sin } from './num';
 
 /** Topun verilen z hizasından geçeceği nokta */
 export interface Crossing {
@@ -41,7 +42,7 @@ export function stance(home: { x: number; z: number }, o: { sway?: number; step?
 
 /** Vuruş anındaki küçük sıçrayış ve ardından ayakların yere oturması */
 const settle = (home: { x: number; z: number }, t: number): Pose =>
-  stance(home, { hop: Math.sin(Math.PI * clamp(t / 0.2, 0, 1)), low: 0.09 * smooth(0.14, 0.26, t), wide: 0.35 * smooth(0, 0.2, t) });
+  stance(home, { hop: sin(Math.PI * clamp(t / 0.2, 0, 1)), low: 0.09 * smooth(0.14, 0.26, t), wide: 0.35 * smooth(0, 0.2, t) });
 
 interface Plan {
   mode: 'watch' | 'stand' | 'leap';
@@ -163,11 +164,11 @@ export class Keeper {
     const off = go + push;
     const need = Math.abs(x - from);
     // Gövdenin varış eğimi: topa giden doğru; kısa sürede o kadar dönemez
-    const lean = side * Math.min(Math.atan2(need, Math.max(0.12, y - 0.55)), 1.5, 0.35 + 4.6 * air + 0.5 * push);
+    const lean = side * Math.min(atan2(need, Math.max(0.12, y - 0.55)), 1.5, 0.35 + 4.6 * air + 0.5 * push);
     const lean0 = side * Math.min(0.5, Math.abs(lean) * 0.5);
     const hips0 = v3(from + side * Math.min(0.62, need * 0.36, push * lerp(2.1, 2.9, skill)), lerp(0.62, 0.86, clamp((y - 0.4) / 1.3, 0, 1)), home.z + 0.04);
     const reach = REACH + 0.09 * smooth(1.9, 2.5, need);
-    const end = v3(x - Math.sin(lean) * reach, Math.max(0.27, y - Math.cos(lean) * reach), home.z + 0.06);
+    const end = v3(x - sin(lean) * reach, Math.max(0.27, y - cos(lean) * reach), home.z + 0.06);
     if (side === 0) end.x = lerp(from, x, 0.8);
     const solo = need > 2.15 ? ((y > 1.25 ? -side : side) as -1 | 1) : 0;
     const plan: Plan = { mode: 'leap', target, real: target, arrive, side, from, go, off, hips: hips0, v: v3(), lean0, lean, solo };
@@ -196,7 +197,7 @@ export class Keeper {
       const base = Math.min(steps - 1, Math.floor(k * steps));
       const w = lead ? smooth(0, 0.55, u) : smooth(0.45, 1, u);
       const g = (lead ? Math.sign(d) : -Math.sign(d)) * 0.34;
-      return v3(this.home.x + g + (d * (base + w)) / steps, ANKLE + 0.08 * Math.sin(Math.PI * w), this.home.z + 0.02);
+      return v3(this.home.x + g + (d * (base + w)) / steps, ANKLE + 0.08 * sin(Math.PI * w), this.home.z + 0.02);
     };
     const leftLeads = d > 0;
     s.footL = foot(leftLeads);
@@ -213,14 +214,14 @@ export class Keeper {
   /** Eller omzun içinden kestirmeden değil, gövdenin önünden dolaşarak topa gider; önce aşağıdan hız alır. */
   private throwHand(p: Plan, hips: Vec3, c: Frame, h: number, t: number): Vec3 {
     const lean = p.lean;
-    const o = p.solo && h !== p.solo ? v3(-p.side * 0.32, -0.12, 0.05) : p.solo ? v3() : v3(h * HOLD * Math.cos(lean), -h * HOLD * Math.sin(lean), 0);
+    const o = p.solo && h !== p.solo ? v3(-p.side * 0.32, -0.12, 0.05) : p.solo ? v3() : v3(h * HOLD * cos(lean), -h * HOLD * sin(lean), 0);
     const sh = local(hips, c, h * 0.225, 0.498, 0.085);
     const to = sub(add(p.target, o), sh);
     const u = this.thrown(p, t);
     const n = clamp(len(to), 0.3, 0.556);
-    const a = local(v3(), c, h * 0.26, -0.3 - 0.12 * Math.sin(Math.PI * Math.min(1, u * 3)), 0.3);
+    const a = local(v3(), c, h * 0.26, -0.3 - 0.12 * sin(Math.PI * Math.min(1, u * 3)), 0.3);
     const m = local(v3(), c, h * 0.1, 0.1, 0.5);
-    const d = add(add(scale(a, (1 - u) ** 2), m, 2 * u * (1 - u)), to, (u * u * 0.5) / Math.max(0.01, len(to)));
+    const d = add(add(scale(a, (1 - u) * (1 - u)), m, 2 * u * (1 - u)), to, (u * u * 0.5) / Math.max(0.01, len(to)));
     return add(sh, d, lerp(len(a), n, u) / Math.max(0.01, len(d)));
   }
 
@@ -229,7 +230,7 @@ export class Keeper {
     const T = Math.max(0.05, p.off - p.go);
     const s = p.side;
     const t = k * T;
-    const hips = v3(ease(p.from, p.hips.x, p.v.x, T, t), ease(HIP - 0.09, p.hips.y, p.v.y, T, t) - 0.05 * Math.sin(Math.PI * k), lerp(this.home.z, p.hips.z, k));
+    const hips = v3(ease(p.from, p.hips.x, p.v.x, T, t), ease(HIP - 0.09, p.hips.y, p.v.y, T, t) - 0.05 * sin(Math.PI * k), lerp(this.home.z, p.hips.z, k));
     const lean = p.lean0 * smooth(0, 1, k);
     const chest = frame(lean * 1.25, 0.42 - 0.25 * k, s * 0.12 * k);
     const hand = (h: number): Vec3 => this.throwHand(p, hips, chest, h, p.go + t);
@@ -238,7 +239,7 @@ export class Keeper {
       if (s === 0) return v3(f.x, ANKLE + 0.05 * smooth(0.85, 1, k), f.z);
       if (h === s) {
         const o = smooth(0, 0.45, k);
-        return v3(f.x + s * 0.16 * o, ANKLE + 0.07 * Math.sin(Math.PI * o), f.z + 0.05 * o);
+        return v3(f.x + s * 0.16 * o, ANKLE + 0.07 * sin(Math.PI * o), f.z + 0.05 * o);
       }
       // İç ayak yerden sürüklenerek ayrılır
       const o = smooth(0.5, 1, k);

@@ -52,3 +52,18 @@ export function twistBadge(s: Setup): { icon: string; text: string; color: strin
     default: return null;
   }
 }
+
+/** Sunucunun verdiği nedenin oyuncuya söylenişi */
+export function trouble(code: string): string {
+  switch (code) {
+    case 'ad_gecersiz': return 'Ad 2-16 harf olsun; harf, rakam, boşluk, nokta ve tire kullanabilirsin.';
+    case 'ad_uygunsuz': return 'Bu ad tabloya yakışmaz, başka bir ad dene.';
+    case 'duello_yok': return 'Bu düello bulunamadı. Linkin tamamını kopyaladığından emin ol.';
+    case 'duello_dolu': return 'Bu düello doldu. Sen yenisini başlat.';
+    case 'oynandi': return 'Bu düelloyu zaten oynadın.';
+    case 'hak_bitti': return 'Bu düello için başlama hakkın bitti.';
+    case 'cok_hizli': return 'Çok fazla deneme oldu. Biraz sonra yeniden dene.';
+    case 'surum': return 'Oyunun yeni sürümü çıktı. Sayfayı yenile.';
+    default: return 'Sunucuya ulaşılamadı. Bağlantını kontrol edip yeniden dene.';
+  }
+}

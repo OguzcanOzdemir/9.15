@@ -63,6 +63,10 @@
           <button class="mode" id="playSure"><b>Süreye karşı</b><small id="bestSure"></small></button>
           <button class="mode" id="playDay"><b>Günün maçı</b><small id="bestDay"></small></button>
         </div>
+        <div class="pair" data-online hidden>
+          <button class="mode" id="duel"><b>Meydan oku</b><small id="duelNews"></small></button>
+          <button class="mode" id="board"><b>Liderler</b><small>Bu hafta kim önde</small></button>
+        </div>
         <ul class="missions" data-missions aria-label="Görevler"></ul>
         <div class="links">
           <button class="link" id="balls">Toplar</button>
@@ -82,6 +86,11 @@
         <p class="tag" id="overTag"></p>
         <p class="sum" id="overTotal"></p>
         <dl id="overStats"></dl>
+        <div class="online" id="overOnline" role="status" hidden>
+          <p id="overRank"></p>
+          <ol class="table" id="overTable"></ol>
+          <button class="mode" id="overName" hidden><b>Adını yaz, tabloya gir</b></button>
+        </div>
       </div>
       <div class="dock">
         <ul class="missions" data-missions aria-label="Görevler"></ul>
@@ -117,10 +126,54 @@
       </ol>
       <p><b>Hedefi vur:</b> Asıl puan kaledeki ışıklı halkada. İlk isabet golün puanını ikiye katlar; kaçırmadan vurdukça ×3, ×4, ×5 olur. Hedefi tutmayan gol de sayılır ama çarpan getirmez, kaçan atış çarpanı ×2'ye döndürür.</p>
       <p>Oyna modunda üç canın var; kaçırmadan vurduğun her iki hedef bir can geri verir. Üst üste üçüncü golde top alev alır. Süreye karşı modunda 2 dakikada toplayabildiğin kadar puan toplarsın.</p>
+      <p data-online hidden><b>Meydan oku:</b> Beş frikik atıp linki arkadaşına gönderirsin, o da aynı beş frikiği atar. Adını yazarsan puanların haftalık lider tablosuna da girer. Puanı sunucu hesaplar.</p>
       <p>Rüzgârlı atışta iz rüzgârı göstermez, payını sen bırakırsın.</p>
       <p>Spikerin sesi yapay zekâyla üretildi. Söyledikleri şakadır, alınmaca yok.</p>
       <p class="keys">Klavye: <kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd> nişan, <kbd>A</kbd> <kbd>D</kbd> falso. <kbd>Boşluk</kbd> basılı tutuldukça sertleşir, bırakınca vurur.</p>
       <button class="go" id="helpClose"><b>Tamam</b></button>
+    </dialog>
+
+    <dialog id="boardBox">
+      <h2>Liderler</h2>
+      <div class="tabs" id="boardModes" role="group" aria-label="Mod">
+        <button data-mode="sonsuz">Oyna</button>
+        <button data-mode="sure">2 dakika</button>
+        <button data-mode="gunluk">Günün maçı</button>
+      </div>
+      <div class="tabs small" id="boardPeriods" role="group" aria-label="Dönem">
+        <button data-period="hafta">Bu hafta</button>
+        <button data-period="tum">Tüm zamanlar</button>
+      </div>
+      <p class="note" id="boardNote" role="status"></p>
+      <ol class="table" id="boardTable"></ol>
+      <button class="link" id="account"></button>
+      <button class="go" id="boardClose"><b>Tamam</b></button>
+    </dialog>
+
+    <dialog id="duelBox">
+      <h2 id="duelTitle"></h2>
+      <p id="duelText" role="status"></p>
+      <ol class="table" id="duelTable"></ol>
+      <button class="go" id="duelGo"><b></b></button>
+      <button class="mode" id="duelSend"><b>Linki gönder</b></button>
+      <div id="duelMine">
+        <h3>Düelloların</h3>
+        <ul class="duels" id="duelList"></ul>
+      </div>
+      <button class="mode" id="duelClose"><b>Kapat</b></button>
+    </dialog>
+
+    <dialog id="nameBox">
+      <form id="nameForm" method="dialog">
+        <h2>Takma adın</h2>
+        <label for="nameField">Arkadaşların ve lider tablosu seni bu adla görür.</label>
+        <input id="nameField" maxlength="16" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="done" />
+        <p class="bad" id="nameBad" role="alert"></p>
+        <button class="go" id="nameSave"><b>Kaydet</b></button>
+      </form>
+      <button class="mode" id="nameClose"><b>Vazgeç</b></button>
+      <p class="fine">Hesap için e-posta istenmez. Sunucuda yalnızca takma adın, puanların ve düelloların durur; hesap bu cihazın tarayıcısına bağlıdır. Gerçek adını yazmak zorunda değilsin.</p>
+      <button class="link" id="forget">Hesabımı ve puanlarımı sil</button>
     </dialog>
 
     <div class="load" id="load"><p>9.15</p><i><b id="loadBar"></b></i><span id="loadText">Stat hazırlanıyor</span><small>Geçmek için dokun</small></div>

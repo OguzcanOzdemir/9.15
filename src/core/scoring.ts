@@ -2,6 +2,7 @@ import { BALL_R, GOAL_H, GOAL_W } from '../physics/constants';
 import { targetAt } from '../physics/setup';
 import type { Flight, Outcome } from '../physics/simulate';
 import { clamp } from '../physics/vec';
+import { hypot } from '../physics/num';
 
 export type BonusId = 'hedef' | 'doksan' | 'kose' | 'alt' | 'direk' | 'parmak' | 'sert' | 'falso' | 'uzak' | 'aci';
 
@@ -35,8 +36,8 @@ export const multFor = (hits: number): number => Math.min(5, 1 + hits);
 /** Köşeye yakınlık 0..1; doksan alt köşeden değerlidir. */
 export function cornerness(x: number, y: number): number {
   const side = GOAL_W / 2 - 0.2 - Math.abs(x);
-  const top = 1 - clamp(Math.hypot(side, GOAL_H - 0.2 - y) / 1.8, 0, 1);
-  const low = 1 - clamp(Math.hypot(side, y - 0.12) / 1.6, 0, 1);
+  const top = 1 - clamp(hypot(side, GOAL_H - 0.2 - y) / 1.8, 0, 1);
+  const low = 1 - clamp(hypot(side, y - 0.12) / 1.6, 0, 1);
   return Math.max(top, low * 0.7);
 }
 
@@ -51,7 +52,7 @@ export const nearMiss = (o: Outcome, c: { x: number; y: number }): boolean =>
 export function hitsTarget(f: Pick<Flight, 'setup' | 'crossing' | 'age'>): boolean {
   if (!f.crossing) return false;
   const g = targetAt(f.setup, f.age + f.crossing.t);
-  return Math.hypot(f.crossing.x - g.x, f.crossing.y - g.y) < g.r + BALL_R;
+  return hypot(f.crossing.x - g.x, f.crossing.y - g.y) < g.r + BALL_R;
 }
 
 /** chain: araya kaçan atış girmeden bundan önce vurulan hedef sayısı */

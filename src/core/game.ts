@@ -1,11 +1,11 @@
-import { endlessLevel, makeSetup, SHOTS_PER_GAME, type Setup } from '../physics/setup';
+import type { Setup } from '../physics/setup';
 import { simulate, type Flight, type FlightEvent } from '../physics/simulate';
 import { Path, type Strike } from '../physics/strike';
-import { FIRE, isTopCorner, nearMiss, NO_SCORE, scoreGoal, type Score } from './scoring';
+import { count, finished, fresh, LIVES, RUNUP, setupFor, SHOW_GOAL, SHOW_MISS, SKIP_AFTER, START_TIME, type Mode, type Tally } from './rules';
+import { FIRE, isTopCorner, nearMiss, type Score } from './scoring';
 
 export type Phase = 'menu' | 'aim' | 'run' | 'flight' | 'replay' | 'over';
-/** sonsuz: üç can, bitene kadar. sure: iki dakikada en çok puan. gunluk: herkese aynı on atış. */
-export type Mode = 'sonsuz' | 'sure' | 'gunluk';
+export { LIVES, RUNUP, START_TIME, type Mode };
 
 export interface ShotResult {
   flight: Flight;
@@ -26,11 +26,6 @@ export interface GameEvents {
   over: () => void;
 }
 
-/** Bırakınca ayağın topa değmesine kadar geçen süre, s. Oyuncu çizim sırasında zaten gerilmiştir. */
-export const RUNUP = 0.07;
-export const LIVES = 3;
-/** Süreye karşı modun uzunluğu, s */
-export const START_TIME = 120;
 /** Golden bu kadar sonra kamera golcüye döner; sevinç dahil bekleme, s */
 const PARTY_AT = 0.8;
 const PARTY_END = 3.4;
@@ -39,8 +34,6 @@ export const REPLAY_SPEED = 0.5;
 const DRAMA_SPEED = 0.2;
 const DRAMA_LEAD = 0.12;
 const DRAMA_TAIL = 0.02;
-/** Sonuç göründükten sonra dokunuşun beklemeyi atlayabildiği an, s */
-const SKIP_AFTER = 0.22;
 
 /** Atışın nefes kesen anı: parmak ucu, direk, doksan ya da kıl payı ıska. Yoksa null. */
 export function dramaOf(f: Flight): number | null {
@@ -53,7 +46,7 @@ export function dramaOf(f: Flight): number | null {
 }
 
 /** Oyunun kuralları ve zaman akışı. Çizimi ve arayüzü bilmez. */
-export class Game {
+export class Game implements Tally {
   phase: Phase = 'menu';
   mode: Mode = 'sonsuz';
   setup: Setup;
@@ -78,7 +71,7 @@ export class Game {
   path: Path | null = null;
   flight: Flight | null = null;
   private drama: number | null = null;
-  private seed: number;
+  seed: number;
   private shown = false;
   private cursor = 0;
   private freeze = 0;
@@ -87,7 +80,7 @@ export class Game {
 
   constructor(private readonly on: GameEvents, private readonly newSeed: () => number = () => (Math.random() * 2 ** 31) | 0) {
     this.seed = newSeed();
-    this.setup = makeSetup(this.seed, 0);
+    this.setup = setupFor(this.mode, this.seed, 0);
   }
 
   get fire(): boolean {
@@ -113,12 +106,11 @@ export class Game {
     this.on.phase(p);
   }
 
-  /** seed yalnızca günlük maçta verilir */
+  /** seed günün maçında ve düelloda verilir */
   start(mode: Mode = this.mode, seed = this.newSeed()): void {
     this.mode = mode;
     this.seed = seed;
-    this.index = this.total = this.streak = this.topStreak = this.chain = 0;
-    this.lives = LIVES;
+    Object.assign(this, fresh());
     this.clock = START_TIME;
     this.results = [];
     this.next();
@@ -139,7 +131,7 @@ export class Game {
   private next(): void {
     this.clear();
     const { mode, index } = this;
-    this.setup = makeSetup(this.seed, index, mode === 'sonsuz' ? endlessLevel(index) : mode === 'sure' ? 0.85 * endlessLevel(index) : undefined);
+    this.setup = setupFor(mode, this.seed, index);
     this.age = 0;
     this.on.setup(this.setup);
     this.go('aim');
@@ -173,8 +165,7 @@ export class Game {
 
   private advance(): void {
     this.index++;
-    const end = this.mode === 'sonsuz' ? this.lives <= 0 : this.mode === 'sure' ? this.clock <= 0 : this.index >= SHOTS_PER_GAME;
-    if (end) this.finish();
+    if (this.mode === 'sure' ? this.clock <= 0 : finished(this.mode, this)) this.finish();
     else this.next();
   }
 
@@ -221,7 +212,7 @@ export class Game {
     } else if (this.phase === 'flight') {
       this.fireEvents(false);
       const goal = f.outcome === 'goal';
-      if (!this.shown && this.t >= f.decided + (goal ? 0.02 : 0.08)) this.settle(f);
+      if (!this.shown && this.t >= f.decided + (goal ? SHOW_GOAL : SHOW_MISS)) this.settle(f);
       if (!this.shown) return sdt;
       this.wait += dt;
       const quick = this.mode === 'sure';
@@ -255,31 +246,8 @@ export class Game {
 
   private settle(f: Flight): void {
     this.shown = true;
-    const goal = f.outcome === 'goal';
-    this.streak = goal ? this.streak + 1 : 0;
-    this.topStreak = Math.max(this.topStreak, this.streak);
-    const score = goal ? scoreGoal(f, this.chain) : NO_SCORE;
-    if (!goal) this.chain = 0;
-    else if (score.mult > 1) this.chain++;
-    this.total += score.total;
-    let life = false;
-    if (this.mode === 'sonsuz') {
-      if (!goal) this.lives--;
-      else if (score.mult > 1 && this.chain % 2 === 0 && this.lives < LIVES) {
-        this.lives++;
-        life = true;
-      }
-    }
-    const topCorner = goal && !!f.crossing && isTopCorner(f.crossing.x, f.crossing.y);
-    const r: ShotResult = { flight: f, score, topCorner, life };
+    const r: ShotResult = { flight: f, ...count(this.mode, this, f) };
     this.results.push(r);
     this.on.result(r);
   }
-}
-
-/** Günün tohumu: aynı gün herkes aynı dizilişleri oynar. */
-export function daySeed(day: string): number {
-  let h = 0x811c9dc5;
-  for (const c of day) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193);
-  return h >>> 1;
 }

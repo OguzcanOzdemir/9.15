@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { daySeed, dramaOf, Game, LIVES, START_TIME, type GameEvents, type Mode } from '../src/core/game';
+import { dramaOf, Game, LIVES, START_TIME, type GameEvents, type Mode } from '../src/core/game';
+import { daySeed } from '../src/core/rules';
 import { SHOTS_PER_GAME } from '../src/physics/setup';
 import type { Strike } from '../src/physics/strike';
 

@@ -39,6 +39,7 @@ Direk, doksan, kalecinin parmak ucu ve kıl payı auta giden toplar kendiliğind
 | Oyna | Üç can, bitene kadar. Kaçırmadan vurulan her iki hedef bir can geri verir |
 | Süreye karşı | İki dakikada en çok puan. Saat hiç durmaz; sonuca dokunmak vakit kazandırır |
 | Günün maçı | O gün herkese aynı on frikik |
+| Meydan oku | Beş frikik at, linki gönder. Linki açan herkes aynı beş frikiği atar, çok puan alan kazanır |
 
 Üçüncü atıştan sonra sürprizler gelir: rüzgâr, gezen hedef, altın top, altı kişilik baraj. Her beşinci atışta usta kaleci çıkar.
 
@@ -67,7 +68,7 @@ Gol 100 puandır, üstüne bonuslar eklenir ve toplam hedef çarpanıyla çarpı
 | Çarpan | Yalnızca hedefi vuran gole gelir: ×2, sonra kaçırmadan her isabette ×3, ×4, ×5. Hedefsiz gol çarpanı bozmaz, kaçan atış başa döndürür |
 | Altın top | 2 kat |
 
-Puanlar deneyime dönüşür. Seviye atladıkça yeni toplar açılır, üç görev hep açıktır (`src/core/progress.ts`). Rekorlar, seviye ve görevler yalnızca o cihazda saklanır.
+Puanlar deneyime dönüşür. Seviye atladıkça yeni toplar açılır, üç görev hep açıktır (`src/core/progress.ts`). Rekorlar, seviye ve görevler yalnızca o cihazda saklanır; çevrimiçi bölüm açıksa puanlar lider tablosuna da gider.
 
 ## Teknoloji
 
@@ -80,8 +81,9 @@ Puanlar deneyime dönüşür. Seviye atladıkça yeni toplar açılır, üç gö
 | Fizik | Oyuna özel vuruş motoru ve çarpışmalar | Top parmağın çizdiği yolu izlesin diye |
 | Arayüz | HTML ve CSS | Her ekran boyutunda net yazı ve düğmeler |
 | Kayıt | `localStorage` | Rekor için sunucu gerekmez |
+| Çevrimiçi | [Supabase](https://supabase.com) | Hesap, veritabanı ve sunucu işlevi ücretsiz planda bir arada |
 
-İlk sürüm sunucu gerektirmez; statik dosya olarak yayınlanabilir.
+Oyun sunucusuz da çalışır. `.env` içindeki Supabase adresi ve anahtarı boşsa düello ve lider tablosu görünmez, geri kalan her şey aynıdır.
 
 ### Top fiziği
 
@@ -144,7 +146,25 @@ Derlenen oyunun tamamı yaklaşık 7,6 MB'dir, yani ilk yükleme iki hedefin de 
 - [x] **6. Oynanış:** Fiskeyle vuruş, sonsuz mod, süreye karşı, günlük maç, görevler, gece maçı
 - [ ] **7. Yayın:** Mobil performans, gerçek cihaz testleri, web yayını
 - [ ] **Sonra:** Mağaza paketleri (Capacitor)
-- [ ] **Sonra:** Karşılıklı online mod
+- [x] **8. Çevrimiçi:** Misafir hesabı, haftalık lider tablosu, linkle düello
+- [ ] **Sonra:** Google ile giriş, canlı düello
+
+### Çevrimiçi bölüm
+
+Oyuncu ilk oyununda sessizce misafir hesabı alır; e-posta istenmez, tabloya girmek için takma ad yeter. Hesap o tarayıcıya bağlıdır ve oyunun içinden bütün puanlarıyla silinebilir.
+
+Puanı tarayıcı bildirmez. Oyun biterken yalnızca atışlar gider, `finish` sunucu işlevi (`server/finish.ts`) oyunu aynı fizikle yeniden oynayıp puanı kendisi hesaplar. Bunun için fizik her tarayıcıda son basamağına kadar aynı sonucu vermelidir: `src/physics` içinde `Math.sin` gibi işlevler yerine `src/physics/num.ts` kullanılır. Tablolar dışarıya kapalıdır, oyun yalnızca `supabase/migrations` içindeki işlevleri çağırabilir.
+
+Kurulum:
+
+1. Supabase projesinde **Authentication → Sign In / Providers → Allow anonymous sign-ins** açılır.
+2. `supabase/migrations` içindeki SQL çalıştırılır.
+3. `npm run sunucu` işlevi paketler, `npx supabase functions deploy finish` yayınlar.
+4. Projenin adresi ve herkese açık (publishable) anahtarı `.env` dosyasına yazılır. Gizli (secret) anahtar repoya hiç girmez.
+
+Bir vuruşun sonucunu değiştiren her düzenlemede `src/core/judge.ts` içindeki `ENGINE` artırılır ve işlev yeniden yayınlanır; unutulursa test uyarır.
+
+Yerel deneme (Docker gerekir): `npm run sunucu`, `npx supabase start`, sonra çıkan adres ve anahtarla `SUPABASE_URL=... SUPABASE_KEY=... npx vitest run tests/online.test.ts`.
 
 ### Web yayını
 
@@ -159,16 +179,19 @@ public/        Modeller, dokular, hareket klipleri ve lisanslar
 src/
   core/        Oyun döngüsü, puanlama, kayıt ve ses
   physics/     Top uçuşu ve çarpışmalar
+  net/         Supabase bağlantısı
   scene/       Saha, kale, ışık ve kamera
   actors/      Oyuncu, baraj ve kaleci
   input/       Dokunma, fare ve klavye
   ui/          Skor ve menüler
   fonts/       Yazı tipleri
-tests/         Fizik ve puanlama testleri
+server/        Puanı doğrulayan sunucu işlevi
+supabase/      Veritabanı ve yerel sunucu ayarları
+tests/         Fizik, puanlama ve çevrimiçi testleri
 tools/         Modelleri, klipleri, dokuları ve spikerin sesini üreten betikler
 ```
 
-`physics` klasörü Three.js'e bağımlı değildir. Böylece ayrı test edilir ve ileride online modda sunucuda da çalıştırılabilir.
+`physics` klasörü Three.js'e bağımlı değildir. Böylece ayrı test edilir ve puanı doğrulayan sunucuda da aynısı çalışır.
 
 Spikere söz eklemek için `src/core/lines.json` dosyasına yaz, sonra `tools/build_spiker.py` ile seslendirip paketle; sesi olmayan söz testten geçmez.
 

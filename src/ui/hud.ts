@@ -2,7 +2,8 @@ import { LIVES, type Game, type Phase, type ShotResult } from '../core/game';
 import { BALLS, levelOf, missionOf, type MissionSpec } from '../core/progress';
 import { FIRE, kmh, multFor } from '../core/scoring';
 import type { Saved } from '../core/storage';
-import { SHOTS_PER_GAME, type Setup } from '../physics/setup';
+import { shotsIn } from '../core/rules';
+import type { Setup } from '../physics/setup';
 import { advice, BONUS, dec, int, missCall, twistBadge } from './text';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -24,6 +25,8 @@ export class Hud {
   /** Geçilecek rekor ve bu oyunda geçilip geçilmediği */
   private best = 0;
   private passed = false;
+  /** Düelloda geçilecek arkadaşın adı */
+  private rival = '';
 
   phase(p: Phase): void {
     document.body.dataset.phase = p;
@@ -82,8 +85,9 @@ export class Hud {
       );
   }
 
-  /** best: bu modun geçilecek rekoru */
-  begin(best: number): void {
+  /** best: bu modun geçilecek rekoru; rival: düelloda o puanın sahibi */
+  begin(best: number, rival = ''): void {
+    this.rival = rival;
     this.shownTotal = 0;
     this.second = -1;
     this.best = best;
@@ -111,11 +115,11 @@ export class Hud {
     const timed = game.mode === 'sure';
     box.hidden = timed;
     $('clock').hidden = !timed;
-    $('chase').textContent = !this.best ? '' : game.total > this.best ? 'Rekor sende' : `Rekor ${int(this.best)}`;
+    $('chase').textContent = !this.best ? '' : game.total > this.best ? (this.rival ? 'Öndesin' : 'Rekor sende') : `${this.rival || 'Rekor'} ${int(this.best)}`;
     $('chase').classList.toggle('ahead', !!this.best && game.total > this.best);
     box.classList.toggle('lives', lives);
     box.setAttribute('aria-label', lives ? `${game.lives} can` : `${game.index + 1}. atış`);
-    const n = lives ? LIVES : SHOTS_PER_GAME;
+    const n = lives ? LIVES : timed ? 0 : shotsIn(game.mode);
     while (box.children.length > n) box.lastChild!.remove();
     while (box.children.length < n) box.append(el('li'));
     [...box.children].forEach((p, i) => {
@@ -162,7 +166,7 @@ export class Hud {
   }
 
   over(game: Game, record: boolean, best: number, gained: number, saved: Saved): void {
-    $('overTag').textContent = record ? 'Yeni rekor!' : best > game.total ? `Rekoruna ${int(best - game.total)} puan kaldı` : '';
+    $('overTag').textContent = game.mode === 'duello' ? 'Düello' : record ? 'Yeni rekor!' : best > game.total ? `Rekoruna ${int(best - game.total)} puan kaldı` : '';
     $('overTotal').textContent = int(game.total);
     $('overXp').textContent = gained ? `+${int(gained)} XP` : '';
     const row = (a: string, b: string) => {

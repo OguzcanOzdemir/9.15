@@ -32,7 +32,7 @@ describe('kayıt', () => {
   it('boş ya da bozuk kayıttan oynanabilir bir durum çıkar', () => {
     for (const raw of [null, 5, {}, { best: 700, xp: -4, ball: 'yok', missions: [{ id: 'x' }, null], nextMission: 'a' }]) {
       const s = repair(raw);
-      expect(s.best).toEqual({ sonsuz: 0, sure: 0, gunluk: 0 });
+      expect(s.best).toEqual({ sonsuz: 0, sure: 0, gunluk: 0, duello: 0 });
       expect(s.missions).toHaveLength(3);
       expect(s.ball).toBe(BALLS[0]!.id);
     }
@@ -40,7 +40,7 @@ describe('kayıt', () => {
   it('açılmamış top seçili kalamaz, günlük rekor yalnızca o gün geçerlidir', () => {
     expect(repair({ xp: 0, ball: 'altin' }).ball).toBe('klasik');
     expect(repair({ xp: 99999, ball: 'altin' }).ball).toBe('altin');
-    expect(repair({ day: '2001-01-01', rules: 3, best: { gunluk: 900, sure: 50, on: 70 } }).best).toEqual({ sonsuz: 0, sure: 50, gunluk: 0 });
+    expect(repair({ day: '2001-01-01', rules: 3, best: { gunluk: 900, sure: 50, on: 70 } }).best).toEqual({ sonsuz: 0, sure: 50, gunluk: 0, duello: 0 });
     expect(repair({ day: today(), rules: 3, best: { gunluk: 900 } }).best.gunluk).toBe(900);
     // Eski puanlamanın rekoru taşınmaz, seviye ve top kalır
     const old = repair({ xp: 99999, ball: 'altin', best: { sonsuz: 9000 } });

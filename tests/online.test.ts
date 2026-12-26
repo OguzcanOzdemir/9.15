@@ -1,0 +1,138 @@
+/**
+ * Gerçek Supabase'e karşı uçtan uca deneme. Yerelde: `npx supabase start`, `npm run sunucu`, sonra
+ * SUPABASE_URL ve SUPABASE_KEY (publishable) verilerek `npx vitest run tests/online.test.ts`. Adres yoksa atlanır.
+ */
+import { describe, expect, it } from 'vitest';
+import type { Shot } from '../src/core/judge';
+import { judge } from '../src/core/judge';
+import { DUEL_SHOTS, setupFor } from '../src/core/rules';
+import { today } from '../src/core/storage';
+import { Online, OnlineError } from '../src/net/online';
+import { simulate } from '../src/physics/simulate';
+
+const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env;
+const url = env.SUPABASE_URL ?? '';
+const key = env.SUPABASE_KEY ?? '';
+
+class Memory {
+  map = new Map<string, string>();
+  getItem = (k: string) => this.map.get(k) ?? null;
+  setItem = (k: string, v: string) => void this.map.set(k, v);
+  removeItem = (k: string) => void this.map.delete(k);
+}
+const player = () => {
+  const m = new Memory();
+  return Object.assign(new Online(url, key, m), { memory: m });
+};
+const wait = (s: number) => new Promise((r) => setTimeout(r, s * 1000));
+const why = (p: Promise<unknown>) => p.then(() => 'oldu', (e: OnlineError) => e.code);
+const miss: Shot = [0, 6, 0, 0, 0.6, 1];
+/** Düelloda gol atan vuruşlar arar; best kaç atışın gol olacağıdır. */
+const duelShots = (seed: number, best: number): Shot[] =>
+  Array.from({ length: DUEL_SHOTS }, (_, i) => {
+    const s = setupFor('duello', seed, i);
+    if (i < best)
+      for (const p of [1, 0.8, 0.6])
+        for (const x of [3.1, -3.1, 2.6, -2.6, 2, -2])
+          for (const y of [1.9, 1.6, 0.6]) if (simulate(s, { x, y, sag: 0, skew: 0, power: p }, 1, true).outcome === 'goal') return [x, y, 0, 0, p, 1];
+    return miss;
+  });
+
+describe.skipIf(!url)('sunucu', () => {
+  it('oyun baştan sona: puanı sunucu hesaplar, tabloya adı olan girer', async () => {
+    const a = player();
+    a.begin('gunluk', 0, today());
+    const shots: Shot[] = Array(10).fill(miss);
+    shots[0] = [3, 1.8, 0, 0, 1, 1];
+    shots[1] = [-3, 1.8, 0, 0, 1, 1];
+    shots[2] = [2.7, 1.7, 0, 0, 1, 1];
+    await wait(7);
+    const v = judge('gunluk', null, today(), shots)!;
+    const f = await a.finish(shots);
+    expect(f.total).toBe(v.total);
+    if (v.total) expect(f.rank).toBeGreaterThan(0);
+    const name = `Deneme ${Math.floor(Math.random() * 99999)}`;
+    expect((await a.leaders('gunluk', 'hafta')).rows.some((r) => r.me)).toBe(false);
+    expect(await a.setName(`  ${name.replace(' ', '   ')} `)).toBe(name);
+    const row = (await a.leaders('gunluk', 'hafta')).rows.find((r) => r.me);
+    if (v.total) expect(row).toMatchObject({ name, total: v.total, rank: f.rank });
+    // Başkası aynı satırı kendisi sanmaz
+    expect((await player().leaders('gunluk', 'hafta')).rows.some((r) => r.me)).toBe(false);
+    await a.deleteAccount();
+    expect((await player().leaders('gunluk', 'hafta')).rows.some((r) => r.name === name)).toBe(false);
+  }, 40000);
+
+  it('hile geçmez', async () => {
+    const a = player();
+    const again = async (shots: unknown, after = 0) => {
+      a.begin('sonsuz', 5, today());
+      await wait(after);
+      return why(a.finish(shots as Shot[]));
+    };
+    // Üç can bittikten sonra, sınır dışı vuruşla, süresinden önce
+    expect(await again(Array(4).fill(miss))).toBe('gecersiz');
+    expect(await again([[0, 1, 0, 0, 9, 1], miss, miss])).toBe('gecersiz');
+    expect(await again('x')).toBe('gecersiz');
+    a.begin('sure', 5, today());
+    expect(await why(a.finish(Array(20).fill(miss)))).toBe('cok_hizli');
+    // Tablolar ve puan yazan işlevler tarayıcıya kapalıdır
+    const c = await (a as unknown as { client(): Promise<import('@supabase/supabase-js').SupabaseClient> }).client();
+    for (const t of ['games', 'players', 'duels']) {
+      expect((await c.from(t).select('*')).error?.code).toBe('42501');
+      expect((await c.from(t).insert({})).error?.code).toBe('42501');
+    }
+    const id = (await c.auth.getSession()).data.session!.user.id;
+    const g = await c.rpc('start_game', { p_mode: 'sonsuz', p_seed: 5 });
+    expect((await c.rpc('record_game', { p_game: g.data, p_player: id, p_total: 999999, p_goals: 9, p_shots: 9 })).error?.code).toBe('42501');
+    expect((await c.rpc('game_to_judge', { p_game: g.data, p_player: id })).error?.code).toBe('42501');
+    // Başkasının oyunu bitirilemez
+    const b = player();
+    b.begin('sonsuz', 1, today());
+    await (b as unknown as { run: Promise<string> }).run;
+    (b as unknown as { run: Promise<string> }).run = Promise.resolve(g.data as string);
+    expect(await why(b.finish([miss, miss, miss]))).toBe('oyun_yok');
+    expect(await why(a.setName('x'))).toBe('ad_gecersiz');
+    expect(await why(a.setName('<b>ali</b>'))).toBe('ad_gecersiz');
+    expect(await why(a.setName('S1KT1R git'))).toBe('ad_uygunsuz');
+    expect(await why(a.setName('Klasik Müzik'))).toBe('oldu');
+    await a.deleteAccount();
+    await b.deleteAccount();
+  }, 40000);
+
+  it('düello: aynı beş frikik, bir hak, sıralama ve yeni sonuç haberi', async () => {
+    const [ali, veli] = [player(), player()];
+    expect(await why(ali.createDuel())).toBe('ad_gerek');
+    await ali.setName('Ali');
+    const t = await ali.createDuel();
+    ali.beginDuel(t);
+    await wait(3);
+    const mine = await ali.finish(duelShots(t.seed, 1));
+    expect(mine.duel).toBe(t.code);
+    // Linkle gelen önce puanı görür, adını yazınca oynar
+    const seen = await veli.viewDuel(t.code.toUpperCase());
+    expect(seen).toMatchObject({ owner: 'Ali', mine: false, left: 3 });
+    expect(seen.rows).toEqual([{ rank: 1, name: 'Ali', total: mine.total, goals: expect.any(Number), me: false }]);
+    expect(await why(veli.joinDuel(t.code))).toBe('ad_gerek');
+    await veli.setName('Veli');
+    const u = await veli.joinDuel(t.code);
+    expect(u.seed).toBe(t.seed);
+    veli.beginDuel(u);
+    await wait(3);
+    // Yarıda bırakıp yeniden girebilir ama bitirdikten sonra giremez
+    veli.beginDuel(await veli.joinDuel(t.code));
+    await wait(3);
+    const his = await veli.finish(duelShots(t.seed, 5));
+    expect(his.total).toBeGreaterThan(mine.total);
+    expect(await why(veli.joinDuel(t.code))).toBe('oynandi');
+    expect((await ali.viewDuel(t.code)).rows.map((r) => [r.rank, r.name, r.me])).toEqual([[1, 'Veli', false], [2, 'Ali', true]]);
+    const [d] = await ali.myDuels();
+    expect(d).toMatchObject({ code: t.code, total: mine.total, rank: 2, players: 2, rival: { name: 'Veli', total: his.total } });
+    expect(d!.fresh).toBeTruthy();
+    expect((await veli.myDuels())[0]).toMatchObject({ rank: 1, fresh: null });
+    expect(await why(ali.viewDuel('yokboyle'))).toBe('duello_yok');
+    // Kuran hesabını silince ötekinin sonucu kalır
+    await ali.deleteAccount();
+    expect(await veli.viewDuel(t.code)).toMatchObject({ owner: null, rows: [{ rank: 1, name: 'Veli', me: true }] });
+    await veli.deleteAccount();
+  }, 60000);
+});

@@ -15,6 +15,10 @@ export interface Saved {
   muted: boolean;
   /** Spiker konuşsun mu */
   spiker: boolean;
+  /** Çevrimiçi takma ad; boşsa daha yazılmadı */
+  name: string;
+  /** Görülen son düello sonucunun anı; boşsa hiç düello yapılmadı */
+  duelSeen: string;
   /** Fiske atmayı öğrendi */
   drawn: boolean;
 }
@@ -24,7 +28,8 @@ const KEY = '9.15/v2';
 /** Çarpan hedefe bağlandı, kaleci sertleşti: önceki puanlamanın rekorları kıyaslanamaz, sıfırdan başlar */
 const RULES = 3;
 
-export const today = (d = new Date()): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+/** Günün maçı ve lider tablosu herkes için Türkiye saatiyle döner */
+export const today = (d = new Date()): string => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' });
 
 /** Okunan kaydı onarır; bozuk ya da elle değiştirilmiş alanlar varsayılana döner. */
 export function repair(raw: unknown): Saved {
@@ -38,8 +43,8 @@ export function repair(raw: unknown): Saved {
       if (spec && missions.length < 3 && num(m.done) < spec.goal && !missions.some((x) => x.id === spec.id)) missions.push({ id: spec.id, done: num(m.done) });
     }
   const s: Saved = {
-    best: { sonsuz: num(best.sonsuz), sure: num(best.sure), gunluk: num(best.gunluk) }, rules: RULES, day: typeof o.day === 'string' ? o.day : '', games: num(o.games), xp: num(o.xp),
-    ball: BALLS[0]!.id, missions, nextMission: num(o.nextMission), muted: o.muted === true, spiker: o.spiker !== false, drawn: o.drawn === true,
+    best: { sonsuz: num(best.sonsuz), sure: num(best.sure), gunluk: num(best.gunluk), duello: 0 }, rules: RULES, day: typeof o.day === 'string' ? o.day : '', games: num(o.games), xp: num(o.xp),
+    ball: BALLS[0]!.id, missions, nextMission: num(o.nextMission), muted: o.muted === true, spiker: o.spiker !== false, name: typeof o.name === 'string' ? o.name.slice(0, 16) : '', duelSeen: typeof o.duelSeen === 'string' ? o.duelSeen : '', drawn: o.drawn === true,
   };
   const ball = BALLS.find((b) => b.id === o.ball);
   if (ball && ball.level <= levelOf(s.xp).level) s.ball = ball.id;

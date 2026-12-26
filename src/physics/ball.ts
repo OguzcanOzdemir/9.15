@@ -1,5 +1,6 @@
 import { AIR, BALL_R, GRAVITY, STEP } from './constants';
 import { add, cross, dot, len, scale, sub, v3, type Vec3 } from './vec';
+import { exp, hypot } from './num';
 
 export interface Ball {
   p: Vec3;
@@ -13,7 +14,7 @@ export interface Ball {
 export const makeBall = (p: Vec3, v: Vec3 = v3(), w: Vec3 = v3()): Ball => ({ p, v, w, q: [0, 0, 0, 1] });
 
 /** Sürüklenme katsayısı: yavaş topta sınır tabaka laminer kalır ve direnç artar. */
-export const dragCoef = (speed: number): number => 0.2 + 0.22 / (1 + Math.exp((speed - 11) / 1.8));
+export const dragCoef = (speed: number): number => 0.2 + 0.22 / (1 + exp((speed - 11) / 1.8));
 
 /** Magnus katsayısı: dönüş oranı S = r·ω / v ile artar. */
 export const liftCoef = (spin: number, speed: number): number =>
@@ -49,7 +50,7 @@ export function spinStep(b: Ball, dt = STEP): void {
     z + h * (d * w + a * y - c * x),
     w + h * (-a * x - c * y - d * z),
   ];
-  const l = Math.hypot(...n);
+  const l = Math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2] + n[3] * n[3]);
   b.q = [n[0] / l, n[1] / l, n[2] / l, n[3] / l];
 }
 
@@ -83,7 +84,7 @@ export function ground(b: Ball, dt = STEP): number {
   const hit = bounce(b, v3(0, 1, 0), v3(), slow ? 0 : 0.58, 0.45);
   if (slow) {
     b.v.y = 0;
-    const s = Math.hypot(b.v.x, b.v.z);
+    const s = hypot(b.v.x, b.v.z);
     const k = s > 0 ? Math.max(0, s - 1.5 * dt) / s : 0;
     b.v.x *= k;
     b.v.z *= k;

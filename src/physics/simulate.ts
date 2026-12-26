@@ -9,6 +9,7 @@ import { makeRng } from './rng';
 import type { Setup } from './setup';
 import { Path, type Strike } from './strike';
 import { add, clamp, dot, len, mix, scale, sub, v3, type Vec3 } from './vec';
+import { hypot } from './num';
 
 export type Outcome = 'goal' | 'saved' | 'wall' | 'post' | 'over' | 'wide' | 'short';
 export type EventType = 'kick' | 'wall' | 'post' | 'keeper' | 'catch' | 'net' | 'ground' | 'goal' | 'land';
@@ -193,9 +194,9 @@ class FlightSim {
     this.end = Math.min(MAX_TIME, t + tail);
   }
 
-  /** Simülasyonu t anına getirir. */
-  advance(t: number): void {
-    while (!this.done && this.i * STEP < t) {
+  /** Simülasyonu t anına getirir; brief ise sonuç belli olunca durur. */
+  advance(t: number, brief: boolean): void {
+    while (!this.done && this.i * STEP < t && !(brief && this.outcome)) {
       this.step((this.i + 1) * STEP);
       this.i++;
       if (this.i % RECORD_EVERY === 0) this.record();
@@ -235,7 +236,7 @@ class FlightSim {
           this.emit(t, 'wall', s);
         }
       }
-      if (b.p.y < 0.6 && !touched.wall) for (const w of setup.wall) if (Math.hypot(b.p.x - w.x, b.p.z - w.z) < 0.27) f.under = true;
+      if (b.p.y < 0.6 && !touched.wall) for (const w of setup.wall) if (hypot(b.p.x - w.x, b.p.z - w.z) < 0.27) f.under = true;
     }
     if (this.close) this.keeperHits(t);
     if (this.caught) return;
@@ -333,10 +334,10 @@ class FlightSim {
   }
 }
 
-/** Atışın tamamını vuruş anında hesaplar; ekran ve tekrar bu kaydı oynatır. */
-export function simulate(setup: Setup, strike: Strike, age = 0): Flight {
+/** Atışın tamamını vuruş anında hesaplar; ekran ve tekrar bu kaydı oynatır. brief: yalnızca sonucu isteyen sunucu için */
+export function simulate(setup: Setup, strike: Strike, age = 0, brief = false): Flight {
   const s = new FlightSim(setup, strike, age);
-  s.advance(MAX_TIME);
+  s.advance(MAX_TIME, brief);
   return s.flight;
 }
 
@@ -357,7 +358,7 @@ export function sampleFlight(f: Flight, t: number, out: { p: Vec3; q: Ball['q'] 
   let l = 0;
   for (let j = 0; j < 4; j++) {
     out.q[j] = s[a + 3 + j]! * (1 - k) + s[a + 10 + j]! * sg * k;
-    l += out.q[j]! ** 2;
+    l += out.q[j]! * out.q[j]!;
   }
   l = Math.sqrt(l) || 1;
   for (let j = 0; j < 4; j++) out.q[j] = out.q[j]! / l;

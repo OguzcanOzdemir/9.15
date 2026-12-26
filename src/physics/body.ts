@@ -1,5 +1,6 @@
 import { GRAVITY, POST_R, POST_X, BAR_Y } from './constants';
 import { add, clamp, cross, dot, len, mix, scale, sub, v3, type Vec3 } from './vec';
+import { cos, hypot, sin } from './num';
 
 /** Gövdenin eklemleri. Kaleci sahaya bakar: L onun solu, sahnede +x. */
 export const J = { hips: 0, neck: 1, head: 2, shL: 3, shR: 4, elL: 5, elR: 6, haL: 7, haR: 8, hipL: 9, hipR: 10, knL: 11, knR: 12, ftL: 13, ftR: 14 } as const;
@@ -56,12 +57,12 @@ export interface Frame {
 
 /** lean: +x yanına yatış, pitch: öne eğilme, yaw: göğsün +x yanına dönüşü */
 export function frame(lean: number, pitch = 0, yaw = 0): Frame {
-  const u0 = v3(Math.sin(lean), Math.cos(lean), 0);
-  const l0 = v3(Math.cos(lean), -Math.sin(lean), 0);
-  const f1 = v3(l0.x * Math.sin(yaw), l0.y * Math.sin(yaw), Math.cos(yaw));
+  const u0 = v3(sin(lean), cos(lean), 0);
+  const l0 = v3(cos(lean), -sin(lean), 0);
+  const f1 = v3(l0.x * sin(yaw), l0.y * sin(yaw), cos(yaw));
   const l = cross(u0, f1);
-  const c = Math.cos(pitch);
-  const s = Math.sin(pitch);
+  const c = cos(pitch);
+  const s = sin(pitch);
   return { l, u: add(scale(u0, c), f1, s), f: add(scale(f1, c), u0, -s) };
 }
 
@@ -74,7 +75,7 @@ export function frameOf(x: Joints): Frame {
 export function along(x: Joints, side: Vec3): Frame {
   const d = unit(sub(at(x, J.neck), at(x, J.hips)));
   const l = unit(add(side, d, -dot(side, d)));
-  const n = Math.hypot(NECK.y, NECK.z);
+  const n = hypot(NECK.y, NECK.z);
   const u = add(scale(d, NECK.y / n), cross(l, d), -NECK.z / n);
   return { l, u, f: cross(l, u) };
 }
@@ -227,7 +228,7 @@ export class Ragdoll {
       for (let k = 0; k < 3; k++) {
         const o = i * 3 + k;
         a[o] = kp * (d.goal[o]! + s[k]! - x[o]!) - kd * (v[o]! - w[k]!);
-        n += a[o]! ** 2;
+        n += a[o]! * a[o]!;
       }
       n = Math.sqrt(n);
       const c = n > limit ? limit / n : 1;
@@ -283,7 +284,7 @@ export class Ragdoll {
         p[o + 1] = r;
         const tx = p[o]! - x[o]!;
         const tz = p[o + 2]! - x[o + 2]!;
-        const n = Math.hypot(tx, tz);
+        const n = hypot(tx, tz);
         const k = n > 0 ? Math.min(1, (GRASS * deep) / n) : 0;
         p[o]! -= tx * k;
         p[o + 2]! -= tz * k;
@@ -292,7 +293,7 @@ export class Ragdoll {
       const side = p[o]! > 0 ? 1 : -1;
       const dx = p[o]! - side * POST_X;
       const dz = p[o + 2]! + POST_R;
-      const n = Math.hypot(dx, dz);
+      const n = hypot(dx, dz);
       if (n < POST_R + r && n > 1e-6) {
         p[o] = side * POST_X + (dx / n) * (POST_R + r);
         p[o + 2] = -POST_R + (dz / n) * (POST_R + r);

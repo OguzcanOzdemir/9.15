@@ -2,3 +2,6 @@ node_modules
 dist
 __pycache__
 *.log
+supabase/functions/finish/index.js
+.env.local
+.env.*.local

@@ -1,6 +1,7 @@
 import { HEAD_TOP, JUMP_APEX } from './bodies';
 import { BALL_R, GRAVITY, WALL_DIST } from './constants';
 import { clamp, cross, lerp, smooth, v3, type Vec3 } from './vec';
+import { atan2, exp, hypot, log } from './num';
 
 /** Vuruş: topun nereye, hangi yoldan ve ne sertlikte gideceği. Bütün motorun tek girdisi budur. */
 export interface Strike {
@@ -30,7 +31,7 @@ const DRIFT = 0.075;
 
 /** Topun durduğu yerden kale merkezine yatay birim yön */
 export function goalDir(ball: { x: number; z: number }): Vec3 {
-  const l = Math.hypot(ball.x, ball.z);
+  const l = hypot(ball.x, ball.z);
   return v3(-ball.x / l, 0, -ball.z / l);
 }
 
@@ -63,20 +64,20 @@ export class Path {
     this.low = y < LOW_Y;
     this.dx = x - spot.x;
     this.dz = -spot.z;
-    const d = Math.hypot(this.dx, this.dz);
+    const d = hypot(this.dx, this.dz);
     this.nx = -this.dz / d;
     this.nz = this.dx / d;
-    this.time = -Math.log(1 - (DRAG * d) / lerp(MIN_SPEED, MAX_SPEED, power)) / DRAG;
+    this.time = -log(1 - (DRAG * d) / lerp(MIN_SPEED, MAX_SPEED, power)) / DRAG;
     // Doğal yay süreyle büyür; barajın başlarının üstüne çizilen top her sertlikte barajı aşıp dalar
-    const natural = (GRAVITY * this.time ** 2) / 8;
+    const natural = (GRAVITY * this.time * this.time) / 8;
     const u = this.when(WALL_DIST / d) / this.time;
     const over = (CLEAR - lerp(BALL_R, y, WALL_DIST / d)) / (4 * u * (1 - u));
     this.arc = this.low ? 0 : lerp(natural, Math.max(natural, over), smooth(0.9, 1.4, y));
     this.drift = wind * DRIFT;
     const v = this.velocity(0);
-    this.speed = Math.hypot(v.x, v.y, v.z);
+    this.speed = hypot(v.x, v.y, v.z);
     const g = goalDir(spot);
-    this.yaw = Math.atan2(g.x * v.z - g.z * v.x, g.x * v.x + g.z * v.z);
+    this.yaw = atan2(g.x * v.z - g.z * v.x, g.x * v.x + g.z * v.z);
     const roll = cross(v3(0, 1, 0), v3(this.dx / d, 0, this.dz / d));
     const top = this.low ? this.speed / BALL_R : lerp(8, 40, power);
     this.spin = v3(roll.x * top, 24 * sag, roll.z * top);
@@ -84,12 +85,12 @@ export class Path {
 
   /** Yolun k oranına varılan an */
   private when(k: number): number {
-    return -Math.log(1 - k * (1 - Math.exp(-DRAG * this.time))) / DRAG;
+    return -log(1 - k * (1 - exp(-DRAG * this.time))) / DRAG;
   }
 
   at(t: number): Vec3 {
     const { spot, strike: h } = this;
-    const s = (1 - Math.exp(-DRAG * t)) / (1 - Math.exp(-DRAG * this.time));
+    const s = (1 - exp(-DRAG * t)) / (1 - exp(-DRAG * this.time));
     const u = t / this.time;
     const off = h.sag * 4 * s * (1 - s) * (1 + h.skew * (2 * s - 1));
     return v3(
