@@ -2,7 +2,7 @@
  * Sunucu işlevi: biten oyunun atışlarını yeniden hesaplar ve puanı yazar. Tarayıcının söylediği puana bakılmaz.
  * `npm run sunucu` bunu oyunun fiziğiyle birlikte supabase/functions/finish/index.js dosyasına paketler.
  */
-import { ENGINE, judge } from '../src/core/judge';
+import { ENGINE, judge, kickOf } from '../src/core/judge';
 import type { Mode } from '../src/core/rules';
 
 declare const Deno: { env: { get(name: string): string | undefined }; serve(f: (r: Request) => Promise<Response>): void };
@@ -51,6 +51,13 @@ Deno.serve(async (r) => {
     const { ok, data: g } = await rpc('game_to_judge', { p_game: body.game, p_player: player });
     if (!ok) return refuse('sunucu', 502);
     if (!g) return refuse('oyun_yok', 404);
+    // Sıralı düelloda vuruşlar sunucudadır; biten maçın iki puanı birlikte yazılır
+    if (g.sides) {
+      if (!g.over) return refuse('surmekte', 409);
+      const rows = g.sides.map((s: { player: string; shots: unknown[] }) => ({ player: s.player, ...judge('duello', g.seed, null, s.shots.map(kickOf)) }));
+      const w = await rpc('record_duel', { p_game: body.game, p_player: player, p_rows: rows });
+      return w.ok ? reply(200, w.data) : refuse('sunucu', 502);
+    }
     // Bitmiş oyunun puanı değişmez; record_game kayıtlı sonucu geri verir
     let v = { total: g.total ?? 0, goals: 0, time: 0 };
     if (!g.finished) {

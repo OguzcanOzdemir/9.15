@@ -1914,6 +1914,10 @@ function count(mode, s, f) {
 		life
 	};
 }
+/** Süresi dolan düello vuruşu ıska sayılır. */
+function countPass(s) {
+	s.streak = s.chain = 0;
+}
 /** Son sayılan atışla oyun bitti mi; index sıradaki atıştır. Süreli oyunu saat bitirir. */
 const finished = (mode, s) => mode === "sonsuz" ? s.lives <= 0 : s.index >= shotsIn(mode);
 /** Günün tohumu: aynı gün herkes aynı dizilişleri oynar. */
@@ -1934,17 +1938,25 @@ const LIMITS = [
 	[RUNUP, 36e3]
 ];
 const valid = (s) => Array.isArray(s) && s.length === LIMITS.length && LIMITS.every(([lo, hi], i) => typeof s[i] === "number" && s[i] >= lo && s[i] <= hi);
-/** Oyunu atışlardan yeniden oynar. Kurallara uymayan, eksik ya da süreye sığmayan oyunda null döner. */
+/** Ağdan gelen düello vuruşu; süresi dolan ya da bozuk olan null'dır, ıska sayılır */
+const kickOf = (s) => valid(s) ? s : null;
+/** Oyunu atışlardan yeniden oynar. Düelloda null, süresi dolan vuruştur. Kurallara uymayan, eksik ya da süreye sığmayan oyunda null döner. */
 function judge(mode, seed, day, shots) {
-	if (!Array.isArray(shots) || !shots.length || shots.length > 300 || !shots.every(valid)) return null;
+	if (!Array.isArray(shots) || !shots.length || shots.length > 300 || !shots.every((x) => valid(x) || mode === "duello" && x === null)) return null;
 	const from = mode === "gunluk" ? day ? daySeed(day) : null : seed;
 	if (from === null) return null;
 	const s = fresh();
 	let goals = 0;
 	let time = 0;
-	for (const [x, y, sag, skew, power, age] of shots) {
+	for (const shot of shots) {
 		if (s.index && finished(mode, s)) return null;
 		if (mode === "sure" && time > 120) return null;
+		if (!shot) {
+			countPass(s);
+			s.index++;
+			continue;
+		}
+		const [x, y, sag, skew, power, age] = shot;
 		const f = simulate(setupFor(mode, from, s.index), {
 			x,
 			y,
@@ -2039,6 +2051,19 @@ Deno.serve(async (r) => {
 		});
 		if (!ok) return refuse("sunucu", 502);
 		if (!g) return refuse("oyun_yok", 404);
+		if (g.sides) {
+			if (!g.over) return refuse("surmekte", 409);
+			const rows = g.sides.map((s) => ({
+				player: s.player,
+				...judge("duello", g.seed, null, s.shots.map(kickOf))
+			}));
+			const w = await rpc("record_duel", {
+				p_game: body.game,
+				p_player: player,
+				p_rows: rows
+			});
+			return w.ok ? reply(200, w.data) : refuse("sunucu", 502);
+		}
 		let v = {
 			total: g.total ?? 0,
 			goals: 0,

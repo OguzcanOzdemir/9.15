@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ENGINE, type Shot } from '../core/judge';
+import type { Look } from '../core/locker';
 import type { Mode } from '../core/rules';
 import type { CloudServer, State, Synced } from './cloud';
 
@@ -9,6 +10,8 @@ export interface Row {
   total: number;
   goals: number;
   me: boolean;
+  /** Düelloyu yarıda bıraktı, puanı yetse de yenildi */
+  out?: boolean;
 }
 export interface Board {
   /** Tablodaki oyuncu sayısı; satırlar ilk 50 ile oyuncunun kendisidir */
@@ -19,7 +22,7 @@ export interface Duel {
   code: string;
   owner: string | null;
   mine: boolean;
-  /** Kalan başlama hakkı */
+  /** 0: artık oynanamaz */
   left: number;
   rows: Row[];
 }
@@ -35,7 +38,9 @@ export interface DuelEntry {
   total: number | null;
   rank: number;
   players: number;
-  rival: { name: string; total: number } | null;
+  rival: { name: string; total: number; out: boolean } | null;
+  /** Maçı oyuncunun kendisi yarıda bıraktı */
+  out: boolean;
   /** Oyuncudan sonra gelen en yeni sonucun anı */
   fresh: string | null;
 }
@@ -45,6 +50,8 @@ export interface Finish {
   best?: number;
   rank?: number;
   duel?: string;
+  /** Düelloda rakibin puanı */
+  foe?: number | null;
 }
 export type Period = 'hafta' | 'tum';
 /** Bekleme odası */
@@ -53,8 +60,10 @@ export interface Room extends DuelTicket {
   rival: string | null;
   /** Ortak başlangıca kalan süre, s; null: daha belli değil */
   in: number | null;
-  /** Beklemeden oynamaya başlamış rakip */
-  ahead: string | null;
+  /** Rakibin forması ve görünüşü, olduğu gibi */
+  look: unknown;
+  /** İlk vuruş oyuncunun */
+  first: boolean;
   /** Çağrılan arkadaş şimdi oynamak istemedi */
   declined: boolean;
 }
@@ -63,15 +72,19 @@ export interface Rival {
   tag: string | null;
   bond: Bond;
   name: string;
-  total: number;
-  shots: number;
-  /** Beş atışını bitirdi, puanı kesinleşti */
-  done: boolean;
   /** Son haberinden beri geçen süre, s */
   away: number;
 }
+/** Maçın sunucudaki durumu */
 export interface Live {
   now: string;
+  /** Sıradaki vuruş, 0..9 */
+  kick: number;
+  /** İstenen yerden sonraki vuruşlar; null: süresi dolmuş */
+  shots: (Shot | null)[];
+  over: boolean;
+  /** Maçı yarıda bırakan */
+  left: 'ben' | 'o' | null;
   /** Rövanş isteyen varsa yeni düellonun kodu */
   next: string | null;
   rival: Rival | null;
@@ -167,13 +180,13 @@ export class Online implements CloudServer {
     return this.login;
   }
 
-  private async call<T>(name: string, args: object = {}, member = true, again = true): Promise<T> {
+  private async call<T>(name: string, args: object = {}, member = true, again = true, limit = TIMEOUT): Promise<T> {
     let error: { message: string; code?: string } | null;
     let data: unknown;
     try {
       const c = await this.client();
       if (member) await this.enter();
-      ({ data, error } = await c.rpc(name, args));
+      ({ data, error } = await c.rpc(name, args).abortSignal(AbortSignal.timeout(limit)));
     } catch (e) {
       throw e instanceof OnlineError ? e : new OnlineError('baglanti');
     }
@@ -181,7 +194,7 @@ export class Online implements CloudServer {
     // Silinmiş ya da süresi geçmiş oturum: yenisi açılıp bir kez daha denenir
     if (again && member && (error.code?.startsWith('PGRST30') || error.code === '23503' || error.message === 'giris_gerek')) {
       await this.leave();
-      return this.call(name, args, member, false);
+      return this.call(name, args, member, false, limit);
     }
     throw new OnlineError(error.code === 'P0001' ? error.message : 'baglanti');
   }
@@ -209,9 +222,6 @@ export class Online implements CloudServer {
   begin(mode: Exclude<Mode, 'duello'>, seed: number, day: string): void {
     this.open(this.stubborn(() => this.call<string>('start_game', mode === 'gunluk' ? { p_mode: mode, p_day: day } : { p_mode: mode, p_seed: seed })));
   }
-  beginDuel(t: DuelTicket): void {
-    this.open(this.call<string>('start_duel', { p_game: t.game }));
-  }
   /** Yarıda bırakılan oyunun puanı gönderilmez. */
   drop(): void {
     this.run = null;
@@ -222,7 +232,13 @@ export class Online implements CloudServer {
     const run = this.run;
     this.run = null;
     if (!run) throw new OnlineError('oyun_yok');
-    const game = await run;
+    return this.judge(await run, shots);
+  }
+  /** Biten düellonun puanı; vuruşlar zaten sunucudadır. */
+  finishDuel(game: string): Promise<Finish> {
+    return this.judge(game, []);
+  }
+  private judge(game: string, shots: Shot[]): Promise<Finish> {
     return this.stubborn(async () => {
       const c = await this.client();
       const { data, error } = await c.functions.invoke<Finish>('finish', { body: { engine: ENGINE, game, shots } });
@@ -239,10 +255,10 @@ export class Online implements CloudServer {
     return this.call('set_name', { p_name: name });
   }
   createDuel(): Promise<DuelTicket> {
-    return this.call('create_duel');
+    return this.call('duel_open');
   }
   joinDuel(code: string): Promise<DuelTicket> {
-    return this.call('join_duel', { p_code: code });
+    return this.call('duel_join', { p_code: code });
   }
   async viewDuel(code: string): Promise<Duel> {
     const d = await this.call<Duel | null>('view_duel', { p_code: code }, false);
@@ -291,19 +307,24 @@ export class Online implements CloudServer {
 
   /** Rakip arar; bulununca düellonun kodunu verir. fresh: yeni arama */
   seek(fresh: boolean): Promise<string | null> {
-    return this.call('seek', { p_fresh: fresh });
+    return this.call('duel_seek', { p_fresh: fresh });
   }
   stopSeek(): Promise<void> {
     return this.call('stop_seek');
   }
-  room(code: string): Promise<Room> {
-    return this.call('room', { p_code: code });
+  /** Odada bekler; rakip de buradaysa maç kurulmuştur. look: rakibin ekranında giyeceği forma */
+  room(code: string, look: Look | null = null): Promise<Room> {
+    return this.call('duel_room', { p_code: code, p_look: look });
   }
-  live(game: string, total: number, shots: number): Promise<Live> {
-    return this.call('duel_live', { p_game: game, p_total: total, p_shots: shots });
+  /** Maçın nabzı: varsa vuruşu bırakır, from ve sonrasındaki vuruşları alır. Yinelenmesi zararsızdır. */
+  live(game: string, from: number, kick: { n: number; shot: Shot | null } | null = null): Promise<Live> {
+    return this.call('duel_turn', { p_game: game, p_from: from, ...(kick && { p_n: kick.n, p_shot: kick.shot }) }, true, true, 5000);
+  }
+  leaveDuel(game: string): Promise<void> {
+    return this.stubborn(() => this.call('duel_leave', { p_game: game }));
   }
   rematch(code: string): Promise<string> {
-    return this.call('rematch', { p_code: code });
+    return this.call('duel_again', { p_code: code });
   }
 
   // Giriş

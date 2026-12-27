@@ -47,7 +47,9 @@ body:is([data-drama], [data-phase='replay']) .bars::before, body:is([data-drama]
 .mult.fire { background: linear-gradient(100deg, #ff2f1a, #ffab2e); color: #240700; box-shadow: 0 0 26px #ff5a2a99; }
 .chase { position: absolute; top: 100%; left: 1px; font-size: 14px; font-weight: 650; white-space: nowrap; color: #dbe4f2; text-shadow: 0 1px 8px #000; }
 .chase.ahead { color: var(--volt); }
-.chase.rival { padding: 4px 9px; border-radius: 7px; background: var(--glass); font-size: 15px; font-weight: 700; text-shadow: none; }
+.chase .pips { gap: 4px; }
+.chase .pips li { width: 8px; height: 8px; }
+.chase.rival { display: flex; align-items: center; gap: 9px; padding: 4px 9px; border-radius: 7px; background: var(--glass); font-size: 15px; font-weight: 700; text-shadow: none; }
 .clock { display: block; font: 900 54px/.8 var(--tall); min-width: 1.6em; text-align: center; font-variant-numeric: tabular-nums; text-shadow: 0 2px 14px #000a; }
 .clock.low { color: var(--ember); animation: beat 1s infinite; }
 @keyframes beat { from { transform: scale(1.25); } 40% { transform: none; } }
@@ -61,7 +63,7 @@ body:is([data-drama], [data-phase='replay']) .bars::before, body:is([data-drama]
 .pips.lives .gone { background: #ffffff2b; transform: scale(.6); }
 .icon { justify-self: end; width: 46px; height: 46px; border-radius: 50%; pointer-events: auto; display: grid; place-items: center; background: var(--glass); }
 .icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-body:is([data-phase='load'], [data-phase='menu'], [data-phase='over']) :is(.bar, .twist, .radar, .coach) { display: none; }
+body:is([data-phase='load'], [data-phase='menu'], [data-phase='over']) :is(.bar, .twist, .turn, .weak, .radar, .coach) { display: none; }
 body[data-phase='replay'] :is(.bar, .twist) { opacity: 0; }
 
 /* Atışın sürprizi */
@@ -71,6 +73,18 @@ body[data-phase='replay'] :is(.bar, .twist) { opacity: 0; }
 .twist.in { animation: drop .5s var(--spring); }
 body:not([data-phase='aim']) .twist { opacity: 0; }
 @keyframes drop { from { opacity: 0; transform: translateY(-22px) scale(.9); } }
+
+/* Düelloda sıra: oyuncudaysa süresiyle, rakipteyse yalnızca adı */
+.turn { position: absolute; top: calc(var(--t) + 72px); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 12px; max-width: 92vw; padding: 9px 18px 8px; border-radius: 11px; background: var(--glass); font: 850 27px/1 var(--tall); white-space: nowrap; pointer-events: none; animation: drop .5s var(--spring); }
+.turn span { overflow: hidden; text-overflow: ellipsis; }
+.turn b { min-width: 1.1em; text-align: center; font-weight: 900; font-variant-numeric: tabular-nums; }
+.turn.mine { background: var(--volt); color: #10160a; }
+.turn.mine.low { background: var(--ember); color: #1f0600; }
+.turn.low b { animation: beat 1s infinite; }
+body:has(#call:not([hidden])) .turn { opacity: 0; }
+body:has(#turn:not([hidden])) .twist { top: calc(var(--t) + 122px); }
+.weak { position: absolute; top: calc(var(--t) + 172px); left: 50%; translate: -50% 0; width: max-content; max-width: 88vw; padding: 7px 14px; border-radius: 10px; background: #ffd9cc; color: #3a0d00; font-weight: 700; text-align: center; pointer-events: none; }
+.weak:empty { display: none; }
 
 /* Öğretmen: parmağın yolunu gösterir */
 .coach { position: absolute; left: 50%; bottom: calc(var(--b) + 44px); translate: -50% 0; width: min(90vw, 360px); text-align: center; pointer-events: none; }
@@ -187,6 +201,8 @@ body[data-phase='over'] .booth { bottom: auto; top: 46%; left: var(--l); transla
 .tag { font-weight: 700; font-size: 18px; color: var(--volt); min-height: 1.4em; }
 .sum { font: 950 clamp(110px, 32vmin, 240px)/.8 var(--tall); letter-spacing: -.03em; margin: 8px 0 18px; font-variant-numeric: tabular-nums; }
 .end dl { display: flex; gap: 28px; }
+/* Kısa ekranda düello sonucu ile düğmeler sıkışmasın */
+@media (max-height: 700px) { .end:has(#overFriend:not([hidden])) .soon { display: none; } }
 .end dt { color: var(--dim); font-size: 15px; }
 .end dd { font: 850 36px/1 var(--tall); font-variant-numeric: tabular-nums; }
 .end dl div { display: flex; flex-direction: column-reverse; }
@@ -351,6 +367,10 @@ dialog .people .note { margin: 14px 0; color: #c4cee0; }
 /* Yatay telefon ve bilgisayar */
 @media (min-aspect-ratio: 1/1) {
   .twist { left: var(--l); translate: none; top: calc(var(--t) + 92px); }
+  body:has(#turn:not([hidden])) .twist { top: calc(var(--t) + 92px); }
+  /* Kalenin önünü kapatmasın */
+  .turn { top: calc(var(--t) + 3px); left: auto; right: calc(var(--r) + 62px); translate: none; }
+  .weak { top: calc(var(--t) + 58px); }
   .menu { padding-left: max(var(--l), 5vw); padding-right: max(var(--r), 2vw); }
   .title { align-self: center; margin: 0; }
 }
@@ -368,6 +388,12 @@ dialog .people .note { margin: 14px 0; color: #c4cee0; }
   .sum { font-size: 90px; margin-bottom: 8px; }
   .call { top: 8%; }
   .coach svg { width: 62px; }
+  /* Uzun düello sonucu kayar, düğmeler yerinde kalır */
+  .end { overflow-y: auto; }
+  .end .dock { position: sticky; bottom: 0; }
+  .end .sum { font-size: 64px; margin: 2px 0 6px; }
+  .end dl { gap: 14px; }
+  .end dt { font-size: 13px; white-space: nowrap; }
 }
 @media (min-width: 900px) and (min-height: 600px) {
   :root { --l: 34px; --r: 34px; --t: 26px; --b: 32px; }
@@ -394,6 +420,7 @@ dialog .people .note { margin: 14px 0; color: #c4cee0; }
   .chase.rival { top: calc(100% + 1px); }
   .pips:not(.lives) { gap: 4px; }
   .pips:not(.lives) li { width: 9px; height: 9px; }
-  .twist { top: calc(var(--t) + 82px); }
+  .twist, .turn { top: calc(var(--t) + 84px); }
+  body:has(#turn:not([hidden])) .twist { top: calc(var(--t) + 134px); }
 }
 @media (max-width: 349px) { .trio { gap: 6px; } .trio .mode b { font-size: 13px; } #menu .xp { display: none; } }

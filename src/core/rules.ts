@@ -2,13 +2,18 @@ import { endlessLevel, makeSetup, SHOTS_PER_GAME, type Setup } from '../physics/
 import type { Flight } from '../physics/simulate';
 import { isTopCorner, NO_SCORE, scoreGoal, type Score } from './scoring';
 
-/** sonsuz: üç can, bitene kadar. sure: iki dakikada en çok puan. gunluk: herkese aynı on atış. duello: iki arkadaşa aynı beş atış. */
+/** sonsuz: üç can, bitene kadar. sure: iki dakikada en çok puan. gunluk: herkese aynı on atış. duello: iki oyuncu aynı beş frikiği sırayla atar. */
 export type Mode = 'sonsuz' | 'sure' | 'gunluk' | 'duello';
 
 export const LIVES = 3;
 /** Süreye karşı modun uzunluğu, s */
 export const START_TIME = 120;
 export const DUEL_SHOTS = 5;
+/** Düelloda iki oyuncunun toplam vuruşu ve bir vuruşun süresi, s */
+export const KICKS = 2 * DUEL_SHOTS;
+export const TURN_TIME = 10;
+/** k. vuruş, ilk turu açan oyuncunun mu. Tur değiştikçe başlayan da değişir: aynı frikiği hep aynı kişi önce görmesin. */
+export const firstKicks = (k: number): boolean => ((k >> 1) + k) % 2 === 0;
 /** Bırakınca ayağın topa değmesine kadar geçen süre, s. Oyuncu çizim sırasında zaten gerilmiştir. */
 export const RUNUP = 0.07;
 /** Sonuç göründükten sonra dokunuşun beklemeyi atlayabildiği an, s */
@@ -53,6 +58,11 @@ export function count(mode: Mode, s: Tally, f: Flight): { score: Score; topCorne
     }
   }
   return { score, topCorner: goal && !!f.crossing && isTopCorner(f.crossing.x, f.crossing.y), life };
+}
+
+/** Süresi dolan düello vuruşu ıska sayılır. */
+export function countPass(s: Tally): void {
+  s.streak = s.chain = 0;
 }
 
 /** Son sayılan atışla oyun bitti mi; index sıradaki atıştır. Süreli oyunu saat bitirir. */

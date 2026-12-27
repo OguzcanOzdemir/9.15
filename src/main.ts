@@ -4,7 +4,7 @@ import { ACTS, danceOf } from './actors/party';
 import { Sound } from './core/audio';
 import { Game, type Mode } from './core/game';
 import { daySeed, shotsIn } from './core/rules';
-import { unlocksAt } from './core/locker';
+import { repairLook, unlocksAt } from './core/locker';
 import { BALLS, fillMissions, levelOf, missionOf, trackMissions } from './core/progress';
 import { keyOf, LINES, Spiker, WORN } from './core/spiker';
 import { load, loadAlbum, loadHeard, save, today } from './core/storage';
@@ -123,7 +123,7 @@ async function boot(): Promise<void> {
     if (!game.results.length) return { record: false, best, gained: 0 };
     const gained = Math.round(game.total / 5);
     saved.games++;
-    // Düellonun rekoru yoktur, her birinin atışları başkadır
+    // Düellonun rekoru yoktur, geçilecek olan rakiptir
     if (!duel) saved.best[game.mode] = Math.max(best, game.total);
     addXp(gained);
     save(saved);
@@ -133,17 +133,18 @@ async function boot(): Promise<void> {
   const game: Game = new Game({
     phase: (p) => hud.phase(p),
     setup: (s) => {
-      world.setSetup(s, multFor(game.chain + 1));
+      world.setSetup(s, multFor(game.who.chain + 1), game.mine, game.mode === 'duello' && game.kick % 2 === 1);
       hud.setup(s, game);
-      spiker.setup(game);
+      if (game.mine) spiker.setup(game);
       world.scoreboard(int(game.total), shotsIn(game.mode) < Infinity ? `PUAN · ${s.index + 1}/${shotsIn(game.mode)}` : `${s.index + 1}. FRİKİK`);
-      // Süreli oyunda düdük her atışta çalmaz, tempoyu bölmesin
-      if (game.mode !== 'sure' || !s.index) sound.whistle();
+      // Süreli oyunda düdük her atışta çalmaz, tempoyu bölmesin; düelloda sıranın geldiğini söyler
+      if (game.mine && (game.mode !== 'sure' || !s.index)) sound.whistle();
+      if (game.mode === 'duello' && game.mine) buzz(40);
     },
     shot: (f) => {
-      world.shoot(f);
+      world.shoot(f, game.age);
       sound.swing(f.strike.power);
-      if (!saved.drawn) {
+      if (!saved.drawn && game.mine) {
         saved.drawn = true;
         save(saved);
       }
@@ -152,7 +153,7 @@ async function boot(): Promise<void> {
       sound.hit(e.type, replay ? e.speed * 0.55 : e.speed);
       world.impact(e, replay, game.fire);
       if (e.type === 'kick' && !replay) hud.radar(kmh(game.flight!), game.flight!.strike.power);
-      if (!replay) buzz(e.type === 'kick' ? Math.round(12 + 30 * game.flight!.strike.power) : e.type === 'post' ? 45 : e.type === 'goal' ? [30, 50, 70] : 0);
+      if (!replay && game.mine) buzz(e.type === 'kick' ? Math.round(12 + 30 * game.flight!.strike.power) : e.type === 'post' ? 45 : e.type === 'goal' ? [30, 50, 70] : 0);
     },
     result: (r) => {
       const f = r.flight;
@@ -160,7 +161,11 @@ async function boot(): Promise<void> {
       const n = hud.result(r, game);
       if (goal) world.celebrate(r.score.bonuses.some((b) => b.id === 'hedef'));
       else world.cheer(0.2);
-      for (let i = 0; goal && i < n; i++) setTimeout(() => sound.chime(i, game.streak), 90 + i * 85);
+      for (let i = 0; goal && i < n; i++) setTimeout(() => sound.chime(i, game.who.streak), 90 + i * 85);
+      if (f.outcome === 'saved' || (f.outcome === 'wide' && Math.abs(f.crossing?.x ?? 9) < 4.6) || (f.outcome === 'over' && (f.crossing?.y ?? 9) < 3.4)) sound.gasp();
+      world.scoreboard(goal ? (r.topCorner ? 'DOKSAN!' : 'GOL!') : int(game.total), goal ? `+${int(r.score.total)} PUAN` : 'PUAN');
+      // Rakibin vuruşu ne görev sayılır ne de spikere iş çıkarır
+      if (!game.mine) return;
       const passed = hud.record(game.total);
       const record = passed && game.mode !== 'duello';
       const act = goal && game.mode !== 'sure' ? world.act : null;
@@ -171,8 +176,6 @@ async function boot(): Promise<void> {
         else hud.toast('Öne geçtin!', 'Farkı aç');
         sound.fanfare();
       }
-      world.scoreboard(goal ? (r.topCorner ? 'DOKSAN!' : 'GOL!') : int(game.total), goal ? `+${int(r.score.total)} PUAN` : 'PUAN');
-      if (f.outcome === 'saved' || (f.outcome === 'wide' && Math.abs(f.crossing?.x ?? 9) < 4.6) || (f.outcome === 'over' && (f.crossing?.y ?? 9) < 3.4)) sound.gasp();
       for (const m of trackMissions(saved.missions, r, game.streak, game.total)) {
         bonusXp += m.xp;
         hud.missionDone(m);
@@ -181,6 +184,8 @@ async function boot(): Promise<void> {
       save(saved);
     },
     replay: (f) => world.startReplay(f),
+    kick: (n, shot) => net.kicked(n, shot),
+    pass: () => hud.passed(game),
     over: () => {
       const s = settle();
       hud.over(game, s.record, s.best, s.gained, saved);
@@ -234,15 +239,22 @@ async function boot(): Promise<void> {
       wear();
       locker.refresh();
     },
-    play: (t, rival, total) => {
+    meet: (r, rival) => {
       // Çağrı soyunma odasındayken kabul edilmiş olabilir
       if (locker.active) locker.close();
+      const look = repairLook(r.look, Infinity);
+      const name = rival === r.rival ? rival : '';
+      world.invite(look, name);
+      if (['dalgali', 'kel'].includes(look.hair) || assets.model('hair')) return;
+      // Saçı daha inmediyse gelince takılır
+      void assets.loadWigs(stage.renderer).then(() => world.invited && world.invite(look, name)).catch(console.error);
+    },
+    play: (r, rival) => {
       renew();
       bonusXp = 0;
       sound.unlock();
-      online.beginDuel(t);
-      hud.begin(total, rival ?? '');
-      game.start('duello', t.seed);
+      hud.begin(0, rival);
+      game.start('duello', r.seed, r.first);
       net.begin(today());
     },
   });
@@ -281,6 +293,7 @@ async function boot(): Promise<void> {
     renew();
     spiker.stop();
     game.toMenu();
+    world.dismiss();
     online.drop();
     hud.menu(saved);
     net.news();
@@ -301,6 +314,7 @@ async function boot(): Promise<void> {
       saved.day = today();
       saved.best.gunluk = 0;
     }
+    world.dismiss();
     hud.begin(saved.best[mode]);
     game.start(mode, mode === 'gunluk' ? daySeed(today()) : undefined);
     net.begin(today());
@@ -332,9 +346,13 @@ async function boot(): Promise<void> {
     const text = `9.15 · ${name}\n${int(game.total)} puan, ${game.goals} gol\n${marks}`;
     send(text, location.origin + location.pathname);
   });
+  /** Düello iki kişiliktir, beklemeye alınamaz: pencere açıkken de sürer. */
+  const live = () => game.mode === 'duello' && game.phase !== 'menu' && game.phase !== 'over';
   const pause = () => {
     if (game.phase === 'menu' || game.phase === 'over' || blocked()) return;
     game.draw(null);
+    $('pauseTitle').textContent = live() ? 'Maç sürüyor' : 'Duraklatıldı';
+    $('quit').textContent = live() ? 'Maçı bırak, rakip kazansın' : 'Oyunu bitir';
     open(pauseBox);
   };
   click('pause', pause);
@@ -375,7 +393,8 @@ async function boot(): Promise<void> {
   addEventListener('pageshow', () => sound.suspend(false));
   document.addEventListener('visibilitychange', () => {
     sound.suspend(document.hidden);
-    if (document.hidden) pause();
+    if (document.hidden && !live()) pause();
+    else if (document.hidden) game.draw(null);
     // Öteki telefonda kazanılanlar oyuna dönünce gelir
     else if (game.phase === 'menu') {
       void cloud.sync();
@@ -421,7 +440,7 @@ async function boot(): Promise<void> {
   /** Açılış gösterisinin saniyesi; -1 başlamadı ya da bitti */
   let opening = -1;
   const step = (dt: number) => {
-    const d = blocked() ? 0 : dt;
+    const d = blocked() && !live() ? 0 : dt;
     controls(d);
     if (opening >= 0) show(opening + dt);
     const s = game.update(d);
@@ -429,6 +448,7 @@ async function boot(): Promise<void> {
     world.update(game, d, s, clock);
     hud.frame(game, d);
     if (hud.clock(game)) sound.tick(game.clock <= 1);
+    if (hud.turn(game)) sound.tick(game.turn <= 1);
     if (slow !== game.dramatic) {
       slow = game.dramatic;
       sound.slow(slow);
@@ -436,9 +456,9 @@ async function boot(): Promise<void> {
     const playing = game.phase !== 'menu' && game.phase !== 'over' && !blocked();
     sound.drums(game.streak, playing);
     sound.watch();
-    spiker.update(dt, playing && game.phase === 'aim' && !game.armed && !game.strike);
+    spiker.update(dt, playing && game.ready && !game.armed && !game.strike);
     // İlk vuruşta ya da oyuncu durakladığında fiskeyi gösterir
-    hud.lesson(game.phase === 'aim' && !game.armed && (!saved.drawn || game.age > 4));
+    hud.lesson(game.ready && !game.armed && (!saved.drawn || game.age > 4));
   };
   /** Yazı değiştiği anda stattaki olay da başlar. */
   const show = (s: number) => {

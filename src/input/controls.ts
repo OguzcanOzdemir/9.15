@@ -40,7 +40,7 @@ export function bindControls(game: Game, world: World, on: ControlHooks): (dt: n
     if (e.button !== 0 || draw || on.blocked()) return;
     // Sonuç ekrandayken dokunuş hem sıradaki topu getirir hem yeni fiskeyi başlatır
     game.skip();
-    if (game.phase !== 'aim') return;
+    if (!game.ready) return;
     canvas.setPointerCapture(e.pointerId);
     draw = { id: e.pointerId, raw: [point(e)] };
   });
@@ -77,7 +77,7 @@ export function bindControls(game: Game, world: World, on: ControlHooks): (dt: n
     if (e.repeat) return;
     if (e.code === 'Space') game.skip();
     keys.add(e.code);
-    if (game.phase !== 'aim') return;
+    if (!game.ready) return;
     if (seen !== game.setup) reset();
     aim ??= { x: game.setup.wallSide * -2.4, y: 1.7, sag: 0 };
     if (e.code === 'Space') charge = 0;
@@ -107,8 +107,8 @@ export function bindControls(game: Game, world: World, on: ControlHooks): (dt: n
   return (dt) => {
     if (seen !== game.setup) reset();
     // Parmak topa değince oyuncu ayağını gerer
-    game.armed = game.phase === 'aim' && (!!draw || charge >= 0);
-    if (game.phase !== 'aim') return;
+    game.armed = game.ready && (!!draw || charge >= 0);
+    if (!game.ready) return;
     if (draw) game.draw(read(performance.now()));
     else if (aim) {
       const axis = (a: string, b: string) => Number(keys.has(a)) - Number(keys.has(b));

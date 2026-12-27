@@ -7,7 +7,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { describe, expect, it } from 'vitest';
 import type { Shot } from '../src/core/judge';
 import { judge } from '../src/core/judge';
-import { DUEL_SHOTS, setupFor } from '../src/core/rules';
+import { DUEL_SHOTS, firstKicks, KICKS, setupFor } from '../src/core/rules';
 import { repair, today } from '../src/core/storage';
 import { Cloud } from '../src/net/cloud';
 import { Online, OnlineError } from '../src/net/online';
@@ -115,7 +115,7 @@ describe.skipIf(!url)('sunucu', () => {
     await b.deleteAccount();
   }, 40000);
 
-  it('canlı düello: arayan iki kişi eşleşir, birlikte başlar, birbirinin skorunu görür, rövanş yapar', async () => {
+  it('sıralı düello: arayan iki kişi eşleşir, sırayla vurur, aynı sonucu görür, rövanş yapar', async () => {
     const [a, b, c] = await Promise.all([member(), member(), member()]);
     expect(await a.seek(true)).toBeNull();
     // Aynı kişi kendisiyle eşleşmez
@@ -126,37 +126,123 @@ describe.skipIf(!url)('sunucu', () => {
     // Üçüncü kişi eşleşmiş olanları kapmaz
     expect(await c.seek(true)).toBeNull();
     await c.stopSeek();
-    const first = await a.room(code);
-    expect(first).toMatchObject({ rival: null, in: null });
+    const look = { kit: 'ay', number: 7 };
+    const alone = await a.room(code, look as never);
+    expect(alone).toMatchObject({ rival: null, in: null, look: null });
+    // Rakip gelmeden maç yoktur, önden vurulamaz
+    expect(await why(a.live(alone.game, 0, { n: 0, shot: miss }))).toBe('oyun_yok');
     const rb = await b.room(code);
     const ra = await a.room(code);
     expect(rb.rival).toMatch(/^Misafir \d{4}$/);
+    expect(rb.look).toEqual(look);
     expect(ra.in!).toBeGreaterThan(1);
     expect(Math.abs(ra.in! - rb.in!)).toBeLessThan(1.5);
     expect(ra.seed).toBe(rb.seed);
-    expect(await why(c.room(code))).toBe('duello_yok');
-    a.beginDuel(ra);
-    b.beginDuel(rb);
-    await wait(1);
-    await a.live(ra.game, 1200, 2);
-    expect((await b.live(rb.game, 100, 1)).rival).toMatchObject({ name: rb.rival, total: 1200, shots: 2, done: false });
-    await wait(2);
-    const fa = await a.finish(duelShots(ra.seed, 5));
-    // Kesin puan uydurma canlı skorun yerine geçer
-    const l = await b.live(rb.game, 100, 2);
-    expect(l).toMatchObject({ next: null, rival: { total: fa.total, done: true } });
-    await b.finish(duelShots(rb.seed, 1));
-    expect((await b.viewDuel(code)).rows).toHaveLength(2);
+    // İlk vuruş tam bir kişinindir
+    expect(ra.first).toBe(!rb.first);
+    expect(await why(c.room(code))).toBe('duello_dolu');
+    expect(await why(c.joinDuel(code))).toBe('duello_dolu');
+    expect(await why(c.live(ra.game, 0))).toBe('oyun_yok');
+
+    const [p, q] = ra.first ? [{ o: a, r: ra }, { o: b, r: rb }] : [{ o: b, r: rb }, { o: a, r: ra }];
+    // Sırası gelmeyenin vuruşu sayılmaz
+    expect(await q.o.live(q.r.game, 0, { n: 0, shot: miss })).toMatchObject({ kick: 0, shots: [] });
+    expect(await q.o.live(q.r.game, 0, { n: 1, shot: miss })).toMatchObject({ kick: 0, shots: [] });
+    const good = duelShots(ra.seed, 5);
+    const sent: (Shot | null)[] = [];
+    for (let n = 0; n < KICKS; n++) {
+      const [me, foe] = firstKicks(n) ? [p, q] : [q, p];
+      // İlk oyuncunun hepsi gol; ikincinin biri gol, birinin süresi doluyor
+      const shot = me === p || n === 2 ? good[n >> 1]! : n === 5 ? null : miss;
+      sent.push(shot);
+      expect(await me.o.live(me.r.game, n, { n, shot })).toMatchObject({ kick: n + 1, shots: [shot] });
+      // Yanıtı yolda kaybolan istek yinelenir; vuruş ikinci kez sayılmaz, değişmez de
+      expect(await me.o.live(me.r.game, n, { n, shot: [1, 1, 0, 0, 1, 1] })).toMatchObject({ kick: n + 1, shots: [shot] });
+      if (n === 4) expect(await why(me.o.finishDuel(me.r.game))).toBe('surmekte');
+      // Rakip aynı altı sayıyı alır, başka bir şey almaz
+      expect((await foe.o.live(foe.r.game, n)).shots).toEqual([shot]);
+    }
+    const l = await q.o.live(q.r.game, 0);
+    expect(l).toMatchObject({ over: true, left: null, next: null, kick: KICKS, shots: sent });
+    const side = (first: boolean) => sent.filter((_, n) => firstKicks(n) === first);
+    // İki sonuç birden yazılır; ikisi aynı anda bitirse de
+    const [fp, fq] = await Promise.all([p.o.finishDuel(p.r.game), q.o.finishDuel(q.r.game)]);
+    expect([fp.total, fq.total]).toEqual([true, false].map((x) => judge('duello', ra.seed, null, side(x))!.total));
+    expect([fp.foe, fq.foe]).toEqual([fq.total, fp.total]);
+    expect(fp.total).toBeGreaterThan(fq.total);
+    expect((await p.o.viewDuel(code)).rows.map((x) => [x.rank, x.me, x.total, x.out])).toEqual([[1, true, fp.total, false], [2, false, fq.total, false]]);
+    expect((await q.o.myDuels())[0]).toMatchObject({ code, total: fq.total, rank: 2, out: false, fresh: null, rival: { total: fp.total, out: false } });
+    expect(await why(p.o.joinDuel(code))).toBe('duello_dolu');
+
     const again = await a.rematch(code);
-    expect((await b.live(rb.game, 0, 5)).next).toBe(again);
+    expect((await b.live(rb.game, KICKS)).next).toBe(again);
     expect(await b.rematch(code)).toBe(again);
     await a.room(again);
     expect((await b.room(again)).in).toBeGreaterThan(1);
     expect(await why(c.rematch(code))).toBe('duello_yok');
     // Misafir adı lider tablosuna girmez
     expect(await a.myName()).toBeNull();
-    for (const p of [a, b, c]) await p.deleteAccount();
+    for (const x of [a, b, c]) await x.deleteAccount();
   }, 60000);
+
+  /** Linkle kurulup başlamış maç; ilk vuran önde gelir */
+  const table = async () => {
+    const [a, b] = await Promise.all([member(), member()]);
+    const t = await a.createDuel();
+    await a.room(t.code);
+    await b.joinDuel(t.code);
+    const rb = await b.room(t.code);
+    const ra = await a.room(t.code);
+    const all = [{ o: a, r: ra }, { o: b, r: rb }];
+    return { code: t.code, p: all.find((x) => x.r.first)!, q: all.find((x) => !x.r.first)! };
+  };
+
+  it('düelloyu bırakan yenilir, önde olsa da', async () => {
+    const { code, p, q } = await table();
+    await p.o.live(p.r.game, 0, { n: 0, shot: duelShots(p.r.seed, 1)[0]! });
+    // Sayfası yenilenen oyuncu aynı maça kaldığı yerden girer
+    expect(await p.o.room(code)).toMatchObject({ game: p.r.game, first: true });
+    await p.o.leaveDuel(p.r.game);
+    expect(await q.o.live(q.r.game, 0, { n: 1, shot: miss })).toMatchObject({ over: true, left: 'o', kick: 1 });
+    expect(await p.o.live(p.r.game, 0)).toMatchObject({ over: true, left: 'ben' });
+    // Bitmiş maç bırakılınca sonuç değişmez
+    await q.o.leaveDuel(q.r.game);
+    expect((await q.o.finishDuel(q.r.game)).total).toBe(0);
+    const { rows } = await q.o.viewDuel(code);
+    expect(rows.map((x) => [x.rank, x.me, x.out])).toEqual([[1, true, false], [2, false, true]]);
+    expect(rows[1]!.total).toBeGreaterThan(0);
+    expect((await q.o.myDuels())[0]).toMatchObject({ rank: 1, out: false, rival: { out: true } });
+    expect((await p.o.myDuels())[0]).toMatchObject({ rank: 2, out: true });
+    for (const x of [p, q]) await x.o.deleteAccount();
+  }, 40000);
+
+  it('bağlantısı on beş saniye kopan yenilir, kısa kopan sürdürür', async () => {
+    const { p, q } = await table();
+    const stay = async (s: number) => {
+      let l = await q.o.live(q.r.game, 0);
+      for (const end = Date.now() + s * 1000; Date.now() < end && !l.over; await wait(1)) l = await q.o.live(q.r.game, 0);
+      return l;
+    };
+    const l = await stay(9);
+    expect(l).toMatchObject({ over: false, left: null });
+    expect(l.rival!.away).toBeGreaterThan(5);
+    // Döndü: süre baştan işler
+    expect(await p.o.live(p.r.game, 0, { n: 0, shot: miss })).toMatchObject({ kick: 1 });
+    expect(await stay(9)).toMatchObject({ over: false, kick: 1 });
+    expect(await stay(14)).toMatchObject({ over: true, left: 'o' });
+    expect(await p.o.live(p.r.game, 0)).toMatchObject({ over: true, left: 'ben' });
+    for (const x of [p, q]) await x.o.deleteAccount();
+  }, 60000);
+
+  it('eski sayfa düelloya giremez, yenilemesi istenir', async () => {
+    const a = await member();
+    const c = await clientOf(a);
+    for (const [name, args] of [['seek', { p_fresh: true }], ['create_duel', {}], ['join_duel', { p_code: 'x' }], ['rematch', { p_code: 'x' }]] as const)
+      expect((await c.rpc(name, args)).error?.message).toBe('surum');
+    // Hakemin yazdığını oyuncu yazamaz
+    expect((await c.rpc('record_duel', { p_game: crypto.randomUUID(), p_player: crypto.randomUUID(), p_rows: [] })).error?.code).toBe('42501');
+    await a.deleteAccount();
+  }, 20000);
 
   it('çevrim içi sayısı ve misafir puanlarının taşınması', async () => {
     const [a, b] = [player(), player()];
@@ -306,34 +392,28 @@ describe.skipIf(!url)('sunucu', () => {
     await a.deleteAccount();
   }, 40000);
 
-  it('düello: aynı beş frikik, bir hak, sıralama ve yeni sonuç haberi', async () => {
+  it('linkle düello: ikisi birden buradayken başlar, sonuç adlarıyla kalır', async () => {
     const [ali, veli] = [await member(), await member()];
     await ali.setName('Ali');
-    const t = await ali.createDuel();
-    ali.beginDuel(t);
-    await wait(3);
-    const mine = await ali.finish(duelShots(t.seed, 1));
-    expect(mine.duel).toBe(t.code);
-    // Linkle gelen önce puanı görür, sonra oynar
-    const seen = await veli.viewDuel(t.code.toUpperCase());
-    expect(seen).toMatchObject({ owner: 'Ali', mine: false, left: 3 });
-    expect(seen.rows).toEqual([{ rank: 1, name: 'Ali', total: mine.total, goals: expect.any(Number), me: false }]);
     await veli.setName('Veli');
-    const u = await veli.joinDuel(t.code);
-    expect(u.seed).toBe(t.seed);
-    veli.beginDuel(u);
-    await wait(3);
-    // Yarıda bırakıp yeniden girebilir ama bitirdikten sonra giremez
-    veli.beginDuel(await veli.joinDuel(t.code));
-    await wait(3);
-    const his = await veli.finish(duelShots(t.seed, 5));
-    expect(his.total).toBeGreaterThan(mine.total);
-    expect(await why(veli.joinDuel(t.code))).toBe('oynandi');
+    const t = await ali.createDuel();
+    expect(await veli.viewDuel(t.code.toUpperCase())).toMatchObject({ owner: 'Ali', mine: false, left: 3, rows: [] });
+    // Linki açan, kuran gelene kadar bekler
+    expect((await veli.joinDuel(t.code)).seed).toBe(t.seed);
+    expect((await veli.room(t.code)).in).toBeNull();
+    const ra = await ali.room(t.code);
+    const rv = await veli.room(t.code);
+    expect([ra.rival, rv.rival]).toEqual(['Veli', 'Ali']);
+    for (let n = 0; n < KICKS; n++) {
+      const [o, r] = firstKicks(n) === ra.first ? [ali, ra] : [veli, rv];
+      await o.live(r.game, n, { n, shot: o === veli ? duelShots(t.seed, 5)[n >> 1]! : miss });
+    }
+    const his = await veli.finishDuel(rv.game);
+    expect(his).toMatchObject({ duel: t.code });
+    expect((await ali.finishDuel(ra.game)).total).toBe(0);
     expect((await ali.viewDuel(t.code)).rows.map((r) => [r.rank, r.name, r.me])).toEqual([[1, 'Veli', false], [2, 'Ali', true]]);
-    const [d] = await ali.myDuels();
-    expect(d).toMatchObject({ code: t.code, total: mine.total, rank: 2, players: 2, rival: { name: 'Veli', total: his.total } });
-    expect(d!.fresh).toBeTruthy();
-    expect((await veli.myDuels())[0]).toMatchObject({ rank: 1, fresh: null });
+    expect((await ali.myDuels())[0]).toMatchObject({ code: t.code, total: 0, rank: 2, players: 2, rival: { name: 'Veli', total: his.total } });
+    expect((await ali.viewDuel(t.code)).left).toBe(0);
     expect(await why(ali.viewDuel('yokboyle'))).toBe('duello_yok');
     // Kuran hesabını silince ötekinin sonucu kalır
     await ali.deleteAccount();

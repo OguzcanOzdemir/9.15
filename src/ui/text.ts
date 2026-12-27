@@ -59,9 +59,7 @@ export function trouble(code: string): string {
     case 'ad_gecersiz': return 'Ad 2-16 harf olsun; harf, rakam, boşluk, nokta ve tire kullanabilirsin.';
     case 'ad_uygunsuz': return 'Bu ad tabloya yakışmaz, başka bir ad dene.';
     case 'duello_yok': return 'Bu düello bulunamadı. Linkin tamamını kopyaladığından emin ol.';
-    case 'duello_dolu': return 'Bu düello doldu. Sen yenisini başlat.';
-    case 'oynandi': return 'Bu düelloyu zaten oynadın.';
-    case 'hak_bitti': return 'Bu düello için başlama hakkın bitti.';
+    case 'duello_dolu': return 'Bu düello bitti ya da doldu. Sen yenisini başlat.';
     case 'ad_gerek': return 'Önce kendine bir takma ad yaz.';
     case 'uyelik_gerek': return 'Düello ve arkadaşlık için giriş yapman gerek.';
     case 'oyuncu_yok': return 'Bu oyuncuya artık ulaşılamıyor.';

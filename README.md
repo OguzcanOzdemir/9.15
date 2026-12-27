@@ -39,7 +39,7 @@ Direk, doksan, kalecinin parmak ucu ve kıl payı auta giden toplar kendiliğind
 | Oyna | Üç can, bitene kadar. Kaçırmadan vurulan her iki hedef bir can geri verir |
 | Süreye karşı | İki dakikada en çok puan. Saat hiç durmaz; sonuca dokunmak vakit kazandırır |
 | Günün maçı | O gün herkese aynı on frikik |
-| Düello | İki kişi aynı beş frikiği aynı anda atar, çok puan alan kazanır. Rakibi oyun bulur, çevrim içi arkadaşını çağırırsın ya da link gönderirsin |
+| Düello | İki kişi aynı beş frikiği sırayla atar, biri vururken öteki izler; çok puan alan kazanır. Rakibi oyun bulur, çevrim içi arkadaşını çağırırsın ya da link gönderirsin |
 
 Üçüncü atıştan sonra sürprizler gelir: rüzgâr, gezen hedef, altın top, altı kişilik baraj. Her beşinci atışta usta kaleci çıkar.
 
@@ -153,7 +153,7 @@ Derlenen oyunun tamamı yaklaşık 7,6 MB'dir, yani ilk yükleme iki hedefin de 
 
 Oyuncu ilk oyununda sessizce misafir hesabı alır; e-posta istenmez, tabloya girmek için takma ad yeter. Misafir hesabı o tarayıcıya bağlıdır; Google ya da Apple ile girilince puanlar o hesaba taşınır. Hesap oyunun içinden bütün puanlarıyla silinebilir. Düello ve arkadaşlık üyelik ister: misafir oyuncu listesine bakar ama arkadaş ekleyemez, düelloya giremez; bunu sunucu da denetler.
 
-Düelloda iki oyuncu bekleme odasında buluşur, sunucunun verdiği ortak anda başlar ve oyun boyunca saniyede bir kadar birbirinin skorunu sorar. Bu canlı skor yalnızca ekran içindir; sonucu aşağıdaki doğrulama belirler.
+Düelloda iki oyuncu bekleme odasında buluşur ve sunucunun verdiği ortak anda başlar. Sırayı ve vuruşları sunucu tutar: vuranın vuruşu (altı sayı) rakibe gider, rakibin telefonu aynı atışı aynı fizikle oynatır. Çizilen iz rakibe gösterilmez. Her tur başlayan değişir (A B, B A, ...). On saniyede vurmayanın hakkı yanar; on beş saniye kopan ya da çıkan yenilir. Maç bitince iki puanı da sunucu, kendi tuttuğu vuruşlardan hesaplar.
 
 Puanı tarayıcı bildirmez. Oyun biterken yalnızca atışlar gider, `finish` sunucu işlevi (`server/finish.ts`) oyunu aynı fizikle yeniden oynayıp puanı kendisi hesaplar. Bunun için fizik her tarayıcıda son basamağına kadar aynı sonucu vermelidir: `src/physics` içinde `Math.sin` gibi işlevler yerine `src/physics/num.ts` kullanılır. Tablolar dışarıya kapalıdır, oyun yalnızca `supabase/migrations` içindeki işlevleri çağırabilir.
 

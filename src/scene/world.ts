@@ -6,7 +6,7 @@ import { Esya } from '../actors/esya';
 import { isJoke, sceneOf, type Skit } from '../actors/saka';
 import { Mendil } from '../actors/mendil';
 import { Olta } from '../actors/olta';
-import { ACTS, BEATS, danceOf, Deck, THUD, type Album, type Beat, type Party } from '../actors/party';
+import { ACTS, BEATS, danceOf, Deck, PARTIES, THUD, type Album, type Beat, type Party } from '../actors/party';
 import { arrive, boneAt, FieldMan, guest, Keeper, Kicker, WallMan, type Celebration } from '../actors/players';
 import { clash, RIVALS, rivalsFor } from '../actors/teams';
 import type { Game } from '../core/game';
@@ -17,6 +17,7 @@ import type { Setup } from '../physics/setup';
 import { goalDir } from '../physics/strike';
 import { clamp, smooth, type Vec3 } from '../physics/vec';
 import type { View } from '../input/stroke';
+import { RUNUP } from '../core/rules';
 import { FIRE } from '../core/scoring';
 import { sampleFlight, type Flight, type FlightEvent } from '../physics/simulate';
 import type { Assets } from './assets';
@@ -39,6 +40,10 @@ const EXTRAS: { look: Look; home: boolean; number: number }[] = [
 /** Bir rakibin kaldığı atış sayısı */
 const STAY = 5;
 const HOME = KITS[0]!.outfit;
+/** Rakibin gol sevinçleri: eşyasız ve kısa olanlar */
+const BRIEF = PARTIES.filter((k) => !danceOf(k));
+/** Oyuncunun seçtiği forma, krampon ve sırtındaki ad */
+const printed = (s: Style, name: string) => ({ ...byId(KITS, s.kit).outfit, number: s.number, boot: byId(BOOTS, s.boots).boot, ...(name.trim() && { name: backName(name) }) });
 /** Yan hakem */
 const REFEREE = { shirt: '#ffd21f', trim: '#14161c', shorts: '#14161c', socks: '#14161c', boots: '#14161c', ink: '#14161c', number: 4 };
 /** Soyunma odasında bakılan yer */
@@ -51,7 +56,13 @@ export class World {
   private readonly pitch: Pitch;
   private readonly goal: Goal;
   private readonly stadium: Stadium;
-  private readonly kicker: Kicker;
+  /** O an vuran; düelloda sıra rakipteyse onun oyuncusu */
+  private kicker: Kicker;
+  private readonly own: Kicker;
+  /** Düellodaki rakibin oyuncusu ve takım arkadaşlarının iki forması */
+  private guest: { kicker: Kicker; theirs: Texture[]; ours: Texture[] } | null = null;
+  /** Rakibin kısa sevinci; oyuncunun sevinç sırasını tüketmez */
+  private brief: Party | null = null;
   private readonly wall: WallMan[];
   private readonly keeper: Keeper;
   private readonly field: FieldMan[];
@@ -118,7 +129,7 @@ export class World {
     this.stadium = makeStadium(q.puffs, stage.renderer);
     this.ball = makeBallMesh(q.name === 'low' ? 512 : 1024);
     scene.add(this.pitch.group, this.goal.group, this.stadium.group, this.ball.mesh);
-    this.kicker = new Kicker(new Character(assets, 'c', { ...HOME, number: 10 }));
+    this.kicker = this.own = new Kicker(new Character(assets, 'c', { ...HOME, number: 10 }));
     const looks: Look[] = ['b', 'a', 'c', 'b', 'a', 'c'];
     this.wall = looks.map((l, i) => new WallMan(new Character(assets, l, { ...RIVALS[0]!.team, number: NUMBERS[i]! }, 512)));
     this.keeper = new Keeper(new Character(assets, 'keeper', { ...RIVALS[0]!.keeper, number: 1 }));
@@ -137,7 +148,7 @@ export class World {
 
   /** Sıradaki gol sevinci */
   get act(): Party {
-    return this.deck.next;
+    return this.brief ?? this.deck.next;
   }
 
   dress(skin: BallSkin): void {
@@ -154,6 +165,7 @@ export class World {
 
   /** Vuranı giydirir. full: takım arkadaşları ve karışan rakip de değişir (soyunma odasında gezerken beklenir). */
   wear(s: Style, name: string, full = true): void {
+    if (this.kicker !== this.own) this.side(true);
     const kit = byId(KITS, s.kit);
     const boot = byId(BOOTS, s.boots).boot;
     this.tint = { shirt: kit.outfit.shirt, boot: boot.base };
@@ -161,7 +173,7 @@ export class World {
     if (worn !== this.worn) {
       this.worn = worn;
       const c = this.kicker.c;
-      c.wear(c.sew({ ...kit.outfit, number: s.number, boot, ...(name.trim() && { name: backName(name) }) }));
+      c.wear(c.sew(printed(s, name)));
     }
     const styled = [s.skin, s.hair, s.hairColor, !!this.assets.model('hair')].join('|');
     if (styled !== this.styled) {
@@ -178,7 +190,59 @@ export class World {
       const n = EXTRAS[i]!.number;
       if (m.home) m.c.wear(m.c.sew({ ...this.home, number: n === s.number ? 20 : n }));
     });
+    if (this.guest) this.guest.ours = this.team.map(({ m }) => m.c.kit);
     if (clash(this.home, RIVALS[this.rival]!.team)) this.change(this.foes[0]!);
+  }
+
+  /** Düellodaki rakip kendi oyuncusuyla gelir. Formalar maçtan önce dikilir, sıra değişirken oyun takılmaz. */
+  invite(s: Style, name: string): void {
+    this.dismiss();
+    const kit = byId(KITS, s.kit).outfit;
+    const kicker = new Kicker(new Character(this.assets, 'c', printed(s, name)));
+    kicker.c.style(byId(SKINS, s.skin), byId(HAIRS, s.hair), byId(HAIR_COLORS, s.hairColor).color);
+    kicker.c.group.visible = false;
+    this.stage.scene.add(kicker.c.group);
+    const theirs = this.team.map(({ m, n }) => m.c.sew({ ...kit, number: n === s.number ? 20 : n }));
+    for (const t of [kicker.c.kit, ...theirs]) this.stage.renderer.initTexture(t);
+    this.guest = { kicker, theirs, ours: this.team.map(({ m }) => m.c.kit) };
+    void this.stage.warm(kicker.c.group);
+    // Baraj iki takımla da karışmasın
+    const both = this.foes.filter((i) => !clash(kit, RIVALS[i]!.team));
+    if (both.length) this.foes = both;
+    const next = this.foes[(this.first + 1) % this.foes.length]!;
+    if (next !== this.rival) this.change(next);
+  }
+
+  get invited(): boolean {
+    return !!this.guest;
+  }
+
+  /** Rakip gider, sahne oyuncunundur. */
+  dismiss(): void {
+    if (!this.guest) return;
+    this.side(true);
+    const { kicker, theirs } = this.guest;
+    kicker.c.group.removeFromParent();
+    kicker.c.dispose();
+    for (const t of theirs) t.dispose();
+    this.guest = null;
+    this.foes = rivalsFor(this.home);
+  }
+
+  /** Vuruş sırası: vuran ve takım arkadaşları değişir. */
+  private side(mine: boolean, seed = 0): void {
+    this.brief = mine ? null : BRIEF[seed % BRIEF.length]!;
+    const g = this.guest;
+    const now = mine || !g ? this.own : g.kicker;
+    if (now === this.kicker) return;
+    this.kicker.c.group.visible = false;
+    this.kicker = now;
+    this.team.forEach(({ m }, i) => m.c.swap((mine ? g!.ours : g!.theirs)[i]!));
+  }
+
+  /** Sahadaki takım arkadaşları ve numaraları */
+  private get team(): { m: FieldMan; n: number }[] {
+    return this.field.flatMap((m, i) => (m.home ? [{ m, n: EXTRAS[i]!.number }] : []));
   }
 
   private get cast(): Character[] {
@@ -266,10 +330,10 @@ export class World {
     for (let i = 0; i < this.rivals.length; i++) if (i % STAY === step) this.sew(next, i);
   }
 
-  /** mult: hedef vurulursa gelecek çarpan */
-  setSetup(s: Setup, mult: number): void {
+  /** mult: hedef vurulursa gelecek çarpan. Düelloda mine: sıra oyuncuda, again: aynı frikiğin ikinci vuruşu */
+  setSetup(s: Setup, mult: number, mine = true, again = false): void {
     this.flight = null;
-    this.meet(s.index);
+    if (!again) this.meet(s.index);
     this.stadium.change();
     this.pitch.setup(s);
     this.stage.focus(s.ball);
@@ -277,8 +341,9 @@ export class World {
     this.target.setup(s, mult);
     this.wall.forEach((w, i) => w.place(s, i));
     // Sevinç bitince ya da geçilince hemen yeni atış gelir; görüldüğü burada da yazılmazsa hep aynısı oynar
-    if (this.starred) this.deck.shown();
+    if (this.starred && !this.brief) this.deck.shown();
     this.starred = false;
+    this.side(mine, s.seed);
     // Zorlanan cihazda saha seyrelir; yöre oyunları eksik takımla oynanmaz
     const few = this.stage.strained && !danceOf(this.act);
     const prop = this.esya.prepare(this.act);
@@ -298,8 +363,10 @@ export class World {
     this.rig.snap();
   }
 
-  shoot(f: Flight): void {
+  /** age: vuruş anında ekrandaki dizilişin yaşı */
+  shoot(f: Flight, age: number): void {
     this.flight = f;
+    this.target.shift(age, f.age - RUNUP, this.clock);
     for (const m of this.field) m.follow(f);
     this.yaw = f.path.yaw;
     this.hypeTo = 0.45;
@@ -435,9 +502,9 @@ export class World {
     const d = goalDir(setup.ball);
     const side = -setup.wallSide;
     // Kale önü sahneleri kamera golcüye dönünce kaleye taşınır
-    const place = game.party ? sceneOf(this.deck.next)?.at : undefined;
+    const place = game.party ? sceneOf(this.act)?.at : undefined;
     const party: Celebration | null = scored && phase !== 'replay' ? {
-      kind: this.deck.next, s: t - f.decided, decided: f.decided, at: place, yaw: place ? 0 : Math.atan2(d.x * 0.42 - d.z * side * 0.9, d.z * 0.42 + d.x * side * 0.9),
+      kind: this.act, s: t - f.decided, decided: f.decided, at: place, yaw: place ? 0 : Math.atan2(d.x * 0.42 - d.z * side * 0.9, d.z * 0.42 + d.x * side * 0.9),
     } : null;
     this.kicker.c.smile(party ? smooth(0.2, 0.7, party.s) : 0);
     if (party) this.kicker.celebrate(t, clock, party, eye);
@@ -484,7 +551,7 @@ export class World {
           }
       this.partyAt = u;
     } else {
-      if (this.starred) this.deck.shown();
+      if (this.starred && !this.brief) this.deck.shown();
       this.partyAt = 0;
     }
     if (star && !this.starred && !sceneOf(party!.kind)?.quiet) this.confetti.fire(clock, star.x - Math.sin(star.yaw) * 4, star.z - Math.cos(star.yaw) * 4, 3.6);
@@ -495,10 +562,11 @@ export class World {
     if (this.intro !== null) this.enter(this.intro);
     this.goal.net.update(sdt, p);
 
-    this.guide.update(phase === 'aim' || phase === 'run' ? game.path : null, clock, eye);
+    // Rakibin çizgisi gösterilmez
+    this.guide.update(game.mine && (phase === 'aim' || phase === 'run') ? game.path : null, clock, eye);
     this.target.update(clock, f ? f.age + t : game.age);
     if (this.intro !== null) this.target.mesh.visible = false;
-    const fire = game.fire || (phase === 'replay' && game.streak > FIRE);
+    const fire = game.fire || (phase === 'replay' && game.who.streak > FIRE);
     this.trail.update(f, t, fire, clock, eye);
     this.confetti.update(clock);
     this.wind.update(clock, setup.wind);

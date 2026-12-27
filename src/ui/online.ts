@@ -1,8 +1,9 @@
 import type { Game, Mode } from '../core/game';
-import { MAX_SHOTS, packShot } from '../core/judge';
+import { kickOf, MAX_SHOTS, packShot, type Shot } from '../core/judge';
 import { levelOf } from '../core/progress';
+import { firstKicks } from '../core/rules';
 import { freshProgress, NO_LINK, type Saved } from '../core/storage';
-import { OnlineError, type Duel, type DuelEntry, type DuelTicket, type Finish, type Hello, type Online, type Period, type Person, type Provider, type Rival, type Room, type Row } from '../net/online';
+import { OnlineError, type Duel, type DuelEntry, type Finish, type Hello, type Live, type Online, type Period, type Person, type Provider, type Rival, type Room, type Row } from '../net/online';
 import { FriendsUi } from './friends';
 import type { Hud } from './hud';
 import { int, trouble } from './text';
@@ -14,8 +15,10 @@ const reason = (e: unknown): string => {
 };
 
 export interface OnlineHooks {
-  /** Düelloyu başlatır; rival: bilinen rakibin adı, total: o ana kadarki puanı */
-  play: (t: DuelTicket, rival: string | null, total: number) => void;
+  /** Rakip belli oldu: maç başlamadan oyuncusu hazırlanır */
+  meet: (r: Room, rival: string) => void;
+  /** Düelloyu başlatır */
+  play: (r: Room, rival: string) => void;
   open: (d: HTMLDialogElement) => void;
   save: () => void;
   /** Seviyeyi ve seçimleri hesapla eşitler; olmadıysa false */
@@ -26,6 +29,17 @@ export interface OnlineHooks {
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Arka plandaki sayfa bekler: oyuncu ekrana bakmazken maç başlamasın */
+const awake = () => new Promise<void>((r) => {
+  if (!document.hidden) return r();
+  const f = () => {
+    if (document.hidden) return;
+    document.removeEventListener('visibilitychange', f);
+    r();
+  };
+  document.addEventListener('visibilitychange', f);
+});
+const RULES = 'Aynı 5 frikiği sırayla atarsınız, biri vururken öteki izler. Çok puan alan kazanır.';
 /** Çevrim içi sayısı, istekler ve düello çağrısı bu aralıkla sorulur, ms */
 const PING = 10000;
 const LOGIN: Record<Provider, string> = { google: 'Google', apple: 'Apple' };
@@ -72,8 +86,13 @@ export class OnlineUi {
   private mode: Mode = 'sonsuz';
   private period: Period = 'hafta';
   /** Oynanan düello ve rakibinin adı */
-  private playing: DuelTicket | null = null;
+  private playing: Room | null = null;
   private rival: string | null = null;
+  /** Sunucudaki bütün vuruşlar ve oyuncunun daha ulaşmamış vuruşları */
+  private kicks: (Shot | null)[] = [];
+  private outbox: { n: number; shot: Shot | null }[] = [];
+  /** Vuruş yapılınca sıradaki yoklamayı beklemeden başlatır */
+  private wake: () => void = () => {};
   /** Biten oyunun sunucudaki sonucu */
   private posted: Finish | null = null;
   /** Bildirilmiş rövanş isteği */
@@ -512,8 +531,8 @@ export class OnlineUi {
 
   /** Kime karşı oynanacağı seçilir. */
   openDuels(): void {
-    if (!this.member) return void this.door('duello', 'Düello', 'İki kişi aynı 5 frikiği aynı anda atar. Çok puan alan kazanır. Oynamak için giriş yap.');
-    const turn = this.scene('Düello', 'İki kişi aynı 5 frikiği aynı anda atar. Çok puan alan kazanır. Kime karşı oynamak istersin?', [
+    if (!this.member) return void this.door('duello', 'Düello', `${RULES} Oynamak için giriş yap.`);
+    const turn = this.scene('Düello', `${RULES} Kime karşı oynamak istersin?`, [
       ['Rakip bul', 'O an arayan biriyle', () => void this.seek()],
       ['Arkadaşımla', 'Çağır ya da link gönder', () => void this.pick()],
     ]);
@@ -530,7 +549,7 @@ export class OnlineUi {
   }
 
   private entry(d: DuelEntry): HTMLElement {
-    const text = !d.rival ? 'Rakip bekleniyor' : d.rank > 1 ? `${nick(d.rival.name)} kazandı, ${int(d.rival.total)}` : d.rival.total === d.total ? `${nick(d.rival.name)} ile berabere` : `Kazandın, ${nick(d.rival.name)}: ${int(d.rival.total)}`;
+    const text = !d.rival ? 'Rakip bekleniyor' : d.rival.out ? `Kazandın, ${nick(d.rival.name)} çıktı` : d.out ? `Yarıda kaldı, ${nick(d.rival.name)} kazandı` : d.rank > 1 ? `${nick(d.rival.name)} kazandı, ${int(d.rival.total)}` : d.rival.total === d.total ? `${nick(d.rival.name)} ile berabere` : `Kazandın, ${nick(d.rival.name)}: ${int(d.rival.total)}`;
     const b = tag('button', '', this.unseen(d) ? 'new' : '');
     b.append(tag('b', int(d.total!)), tag('span', text));
     b.addEventListener('click', () => void this.showDuel(d.code));
@@ -547,6 +566,8 @@ export class OnlineUi {
     this.seeking = true;
     try {
       for (let i = 0; turn === this.turn; i++) {
+        await awake();
+        if (turn !== this.turn) return;
         const others = this.people - 1;
         $('duelText').textContent = i < 12 ? (others > 0 ? `Şu an ${others} kişi daha çevrim içi.` : 'Biri çıkar çıkmaz başlarsınız.') : 'Şu an arayan başka biri yok. Bekleyebilir ya da arkadaşına link gönderebilirsin.';
         const code = await this.online.seek(i === 0);
@@ -579,7 +600,7 @@ export class OnlineUi {
     try {
       const t = await this.online.createDuel();
       if (turn !== this.turn) return;
-      turn = this.scene(`${p.name} çağrılıyor`, 'Kabul edince ikiniz birden başlarsınız.', [], 'Vazgeç');
+      turn = this.scene(`${p.name} çağrılıyor`, 'Kabul edince maç başlar.', [], 'Vazgeç');
       $('duelSeek').hidden = false;
       // Oda önce açılır, çağrı bekleyen odaya gider
       await this.online.room(t.code);
@@ -597,14 +618,9 @@ export class OnlineUi {
     try {
       const t = await this.online.createDuel();
       if (turn !== this.turn) return;
-      const link = () => this.on.share('9.15\'te sana düello teklif ediyorum! Aynı 5 frikiği atacağız, çok puan alan kazanır.', this.link(t.code));
-      turn = this.scene('Arkadaşını çağır', 'Linki gönder. Arkadaşın açınca ikiniz birden başlarsınız.', [
-        ['Linki gönder', '', link],
-        ['Beklemeden başla', 'O sonra oynar, puanınızı karşılaştırırız', () => {
-          this.turn++;
-          this.start(t, null);
-        }],
-      ], 'Vazgeç');
+      const link = () => this.on.share('9.15\'te sana düello teklif ediyorum! Aynı 5 frikiği sırayla atacağız, çok puan alan kazanır. Bekliyorum!', this.link(t.code));
+      turn = this.scene('Arkadaşını çağır', 'Linki gönder, sonra bu ekrana dön. Arkadaşın gelince maç başlar.', [['Linki gönder', '', link]], 'Vazgeç');
+      $('duelSeek').hidden = false;
       await this.wait(t.code, turn, Infinity);
     } catch (e) {
       if (turn === this.turn) this.trouble(e);
@@ -618,19 +634,15 @@ export class OnlineUi {
   /** Odada rakibi bekler, gelince sayıp başlatır. limit saniyede kimse gelmezse false döner. */
   private async wait(code: string, turn: number, limit: number): Promise<boolean> {
     for (let t = 0; t < limit; t += 1.2) {
-      const r = await this.online.room(code);
+      await awake();
       if (turn !== this.turn) return false;
-      if (r.in !== null && r.in > -2 && r.rival) {
+      const r = await this.online.room(code, this.saved.look);
+      if (turn !== this.turn) return false;
+      if (r.in !== null && r.rival) {
         await this.count(r);
         return true;
       }
       if (r.declined) throw new OnlineError('cagri_ret');
-      if (r.ahead && limit === Infinity) {
-        // Çağıran linki gönderirken sayfadan ayrılmış, arkadaşı oynamaya başlamış
-        const name = r.ahead;
-        this.scene(`${guest(name) ? 'Arkadaşın' : name} başladı!`, 'Aynı 5 frikik seni bekliyor.', [['Başla', '', () => this.start(r, name)]]);
-        return true;
-      }
       await sleep(1200);
       if (turn !== this.turn) return false;
     }
@@ -640,24 +652,27 @@ export class OnlineUi {
   /** 3, 2, 1: iki ekran aynı anda başlar */
   private async count(r: Room): Promise<void> {
     const end = performance.now() + Math.max(0, r.in!) * 1000;
-    const turn = this.scene('', '', [], '');
+    const rival = nick(r.rival!);
+    const turn = this.scene('', r.first ? 'İlk vuruş senin.' : `İlk vuruşu ${rival} yapıyor, sen izliyorsun.`, [], '');
     $('duelVs').hidden = false;
     $('duelRival').textContent = r.rival;
+    this.on.meet(r, rival);
     for (let left = Infinity; (left = end - performance.now()) > 0; await sleep(60)) {
       if (turn !== this.turn) return;
       $('duelCount').textContent = String(Math.min(3, Math.ceil(left / 1000)));
     }
-    if (turn === this.turn) this.start(r, r.rival);
+    if (turn === this.turn) this.start(r);
   }
 
-  /** live: rakip şu an oynuyor; total: önceden oynadıysa puanı */
-  private start(t: DuelTicket, rival: string | null, total = 0, live = true): void {
+  private start(r: Room): void {
     if (!this.saved.duelSeen) this.seen(new Date().toISOString());
-    this.playing = t;
-    this.rival = rival;
+    this.playing = r;
+    this.rival = r.rival;
+    this.kicks = [];
+    this.outbox = [];
     this.duelBox.close();
-    this.on.play(t, rival && (live || total) ? nick(rival) : null, total);
-    void this.follow(t);
+    this.on.play(r, nick(r.rival!));
+    void this.follow(r);
   }
 
   /** Linkle, listeden ya da çağrıyla gelinen düello; ring: arkadaşı şu an bekliyor */
@@ -669,15 +684,12 @@ export class OnlineUi {
       const me = d.rows.find((r) => r.me);
       const top = d.rows.find((r) => !r.me);
       if (me) {
-        const again: [string, string, () => void] = ['Yeni düello', '', () => this.openDuels()];
-        const send: [string, string, () => void] = ['Linki gönder', '', () => this.send(d)];
-        this.scene(top ? this.verdict(me, top) : 'Rakip bekleniyor', top ? '' : 'Arkadaşın linki açıp oynayınca sonuç burada görünür.', top ? [again] : [send, again]);
-      } else if (d.left <= 0) this.scene('Düello', trouble('hak_bitti'), [['Yeni düello', '', () => this.openDuels()]]);
+        this.scene(top ? this.verdict(me, top) : 'Düello bitti', '', [['Yeni düello', '', () => this.openDuels()]]);
+      } else if (d.left <= 0) this.scene('Düello', trouble('duello_dolu'), [['Yeni düello', '', () => this.openDuels()]]);
       else {
         const title = d.owner && !d.mine ? `${guest(d.owner) ? 'Arkadaşın' : d.owner} seni düelloya çağırdı` : 'Düello';
-        const text = `İkiniz de aynı 5 frikiği atarsınız, çok puan alan kazanır.${top ? ` Geçmen gereken puan ${int(top.total)}.` : ''}`;
-        if (!this.member) return void this.door(`d:${d.code}`, title, `${text} Oynamak için giriş yap.`);
-        this.scene(title, text, [[ring ? 'Kabul et' : 'Başla', '', () => void this.accept(d)]], ring ? 'Şimdi olmaz' : 'Kapat');
+        if (!this.member) return void this.door(`d:${d.code}`, title, `${RULES} Oynamak için giriş yap.`);
+        this.scene(title, RULES, [[ring ? 'Kabul et' : 'Başla', '', () => void this.accept(d)]], ring ? 'Şimdi olmaz' : 'Kapat');
         if (ring) this.calling = d.code;
       }
       this.fill($('duelTable'), d.rows);
@@ -686,14 +698,17 @@ export class OnlineUi {
     }
   }
 
-  /** Çağrılan oyuncu: çağıran hâlâ bekliyorsa birlikte, yoksa hemen başlar. */
+  /** Çağrılan oyuncu odaya girer; çağıran da oradaysa maç başlar, yoksa gelmesi beklenir. */
   private async accept(d: Duel): Promise<void> {
     this.calling = '';
-    const turn = this.scene('Düello hazırlanıyor', '', [], 'Vazgeç');
+    let turn = this.scene('Düello hazırlanıyor', '', [], 'Vazgeç');
     try {
-      const t = await this.online.joinDuel(d.code);
-      if (turn !== this.turn) return;
-      if (!(await this.wait(d.code, turn, 1)) && turn === this.turn) this.start(t, d.rows[0]?.name ?? d.owner, d.rows[0]?.total, false);
+      await this.online.joinDuel(d.code);
+      if (turn !== this.turn || (await this.wait(d.code, turn, 1)) || turn !== this.turn) return;
+      const name = d.mine || !d.owner || guest(d.owner) ? 'Arkadaşın' : d.owner;
+      turn = this.scene(`${name} bekleniyor`, 'O da oyunu açıp bu düelloya girince maç başlar. Bu ekranda kal.', d.mine ? [['Linki gönder', '', () => this.on.share('9.15\'te düello için seni bekliyorum!', this.link(d.code))]] : [], 'Vazgeç');
+      $('duelSeek').hidden = false;
+      await this.wait(d.code, turn, Infinity);
     } catch (e) {
       if (turn === this.turn) this.trouble(e);
     }
@@ -713,61 +728,97 @@ export class OnlineUi {
   }
 
   private verdict(me: Row, top: Row): string {
-    return me.total > top.total ? 'Kazandın!' : me.total === top.total ? 'Berabere!' : `${nick(top.name)} kazandı`;
+    if (top.out) return 'Kazandın!';
+    return me.out ? `${nick(top.name)} kazandı` : me.total > top.total ? 'Kazandın!' : me.total === top.total ? 'Berabere!' : `${nick(top.name)} kazandı`;
   }
 
-  private send(d: Duel): void {
-    const me = d.rows.find((r) => r.me);
-    this.on.share(`9.15'te sana meydan okuyorum! 5 frikikte ${int(me?.total ?? 0)} puan yaptım, geçebilir misin?`, this.link(d.code));
+  /** Oyuncunun düellodaki vuruşu sunucuya gider; shot null: süresi doldu */
+  kicked(n: number, shot: Shot | null): void {
+    this.outbox.push({ n, shot });
+    this.wake();
   }
 
-  /** Düello sürerken ve sonuç ekranında rakibi izler. */
-  private async follow(t: DuelTicket): Promise<void> {
-    const here = () => this.playing === t && this.game.mode === 'duello' && this.game.phase !== 'menu';
-    let known = false;
+  private rest(ms: number): Promise<void> {
+    return new Promise((r) => {
+      this.wake = r;
+      setTimeout(r, ms);
+    });
+  }
+
+  /** Maçın nabzı: vuruşları iki yöne taşır, sonuç ekranında da rövanş isteğini bekler. */
+  private async follow(t: Room): Promise<void> {
+    const { game, hud } = this;
+    const here = () => this.playing === t && game.mode === 'duello' && game.phase !== 'menu';
+    /** Bağlantının koptuğu an */
+    let lost = 0;
+    let closing = 0;
     while (here()) {
+      // Oyundan çıkıp başka uygulamaya geçen on beş saniyede dönmezse yenilir; yaptığı vuruş önce gider
+      if (!this.outbox.length) await awake();
+      if (!here()) return;
+      let wait = 1000;
       try {
-        const l = await this.online.live(t.game, this.game.total, this.game.results.length);
+        const l = await this.online.live(t.game, this.kicks.length, this.outbox[0]);
         if (!here()) return;
-        const r = l.rival;
-        if (r) {
-          this.rival = r.name;
-          const gone = !r.done && r.away > 20;
-          this.hud.chase(nick(r.name), r.total, r.done ? ' · bitti' : gone ? ' · çıktı' : ` · ${r.shots}/5`, this.game);
-          if (this.posted && !known) {
-            this.versus(r, gone);
-            if (r.done) {
-              known = true;
-              this.seen(l.now);
-            }
+        lost = 0;
+        this.kicks.push(...l.shots.map(kickOf));
+        this.outbox = this.outbox.filter((k) => k.n >= this.kicks.length);
+        if (game.sync(this.kicks)) hud.toast('Maç sensiz ilerledi', 'Kaldığı yerden sürüyor');
+        if (l.rival) this.rival = l.rival.name;
+        const name = nick(this.rival ?? 'Rakip');
+        hud.weak(!l.over && l.rival && l.rival.away > 5 ? `${name} bağlantısını kaybetti, bekleniyor` : '');
+        if (l.left) game.end();
+        if (l.over && game.phase === 'over' && !this.posted) {
+          try {
+            this.posted = await this.online.finishDuel(t.game);
+          } catch (e) {
+            if (++closing < 4) throw e;
+            this.posted = { total: game.total };
+            hud.toast('Sonuç kaydedilemedi', reason(e));
           }
+          if (!here()) return;
+          this.versus(l, name);
+          this.seen(l.now);
         }
-        if (l.next && this.posted && r) {
+        if (l.next && this.posted && this.asked !== l.next) {
+          this.asked = l.next;
           $('again').firstElementChild!.textContent = 'Rövanşı kabul et';
-          if (this.asked !== l.next) {
-            this.asked = l.next;
-            this.hud.toast('Rövanş isteği', `${nick(r.name)} bir daha oynamak istiyor`);
-          }
+          hud.toast('Rövanş isteği', `${name} bir daha oynamak istiyor`);
         }
-      } catch {
-        // Kopan bağlantı sonraki turda yeniden denenir
+        // Sıra rakipteyken vuruşu bekletmeden gelsin
+        wait = this.outbox.length ? 0 : this.posted ? 2500 : l.over ? 400 : firstKicks(l.kick) === t.first ? 2000 : 700;
+      } catch (e) {
+        if (!here()) return;
+        lost ||= performance.now();
+        const dead = !(e instanceof OnlineError) || e.code !== 'baglanti';
+        if (dead) console.error(e);
+        if (performance.now() - lost > 2500) hud.weak('Bağlantın koptu, yeniden deneniyor');
+        // Sunucu bu sürede maçı çoktan rakibe verdi
+        if (dead || performance.now() - lost > 25000) {
+          hud.weak('');
+          game.end();
+          if (game.phase === 'over' && !this.posted) $('overRank').textContent = dead ? 'Bu maç artık sürmüyor.' : 'Bağlantın koptu, maç yarıda kaldı.';
+          if (dead && game.phase === 'over') return;
+        }
       }
-      await sleep(this.posted ? 2500 : 1500);
+      await this.rest(wait);
     }
   }
 
   /** Sonuç ekranında iki oyuncunun durumu */
-  private versus(r: Rival, gone: boolean): void {
-    const mine = this.posted!.total;
-    const me: Row = { rank: 1, name: 'Sen', total: mine, goals: 0, me: true };
-    const him: Row = { rank: 1, name: nick(r.name), total: r.total, goals: 0, me: false };
-    $('overTag').textContent = r.done ? this.verdict(me, him) : gone ? 'Kazandın!' : 'Sen bitirdin';
-    $('overRank').textContent = r.done ? '' : gone ? `${nick(r.name)} oyundan çıktı.` : `${nick(r.name)} hâlâ atıyor, ${r.shots}/5`;
-    const first = mine >= r.total || gone;
-    (first ? him : me).rank = mine === r.total && !gone ? 1 : 2;
+  private versus(l: Live, name: string): void {
+    const total = this.posted!.total;
+    const me: Row = { rank: 1, name: 'Sen', total, goals: 0, me: true, out: l.left === 'ben' };
+    const him: Row = { rank: 1, name, total: this.posted!.foe ?? this.game.foe.total, goals: 0, me: false, out: l.left === 'o' };
+    const first = him.out || (!me.out && total >= him.total);
+    if (me.out || him.out || total !== him.total) (first ? him : me).rank = 2;
+    $('overTag').textContent = this.verdict(me, him);
+    // Bağlantı koptuysa ekrandaki son vuruş sunucuya varmamış olabilir
+    $('overTotal').textContent = int(total);
+    $('overRank').textContent = him.out ? `${name} oyundan çıktı.` : me.out ? 'Bağlantın koptuğu için maç yarıda kaldı.' : '';
     this.fill($('overTable'), first ? [me, him] : [him, me]);
-    this.offerFriend(r);
-    $('again').firstElementChild!.textContent = gone ? 'Yeni rakip bul' : 'Rövanş';
+    if (l.rival) this.offerFriend(l.rival);
+    $('again').firstElementChild!.textContent = him.out ? 'Yeni rakip bul' : 'Rövanş';
   }
 
   /** Tanımadığı rakibi beğendiyse arkadaş olmak ister */
@@ -788,8 +839,7 @@ export class OnlineUi {
   again(): boolean {
     if (this.game.mode !== 'duello') return false;
     const text = $('again').textContent;
-    if (text === 'Linki gönder' && this.playing) this.send({ code: this.playing.code, owner: null, mine: true, left: 0, rows: [{ rank: 1, name: '', total: this.game.total, goals: 0, me: true }] });
-    else if (text === 'Yeni rakip bul') void this.seek();
+    if (text === 'Yeni rakip bul') void this.seek();
     else void this.rematch();
     return true;
   }
@@ -803,9 +853,10 @@ export class OnlineUi {
     if (this.online.enabled && this.game.mode !== 'duello') this.online.begin(this.game.mode, this.game.seed, day);
   }
 
-  /** Oyuncu yarıda bitirdi: o ana kadarki puan sayılır. Günün maçı ve düello eksik atışla sayılmaz. */
+  /** Oyuncu yarıda bitirdi: o ana kadarki puan sayılır. Günün maçı eksik atışla sayılmaz, düelloyu rakip kazanır. */
   quit(): void {
     const g = this.game;
+    if (g.mode === 'duello' && this.playing) return void this.online.leaveDuel(this.playing.game).catch(() => {});
     if (this.online.enabled && g.total && (g.mode === 'sonsuz' || g.mode === 'sure')) void this.online.finish(shotsOf(g)).catch(() => {});
   }
 
@@ -816,24 +867,23 @@ export class OnlineUi {
     const { ended } = this;
     const duel = game.mode === 'duello';
     const line = $('overRank');
-    $('again').firstElementChild!.textContent = duel ? (this.rival ? 'Rövanş' : 'Linki gönder') : 'Yeniden oyna';
+    $('again').firstElementChild!.textContent = duel ? 'Rövanş' : 'Yeniden oyna';
     $('share').firstElementChild!.textContent = duel ? 'Yeni düello' : 'Paylaş';
     $('overTable').replaceChildren();
     $('overName').hidden = $('overFriend').hidden = true;
     this.overDone = null;
-    $('overOnline').hidden = !this.online.enabled || !game.results.length || (!duel && !game.total);
+    $('overOnline').hidden = !this.online.enabled || (!duel && (!game.results.length || !game.total));
+    if (duel) {
+      // Sonucu follow yazar
+      line.textContent = 'Sonuç yükleniyor';
+      return this.wake();
+    }
     if (!this.online.enabled || !game.results.length) return;
-    line.textContent = duel ? 'Sonuç yükleniyor' : 'Sıran hesaplanıyor';
+    line.textContent = 'Sıran hesaplanıyor';
     try {
       const f = await this.online.finish(shotsOf(game));
       // Geciken yanıt, bu arada başlayan yeni oyuna yazılmaz
       if (ended !== this.ended) return;
-      if (duel) {
-        // Rakibin durumunu follow yazar; rakip daha başlamadıysa bu yazı kalır
-        this.posted = f;
-        if (line.textContent === 'Sonuç yükleniyor') line.textContent = this.rival ? `${nick(this.rival)} bekleniyor` : 'Arkadaşın linki açıp oynayınca sonucu Düello penceresinde görürsün.';
-        return;
-      }
       if (!f.rank) return;
       const where = game.mode === 'gunluk' ? 'Bugünün maçında' : 'Bu hafta';
       const tell = () => {

@@ -4,7 +4,7 @@ import {
 import { makeRng } from '../physics/rng';
 import { targetAt, type Setup } from '../physics/setup';
 import { sampleFlight, type Flight } from '../physics/simulate';
-import type { Vec3 } from '../physics/vec';
+import { smooth, type Vec3 } from '../physics/vec';
 import { Ribbon } from './ribbon';
 
 /** Kaledeki bonus hedefi: havada duran ışık halkası */
@@ -12,6 +12,9 @@ export class Target {
   readonly mesh: Mesh<PlaneGeometry, ShaderMaterial>;
   private spec: Setup | null = null;
   private hitAt = -1;
+  /** Rakibin vuruşu gelince gezen hedefin onun ekranındaki yerine kayması, m */
+  private off = 0;
+  private offAt = 0;
   /** Halkanın ortasındaki çarpan yazısı */
   private readonly ink = document.createElement('canvas').getContext('2d')!;
   private readonly label = new CanvasTexture(this.ink.canvas);
@@ -52,6 +55,7 @@ export class Target {
     ink.fillText(`×${mult}`, 64, 68, 124);
     this.label.needsUpdate = true;
     this.hitAt = -1;
+    this.off = 0;
     this.mesh.scale.setScalar(s.target.r);
     this.mesh.material.uniforms.uTint!.value.set(s.twist === 'moving' ? '#29d3ff' : '#ff3d6e');
   }
@@ -60,12 +64,19 @@ export class Target {
     this.hitAt = clock;
   }
 
+  /** Hedefin yaşı from'dan to'ya atlayacak; görüntü oraya sıçramaz, topun yolunda kayar. */
+  shift(from: number, to: number, clock: number): void {
+    if (!this.spec) return;
+    this.off = targetAt(this.spec, from).x - targetAt(this.spec, to).x;
+    this.offAt = clock;
+  }
+
   /** age: dizilişin yaşı; tekrarda uçuşun kendi zamanından hesaplanır */
   update(clock: number, age: number): void {
     if (!this.spec) return;
     const g = targetAt(this.spec, age);
     const k = this.hitAt < 0 ? 0 : Math.min(1, (clock - this.hitAt) / 0.5);
-    this.mesh.position.set(g.x, g.y, 0.02);
+    this.mesh.position.set(g.x + this.off * (1 - smooth(0, 0.35, clock - this.offAt)), g.y, 0.02);
     this.mesh.visible = k < 1;
     this.mesh.material.uniforms.uTime!.value = clock;
     this.mesh.material.uniforms.uHit!.value = k;

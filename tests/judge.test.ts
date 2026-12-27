@@ -10,7 +10,9 @@ const DAY = '2026-12-26';
 
 /** Oyunu düzensiz karelerle, insan gibi hatalı vuruşlarla sonuna kadar oynar. */
 function play(mode: Mode, seed: number): Game {
-  const g = new Game(quiet);
+  /** Düelloda rakip hiç vurmaz */
+  const kicks: (Shot | null)[] = [];
+  const g: Game = new Game({ ...quiet, kick: (n, x) => void (kicks[n] = x) });
   const r = makeRng(seed);
   g.start(mode, seed);
   while (g.phase !== 'over') {
@@ -18,6 +20,7 @@ function play(mode: Mode, seed: number): Game {
       const t = g.setup.target;
       g.shoot({ x: t.x + (r() - 0.5) * 1.6, y: Math.max(0.11, t.y + (r() - 0.5) * 1.2), sag: (r() - 0.5) * 3, skew: r() - 0.5, power: r() });
     }
+    if (mode === 'duello' && g.phase === 'aim' && !g.mine && kicks.length <= g.kick) g.sync((kicks[g.kick] = null, kicks));
     g.update(0.004 + r() * 0.03);
     if (r() < 0.05) g.skip();
   }

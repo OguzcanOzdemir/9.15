@@ -2,9 +2,9 @@ import { LIVES, type Game, type Phase, type ShotResult } from '../core/game';
 import { unlocksAt } from '../core/locker';
 import { levelOf, missionOf, type MissionSpec } from '../core/progress';
 import { CAST, type Who } from '../core/spiker';
-import { FIRE, kmh, multFor } from '../core/scoring';
+import { kmh, multFor } from '../core/scoring';
 import type { Saved } from '../core/storage';
-import { shotsIn } from '../core/rules';
+import { shotsIn, TURN_TIME } from '../core/rules';
 import type { Setup } from '../physics/setup';
 import { advice, BONUS, dec, int, missCall, twistBadge } from './text';
 
@@ -26,11 +26,12 @@ export class Hud {
   private second = -1;
   /** Geçilecek rekor ve bu oyunda geçilip geçilmediği */
   private best = 0;
-  private passed = false;
-  /** Düelloda geçilecek arkadaşın adı */
+  private beaten = false;
+  /** Düellodaki rakibin adı */
   private rival = '';
-  /** Düelloda rakibin kaçıncı atışta olduğu */
-  private note = '';
+  /** Sıra yazısının ekrandaki hali */
+  private sign = '';
+  private count = 0;
 
   phase(p: Phase): void {
     document.body.dataset.phase = p;
@@ -93,29 +94,60 @@ export class Hud {
       );
   }
 
-  /** best: bu modun geçilecek rekoru; rival: düelloda o puanın sahibi */
+  /** best: bu modun geçilecek rekoru; rival: düellodaki rakip */
   begin(best: number, rival = ''): void {
     this.rival = rival;
-    this.note = '';
+    this.weak('');
     this.shownTotal = 0;
     $('total').textContent = '0';
     this.second = -1;
     this.best = best;
-    this.passed = false;
+    this.beaten = false;
     $('toasts').replaceChildren();
   }
 
-  /** Canlı düelloda rakibin o anki puanı; note: kaçıncı atışta olduğu */
-  chase(rival: string, total: number, note: string, game: Game): void {
-    this.rival = rival;
-    this.note = note;
-    // Rakip arkadan gelip yeniden geçerse "Öne geçtin" bir daha söylenebilir
-    this.passed = game.total > total;
-    this.best = total;
+  /** Düelloda sıranın kimde olduğu. Oyuncunun son üç saniyesinde her yeni saniyede true döner. */
+  turn(game: Game): boolean {
+    const on = game.mode === 'duello' && (game.phase === 'aim' || (!game.mine && (game.phase === 'run' || game.phase === 'flight')));
+    const left = Math.ceil(game.turn);
+    const sign = !on ? '' : !game.mine ? `${this.rival} vuruyor` : game.ready ? 'Sıra sende' : '';
+    const box = $('turn');
+    if (sign !== this.sign) {
+      this.sign = sign;
+      this.count = 0;
+      box.hidden = !sign;
+      box.classList.toggle('mine', game.mine);
+      $('turnText').textContent = sign;
+      $('turnTime').hidden = !game.mine;
+      box.getAnimations().forEach((a) => (a.currentTime = 0));
+    }
+    if (!sign || !game.mine || left === this.count) return false;
+    const down = this.count > left;
+    this.count = left;
+    $('turnTime').textContent = String(Math.min(TURN_TIME, left));
+    box.classList.toggle('low', left <= 3);
+    return down && left <= 3;
+  }
+
+  /** Düelloda bağlantı sorunu; boşsa kalkar */
+  weak(text: string): void {
+    $('weak').textContent = text;
+  }
+
+  /** Sırası gelen süresinde vurmadı */
+  passed(game: Game): void {
+    const c = $('call');
+    c.className = 'call';
+    $('callTitle').textContent = 'Süre doldu';
+    $('callSub').textContent = game.mine ? 'Vuruş hakkın yandı' : `${this.rival} vurmadı`;
+    $('callRows').replaceChildren();
+    $('callSum').textContent = '';
+    c.hidden = false;
     this.status(game);
   }
 
   setup(s: Setup, game: Game): void {
+    $('call').hidden = true;
     this.status(game);
     const t = $('twist');
     const b = twistBadge(s);
@@ -135,22 +167,31 @@ export class Hud {
     const timed = game.mode === 'sure';
     box.hidden = timed;
     $('clock').hidden = !timed;
-    $('chase').textContent = this.rival ? `${this.rival}: ${int(this.best)}${this.note}` : !this.best ? '' : game.total > this.best ? 'Rekor sende' : `Rekor ${int(this.best)}`;
+    if (this.rival) {
+      this.best = game.foe.total;
+      // Rakip yeniden geçerse "Öne geçtin" bir daha söylenebilir
+      if (this.best >= game.total) this.beaten = false;
+    }
+    $('chase').textContent = this.rival ? `${this.rival}: ${int(this.best)}` : !this.best ? '' : game.total > this.best ? 'Rekor sende' : `Rekor ${int(this.best)}`;
     $('chase').classList.toggle('rival', !!this.rival);
     $('chase').classList.toggle('ahead', (!!this.best || !!this.rival) && game.total > this.best);
+    if (this.rival) {
+      const dots = el('ol', '', 'pips');
+      dots.append(...Array.from({ length: shotsIn(game.mode) }, (_, i) => el('li', '', game.foe.marks[i] ?? (!game.mine && i === game.foe.index ? 'now' : ''))));
+      $('chase').append(dots);
+    }
     box.classList.toggle('lives', lives);
     box.setAttribute('aria-label', lives ? `${game.lives} can` : `${game.index + 1}. atış`);
     const n = lives ? LIVES : timed ? 0 : shotsIn(game.mode);
     while (box.children.length > n) box.lastChild!.remove();
     while (box.children.length < n) box.append(el('li'));
     [...box.children].forEach((p, i) => {
-      const r = game.results[i];
-      p.className = lives ? (i < game.lives ? '' : 'gone') : r ? (r.flight.outcome === 'goal' ? 'goal' : 'miss') : i === game.index ? 'now' : '';
+      p.className = lives ? (i < game.lives ? '' : 'gone') : game.marks[i] ?? (game.mine && i === game.index ? 'now' : '');
     });
     const m = $('mult');
     // Sıradaki isabetin getireceği çarpan gösterilir
-    m.textContent = `Hedefe ×${multFor(game.chain + 1)}`;
-    m.classList.toggle('fire', game.chain > 0);
+    m.textContent = `Hedefe ×${multFor(game.who.chain + 1)}`;
+    m.classList.toggle('fire', game.who.chain > 0);
   }
 
   /** Dönen sayı: bu atışta kaç bonus sesi çalınacağı */
@@ -159,18 +200,18 @@ export class Hud {
     const goal = f.outcome === 'goal';
     const c = $('call');
     c.hidden = true;
-    c.className = `call${goal ? ' goal' : ''}${game.streak >= FIRE ? ' fire' : ''}`;
+    c.className = `call${goal ? ' goal' : ''}${game.fire ? ' fire' : ''}`;
     if (f.outcome === 'goal') {
       const has = (id: string) => s.bonuses.some((b) => b.id === id);
-      $('callTitle').textContent = has('hedef') ? 'Tam isabet!' : r.topCorner ? 'Doksan!' : has('alt') ? 'Alttan!' : game.streak >= FIRE ? 'Alev alev!' : 'Gol!';
+      $('callTitle').textContent = has('hedef') ? 'Tam isabet!' : r.topCorner ? 'Doksan!' : has('alt') ? 'Alttan!' : game.fire ? 'Alev alev!' : 'Gol!';
       $('callSub').textContent = `${kmh(f)} km/s, ${dec(f.setup.distance)} metreden`;
     } else {
       $('callTitle').textContent = missCall(f.outcome, f.crossing);
-      $('callSub').textContent = advice(f.outcome, f.strike.power, f.path.low);
+      $('callSub').textContent = game.mine ? advice(f.outcome, f.strike.power, f.path.low) : '';
     }
     const rows: [string, string, boolean][] = s.bonuses.map((b) => [BONUS[b.id], `+${int(b.points)}`, false]);
     if (s.gold) rows.push(['Altın top', '×2', true]);
-    if (s.mult > 1) rows.push([game.chain > 1 ? `${game.chain}. isabet` : 'Hedef çarpanı', `×${s.mult}`, true]);
+    if (s.mult > 1) rows.push([game.who.chain > 1 ? `${game.who.chain}. isabet` : 'Hedef çarpanı', `×${s.mult}`, true]);
     if (r.life) rows.push(['Can', '+1', true]);
     $('callRows').replaceChildren(
       ...rows.map(([a, b, hot], i) => {
@@ -196,7 +237,7 @@ export class Hud {
       return d;
     };
     const fast = Math.max(0, ...game.results.filter((r) => r.flight.outcome === 'goal').map((r) => kmh(r.flight)));
-    $('overStats').replaceChildren(row('gol', `${game.goals}/${game.results.length}`), row('en uzun seri', int(game.topStreak)), row('en sert gol, km/s', fast ? int(fast) : '-'));
+    $('overStats').replaceChildren(row('gol', `${game.goals}/${game.mode === 'duello' ? game.marks.length : game.results.length}`), row('en uzun seri', int(game.topStreak)), row('en sert gol, km/s', fast ? int(fast) : '-'));
     // Sıradaki ödül, bir oyun daha oynamak için
     const { level } = levelOf(saved.xp);
     const next = [level + 1, level + 2, level + 3, level + 4].find((l) => unlocksAt(l).length);
@@ -233,8 +274,8 @@ export class Hud {
 
   /** Rekor bu golle geçildiyse bir kez true döner. */
   record(total: number): boolean {
-    if (this.passed || !this.best || total <= this.best) return false;
-    return (this.passed = true);
+    if (this.beaten || !this.best || total <= this.best) return false;
+    return (this.beaten = true);
   }
 
   frame(game: Game, dt: number): void {

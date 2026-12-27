@@ -101,6 +101,22 @@ export class Character {
     this.shirt.map = t;
   }
 
+  /** Formayı değiştirir, çıkanı silmez */
+  swap(t: Texture): void {
+    this.shirt.map = t;
+  }
+
+  get kit(): Texture {
+    return this.shirt.map!;
+  }
+
+  /** Yalnızca bu oyuncuya ait olanları siler; model ve ortak malzemeler durur. */
+  dispose(): void {
+    this.shirt.map?.dispose();
+    this.shirt.dispose();
+    for (const m of this.own) m.dispose();
+  }
+
   /** Oyuncunun seçtiği ten, saç ve saç rengi. Saç modeli yüklenmemişse kendi saçı kalır. */
   style(tone: SkinTone, hair: Hair, color: string): void {
     const part = (n: string) => this.model.getObjectByName(n) as SkinnedMesh | undefined;
