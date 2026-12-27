@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { Game, ShotResult } from '../src/core/game';
 import type { Voice } from '../src/core/audio';
 import type { BonusId } from '../src/core/scoring';
-import { Bag, CAST, keyOf, LINES, REST, resultCue, setupCue, Spiker, type Cue } from '../src/core/spiker';
+import { Bag, CAST, diary, keyOf, LINES, REST, resultCue, setupCue, Spiker, type Cue } from '../src/core/spiker';
 import { danceOf, PARTIES } from '../src/actors/party';
 import { makeSetup, type Setup } from '../src/physics/setup';
 import type { Outcome } from '../src/physics/simulate';
@@ -78,7 +78,7 @@ describe('spikerin sözleri', () => {
   });
 
   it('önceki oyunlarda duyulanlar en sona kalır', () => {
-    const heard = new Set(LINES.gol.slice(3).map(keyOf));
+    const heard = diary(LINES.gol.slice(3).map(keyOf));
     for (const t of [...LINES.laf, ...LINES.basla, ...LINES.bitti]) heard.add(keyOf(t));
     const bag = new Bag(Math.random, heard);
     for (let i = 0; i < 20; i++) expect(LINES.gol.slice(0, 3)).toContain(bag.draw(['gol']));
@@ -175,7 +175,11 @@ describe('spikerin sırası', () => {
       run(8);
     }
     expect(said.length).toBe(6);
-    for (const t of said) expect(LINES[dance]).toContainEqual(t);
+    // Önce sahnenin kendi sözleri; tükenince spiker başka bir gol sözü söyler
+    const own = LINES[dance].length;
+    for (const t of said.slice(0, own)) expect(LINES[dance]).toContainEqual(t);
+    expect(new Set(said.map((t) => t.join('|'))).size).toBe(6);
+    for (const t of said.slice(own)) expect(t.every((x) => x[0] === 'S')).toBe(true);
   });
 
   it("Kırşehir'in Gülleri ve kolbastıda yalnızca spiker konuşur", () => {
@@ -196,7 +200,7 @@ describe('spikerin sırası', () => {
       run(8);
     }
     const gol = LINES.gol.map((t) => t.join('|'));
-    expect(said.filter((t) => gol.includes(t.join('|'))).length).toBe(3);
+    expect(said.filter((t) => gol.includes(t.join('|'))).length).toBeGreaterThanOrEqual(3);
   });
 
   it('sahnenin sözünden önce arada bir sıradan bir gol sözü de söyler', () => {
@@ -221,13 +225,13 @@ describe('spikerin sırası', () => {
   });
 
   it('sırası gelmeden bayatlayan söz duyulmuş sayılmaz', () => {
-    const heard = new Set<string>();
+    const heard = diary();
     const s = new Spiker({ speak: () => {}, time: () => 5, keep: () => {}, hush: () => {}, voice: () => 0 }, () => {}, true, () => 0, heard);
     s.result(shot('goal'), game(), false, 'guller');
-    const n = heard.size;
+    const n = [...heard].length;
     s.result(shot('wall'), game(), false);
     for (let i = 0; i < 180; i++) s.update(1 / 60, false);
-    expect(heard.size).toBe(n);
+    expect([...heard].length).toBe(n);
   });
 
   it('kaçana çoğu zaman takılır, her seferinde değil', () => {

@@ -6,7 +6,7 @@ import { Esya } from '../actors/esya';
 import { isJoke, sceneOf, type Skit } from '../actors/saka';
 import { Mendil } from '../actors/mendil';
 import { Olta } from '../actors/olta';
-import { ACTS, BEATS, danceOf, Deck, THUD, type Beat, type Party } from '../actors/party';
+import { ACTS, BEATS, danceOf, Deck, THUD, type Album, type Beat, type Party } from '../actors/party';
 import { arrive, boneAt, FieldMan, guest, Keeper, Kicker, WallMan, type Celebration } from '../actors/players';
 import { clash, RIVALS, rivalsFor } from '../actors/teams';
 import type { Game } from '../core/game';
@@ -68,7 +68,7 @@ export class World {
   private starred = false;
   /** Yöre oyunlarının davulu, kaşığı ve alkışı */
   beat: (b: Beat) => void = () => {};
-  private readonly deck = new Deck();
+  private readonly deck: Deck;
   /** Sevincin geçen karedeki saniyesi; yere vurma anı bununla yakalanır */
   private partyAt = 0;
   /** Açılış gösterisinin saniyesi; null ise bitti */
@@ -110,7 +110,8 @@ export class World {
   /** Soyunma odası açıksa oyuncunun neresine bakıldığı ve çevresinde dönülen açı */
   private closeup: { at: Closeup; spin: number } | null = null;
 
-  constructor(private readonly stage: Stage, private readonly assets: Assets, private readonly calm: boolean) {
+  constructor(private readonly stage: Stage, private readonly assets: Assets, private readonly calm: boolean, album?: Album) {
+    this.deck = new Deck(Math.random, album);
     const { scene, q } = stage;
     this.pitch = makePitch(assets.texture('grass'), assets.texture('grass-normal'), q.tufts);
     this.goal = makeGoal();

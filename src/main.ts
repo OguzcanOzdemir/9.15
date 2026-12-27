@@ -6,8 +6,8 @@ import { Game, type Mode } from './core/game';
 import { daySeed, shotsIn } from './core/rules';
 import { unlocksAt } from './core/locker';
 import { BALLS, fillMissions, levelOf, missionOf, trackMissions } from './core/progress';
-import { Spiker } from './core/spiker';
-import { load, loadHeard, save, today } from './core/storage';
+import { keyOf, LINES, Spiker, WORN } from './core/spiker';
+import { load, loadAlbum, loadHeard, save, today } from './core/storage';
 import { kmh, multFor } from './core/scoring';
 import { bindControls } from './input/controls';
 import { Assets } from './scene/assets';
@@ -25,6 +25,8 @@ import { int } from './ui/text';
 
 /** Ses paketinin özeti: yeni sözler gelince telefon eskisini önbellekten çalmasın */
 declare const __SES__: string;
+/** Derlendiği an */
+declare const __SURUM__: string;
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -73,7 +75,8 @@ async function boot(): Promise<void> {
   const saved = load();
   const sound = new Sound(saved.muted);
   const hud = new Hud();
-  const spiker = new Spiker(sound, (t) => hud.subtitle(t), saved.spiker, Math.random, loadHeard());
+  const heard = loadHeard(WORN.flatMap((c) => LINES[c].map(keyOf)));
+  const spiker = new Spiker(sound, (t) => hud.subtitle(t), saved.spiker, Math.random, heard);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   let stage: Stage;
@@ -93,7 +96,7 @@ async function boot(): Promise<void> {
     console.error(e);
     return fail('Dosyalar yüklenemedi. Bağlantını kontrol edip sayfayı yenile.');
   }
-  const world = new World(stage, assets, calm);
+  const world = new World(stage, assets, calm, loadAlbum(WORN.slice(0, 6)));
   world.beat = (b) => sound.drum(b);
   const skin = () => BALLS.find((b) => b.id === saved.ball)!;
   /** Formayı, kramponu ve görünüşü sahnedeki oyuncuya giydirir. */
@@ -311,7 +314,11 @@ async function boot(): Promise<void> {
   click('playDay', () => startFrom('gunluk'));
   click('more', () => open(moreBox));
   click('moreClose', () => moreBox.close());
-  click('settings', () => open(settingsBox));
+  click('settings', () => {
+    const all = Object.values(LINES).flat().map(keyOf);
+    $('about').textContent = `Duyduğun söz: ${all.filter((k) => heard.has(k)).length} / ${all.length} · Sürüm ${__SURUM__}`;
+    open(settingsBox);
+  });
   click('settingsClose', () => settingsBox.close());
   click('again', () => net.again() || start(game.mode));
   click('home', toMenu);
@@ -370,8 +377,24 @@ async function boot(): Promise<void> {
     sound.suspend(document.hidden);
     if (document.hidden) pause();
     // Öteki telefonda kazanılanlar oyuna dönünce gelir
-    else if (game.phase === 'menu') void cloud.sync();
+    else if (game.phase === 'menu') {
+      void cloud.sync();
+      void renewPage();
+    }
   });
+  /** Ana ekrandan açılan oyun günlerce bellekte kalabilir: menüye dönüldüğünde yeni sürüm varsa sayfa yenilenir. */
+  let asked = Date.now();
+  const renewPage = async () => {
+    if (import.meta.env.DEV || Date.now() - asked < 60000) return;
+    asked = Date.now();
+    try {
+      const page = await (await fetch(location.pathname, { cache: 'no-store' })).text();
+      const mine = document.querySelector<HTMLScriptElement>('script[type=module][src]')?.getAttribute('src');
+      if (mine && page.includes('id="stage"') && !page.includes(mine) && game.phase === 'menu' && !blocked() && !locker.active) location.reload();
+    } catch {
+      /* bağlantı yoksa eldeki sürümle sürer */
+    }
+  };
   const resize = () => {
     stage.resize();
     world.resize();

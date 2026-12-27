@@ -1,8 +1,7 @@
-import { sceneOf } from '../src/actors/saka';
 import { describe, expect, it } from 'vitest';
 import { dodge, fieldSpots, laneEdge, spotAt } from '../src/actors/field';
 import { travel } from '../src/actors/moves';
-import { Deck, gatherAt, PARTIES, partyRun } from '../src/actors/party';
+import { danceOf, Deck, gatherAt, PARTIES, partyRun, type Party } from '../src/actors/party';
 import { RECORD_DT } from '../src/physics/constants';
 import { makeRng } from '../src/physics/rng';
 import { endlessLevel, makeSetup } from '../src/physics/setup';
@@ -72,22 +71,40 @@ it('koşular sıçramadan ilerler ve durur', () => {
 });
 
 describe('gol sevinci', () => {
-  it("hepsi görülmeden hiçbiri yinelenmez, üst üste aynısı gelmez; kısa sevinçler ve yöre oyunları turda ikişer, sahneler birer kez gelir", () => {
-    const deck = new Deck(makeRng(3));
+  /** Her oturumda n gol; oturumlar arasında yalnızca albüm kalır */
+  const watch = (sessions: number, n: number) => {
     const seen: string[] = [];
-    const turn = 2 * PARTIES.length - PARTIES.filter((k) => sceneOf(k)).length;
-    for (let i = 0; i < turn * 20; i++) {
-      seen.push(deck.next);
-      deck.shown();
+    const album = { seen, add: (k: string) => void seen.push(k) };
+    const rng = makeRng(3);
+    for (let i = 0; i < sessions; i++) {
+      const deck = new Deck(rng, album);
+      for (let k = 0; k < n; k++) deck.shown();
     }
-    for (let i = 0; i < seen.length; i += turn) {
-      const now = seen.slice(i, i + turn);
-      expect(new Set(now).size).toBe(PARTIES.length);
-      for (const d of ['guller', 'kolbasti', 'topal', 'halay', 'balik', 'krampon']) expect(now.filter((k) => k === d).length).toBe(2);
-      expect(now.slice(0, 12)).toEqual(expect.arrayContaining(['guller', 'kolbasti', 'topal', 'halay', 'balik', 'krampon']));
+    return seen as Party[];
+  };
+
+  it('hepsi görülmeden hiçbiri yinelenmez, oyun her seferinde yeniden açılsa da', () => {
+    for (const seen of [watch(1, 400), watch(80, 5)]) {
+      const scenes = seen.filter((k) => danceOf(k));
+      const all = PARTIES.filter((k) => danceOf(k)).length;
+      expect(new Set(scenes.slice(0, all)).size).toBe(all);
+      // Görülen sahne en az otuz sahne geçmeden dönmez
+      scenes.forEach((k, i) => expect(scenes.slice(Math.max(0, i - 30), i)).not.toContain(k));
+      expect(new Set(seen).size).toBe(PARTIES.length);
     }
-    for (let i = 1; i < seen.length; i++) expect(seen[i]).not.toBe(seen[i - 1]);
   });
+
+  it('uzun sahnelerin arasında kısa sevinç gelir', () => {
+    const seen = watch(1, 200);
+    for (let i = 0; i + 4 <= seen.length; i++) expect(seen.slice(i, i + 4).filter((k) => !danceOf(k)).length).toBe(1);
+  });
+
+  it('sıradaki sevinç görülene dek değişmez', () => {
+    const deck = new Deck();
+    const k = deck.next;
+    for (let i = 0; i < 20; i++) expect(deck.next).toBe(k);
+  });
+
   it('arkadaşlar golcünün ve birbirlerinin içinde durmaz', () => {
     const star = { x: 3, z: 9, yaw: 0.9 };
     for (const k of PARTIES) {

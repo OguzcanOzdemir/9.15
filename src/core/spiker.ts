@@ -103,7 +103,11 @@ export function resultCue(r: ShotResult, g: Pick<Game, 'streak' | 'results'>, re
 }
 
 /** Duyulan sözlerin defteri, en son duyulan sonda; oyun kapanınca da kalır */
-export type Heard = Pick<Set<string>, 'has' | 'add' | 'delete'> & Iterable<string>;
+export interface Heard extends Iterable<string> {
+  has(key: string): boolean;
+  /** Sona ekler; defterde varsa sona taşır */
+  add(key: string): void;
+}
 /** Sözün kısa adı */
 export const keyOf = (t: Talk): string => {
   let h = 5381;
@@ -111,10 +115,26 @@ export const keyOf = (t: Talk): string => {
   return h.toString(36);
 };
 
+/** Yalnızca bellekte tutulan defter */
+export function diary(first: Iterable<string> = []): Heard {
+  const set = new Set(first);
+  return {
+    has: (k) => set.has(k),
+    add(k) {
+      set.delete(k);
+      set.add(k);
+    },
+    [Symbol.iterator]: () => set[Symbol.iterator](),
+  };
+}
+
+/** Eski düzende her açılışta dönüp duran sevinçler ve sözler */
+export const WORN: readonly Cue[] = ['guller', 'kolbasti', 'topal', 'halay', 'balik', 'krampon', 'nida', 'hedef', 'son_can', 'doksan', 'seri'];
+
 /** Sözleri seçer: hiç duyulmamış olan öne geçer, duyulan söz araya REST sohbet girmeden yinelenmez. */
 export class Bag {
   /** heard: önceki oyunlarda duyulanlar */
-  constructor(private readonly rnd: Rnd = Math.random, private readonly heard: Heard = new Set()) {}
+  constructor(private readonly rnd: Rnd = Math.random, private readonly heard: Heard = diary()) {}
 
   /** cues: sırayla bakılan durumlar, ilkinde duyulmamış söz yoksa ötekine geçilir; fits: şu an söylenebilecek sözler. Hiçbiri taze değilse null */
   draw(cues: readonly Cue[], fits: (t: Talk) => boolean = () => true): Talk | null {
@@ -140,7 +160,6 @@ export class Bag {
 
   /** Söylenen söz defterin sonuna geçer; seçilip de sırası gelmeyen söz duyulmamış kalır */
   hear(t: Talk): void {
-    this.heard.delete(keyOf(t));
     this.heard.add(keyOf(t));
   }
 }
@@ -204,7 +223,9 @@ export class Spiker {
     if (dance) {
       // Sessiz geçen gollerin sayısı burada sıfırlanmaz: yoksa sahneler sıklaşınca gol sözlerine hiç sıra gelmez
       const extra = this.rnd() < EXTRA ? this.bag.draw([cue, 'gol'], (t) => t.length === 1 && t[0]![0] === 'S' && this.length(t) <= SHORT) : null;
-      return this.enter([extra, this.bag.must(dance)], Infinity);
+      // Sahnenin sözü yakında duyulduysa yerine başka bir gol sözü gelir; sahne hiç sözsüz kalmaz
+      const own = this.bag.draw([dance]) ?? (extra ? null : this.bag.draw(['gol', 'laf'], (t) => t.every((x) => x[0] === 'S') && this.length(t) <= SHORT) ?? this.bag.must(dance));
+      return this.enter([extra, own], Infinity);
     }
     // Bir sonraki sonuca kadar olan süre
     const room = this.pace[this.after] + this.pace.aim;

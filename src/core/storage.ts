@@ -1,3 +1,4 @@
+import type { Album } from '../actors/party';
 import type { Heard } from './spiker';
 import type { Mode } from './game';
 import { repairLook, type Look } from './locker';
@@ -104,31 +105,48 @@ export function save(s: Saved): void {
   }
 }
 
-const HEARD = '9.15/duyulan';
-/** Spikerin duyulan sözleri: sayfa kapansa da hatırlanır, duyulmamış sözler öne geçer. */
-export function loadHeard(): Heard {
-  let set = new Set<string>();
+/** Sırası önemli olan kısa adların defteri; sayfa kapansa da kalır */
+function ledger(key: string, first: () => string[]): { list: string[]; push: (k: string) => void } {
+  let list: string[] = [];
   try {
-    const x: unknown = JSON.parse(localStorage.getItem(HEARD) ?? '[]');
-    if (Array.isArray(x)) set = new Set(x.filter((k): k is string => typeof k === 'string').slice(-2000));
+    const x: unknown = JSON.parse(localStorage.getItem(key) ?? 'null');
+    list = Array.isArray(x) ? x.filter((k): k is string => typeof k === 'string') : first();
   } catch {
     /* defter bozuksa baştan başlar */
   }
-  const keep = () => {
-    try {
-      localStorage.setItem(HEARD, JSON.stringify([...set]));
-    } catch {
-      /* kayıt yapılamıyorsa bu oyunluk hatırlanır */
-    }
-  };
   return {
-    has: (k) => set.has(k),
-    add(k) {
-      set.add(k);
-      keep();
-      return set;
+    list,
+    push(k) {
+      const i = list.indexOf(k);
+      if (i >= 0) list.splice(i, 1);
+      list.push(k);
+      try {
+        localStorage.setItem(key, JSON.stringify(list));
+      } catch {
+        /* kayıt yapılamıyorsa bu oyunluk hatırlanır */
+      }
     },
-    delete: (k) => set.delete(k),
-    [Symbol.iterator]: () => set[Symbol.iterator](),
   };
+}
+
+/** Spikerin duyulan sözleri. worn: eski düzende sürekli yinelenenler; eski oyuncuda duyulmuş sayılıp sona kalır */
+export function loadHeard(worn: readonly string[]): Heard & { readonly size: number } {
+  const { list, push } = ledger('9.15/duyulan2', () => {
+    const old: unknown = JSON.parse(localStorage.getItem('9.15/duyulan') ?? 'null');
+    return Array.isArray(old) ? [...new Set([...old.filter((k): k is string => typeof k === 'string'), ...worn])] : [];
+  });
+  return {
+    get size() {
+      return list.length;
+    },
+    has: (k) => list.includes(k),
+    add: push,
+    [Symbol.iterator]: () => list[Symbol.iterator](),
+  };
+}
+
+/** Görülen gol sevinçleri. worn: eski düzende her açılışta gelenler */
+export function loadAlbum(worn: readonly string[]): Album {
+  const { list, push } = ledger('9.15/sevincler', () => (localStorage.getItem('9.15/duyulan') ? [...worn] : []));
+  return { seen: list, add: push };
 }

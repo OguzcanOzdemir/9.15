@@ -1090,41 +1090,41 @@ export function gatherAt(star: { x: number; z: number; yaw: number }, kind: Part
   return { x: star.x + side * c - back * k, z: star.z - side * k - back * c, side: Math.sign(side) };
 }
 
-/** Hepsi görülmeden hiçbiri yinelenmez (yöre oyunları dışında); yeni tur bir öncekinin sonuncusuyla başlamaz. */
-export class Deck {
-  private left: Party[] = [];
-  private last: Party | null = null;
+/** Sevinçlerin görüldüğü sıra, en yenisi sonda; oyun kapanınca da kalır */
+export interface Album {
+  readonly seen: readonly string[];
+  add(kind: string): void;
+}
 
-  constructor(private readonly random: () => number = Math.random) {}
+/** Sıradaki sevinci seçer: hiç görülmemiş olan öne geçer, görülen de uzun süre geri gelmez. Sayfa yeniden açılınca baştan başlamaz. */
+export class Deck {
+  private at: Party | null = null;
+  private readonly album: Album;
+
+  constructor(private readonly random: () => number = Math.random, album?: Album) {
+    const seen: string[] = [];
+    this.album = album ?? { seen, add: (k) => void seen.push(k) };
+  }
 
   get next(): Party {
-    if (!this.left.length) {
-      const dances = PARTIES.filter((k) => danceOf(k) && !sceneOf(k));
-      // Kısa sevinçler ikişer kez: uzun sahnelerin arasında oyun nefes alır
-      this.left = PARTIES.flatMap((k) => (dances.includes(k) ? [] : danceOf(k) ? [k] : [k, k]));
-      const n = this.left.length;
-      for (let i = this.left.length - 1; i > 0; i--) {
-        const j = Math.floor(this.random() * (i + 1));
-        [this.left[i], this.left[j]] = [this.left[j]!, this.left[i]!];
-      }
-      if (this.left[0] === this.last) this.left.push(this.left.shift()!);
-      // Eşler yan yana düşmesin
-      for (let i = 1; i < n; i++) if (this.left[i] === this.left[i - 1]) {
-        const j = (i + Math.floor(n / 2)) % n;
-        if (j && this.left[j - 1] !== this.left[i] && this.left[j + 1] !== this.left[i]) [this.left[i], this.left[j]] = [this.left[j]!, this.left[i]!];
-      }
-      // Yöre oyunlarının ve sahnelerin her biri turda iki kez oynanır: biri başlarda, biri sonlara doğru, hiç art arda değil
-      for (const half of [0, 1]) {
-        const left = [...dances];
-        for (let i = 0; left.length; i++) this.left.splice(1 + half * n + 2 * i, 0, left.splice(Math.floor(this.random() * left.length), 1)[0]!);
-      }
-    }
-    return this.left[0]!;
+    return (this.at ??= this.pick());
+  }
+
+  private pick(): Party {
+    const { seen } = this.album;
+    // Her dördüncü sevinç kısadır: uzun sahnelerin arasında oyun nefes alır
+    const last = seen.slice(-3);
+    const brief = last.length === 3 && last.every((k) => danceOf(k as Party));
+    const pool = PARTIES.filter((k) => !danceOf(k) === brief);
+    const fresh = pool.filter((k) => !seen.includes(k));
+    // Hepsi görüldüyse en eskilerin arasından seçilir
+    const from = fresh.length ? fresh : pool.sort((a, b) => seen.lastIndexOf(a) - seen.lastIndexOf(b)).slice(0, Math.ceil(pool.length / 3));
+    return from[Math.floor(this.random() * from.length)]!;
   }
 
   /** Sıradaki sevinç ekranda görüldü */
   shown(): void {
-    this.last = this.next;
-    this.left.shift();
+    this.album.add(this.next);
+    this.at = null;
   }
 }
