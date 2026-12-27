@@ -129,5 +129,6 @@ export function loadHeard(): Heard {
       return set;
     },
     delete: (k) => set.delete(k),
+    [Symbol.iterator]: () => set[Symbol.iterator](),
   };
 }

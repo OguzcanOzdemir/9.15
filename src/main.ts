@@ -232,6 +232,8 @@ async function boot(): Promise<void> {
       locker.refresh();
     },
     play: (t, rival, total) => {
+      // Çağrı soyunma odasındayken kabul edilmiş olabilir
+      if (locker.active) locker.close();
       renew();
       bonusXp = 0;
       sound.unlock();
@@ -376,9 +378,19 @@ async function boot(): Promise<void> {
   };
   addEventListener('resize', resize);
   world.resize();
+  /** Kareler kendiliğinden akmaz: ekran kartı düştü ya da test zamanı elle ilerletiyor */
+  let halted = false;
   $('stage').addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
-    location.reload();
+    // Ekran kartı sürekli düşüyorsa sayfa sonsuza dek yenilenip durmasın
+    const again = performance.now() < 15000 && (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload';
+    if (again) {
+      halted = true;
+      $('load').classList.remove('done');
+      return fail('Telefonun görüntüsü durdu. Öteki uygulamaları kapatıp sayfayı yenile.');
+    }
+    if (!document.hidden) return location.reload();
+    document.addEventListener('visibilitychange', () => location.reload(), { once: true });
   });
 
   let clock = 0;
@@ -462,9 +474,8 @@ async function boot(): Promise<void> {
   }
 
   let last = performance.now();
-  let manual = false;
   const loop = (now: number) => {
-    if (manual) return;
+    if (halted) return;
     // rAF zamanı performance.now()'dan önce olabilir; eksi süre kamerayı kaçırır
     const ms = Math.max(0, now - last);
     last = now;
@@ -485,7 +496,7 @@ async function boot(): Promise<void> {
         game, world, stage, saved, spiker, sound, online, opening: () => opening,
         /** Testler için: zamanı elle ilerletir */
         advance(seconds: number, render = true) {
-          manual = true;
+          halted = true;
           for (let t = 0; t < seconds; t += 1 / 60) step(1 / 60);
           if (render) stage.render();
         },

@@ -332,7 +332,11 @@ export class OnlineUi {
     this.waiting(b);
     try {
       if (CAGED.test(navigator.userAgent)) throw new OnlineError('tarayici');
-      sessionStorage.setItem(BACK, this.back);
+      try {
+        sessionStorage.setItem(BACK, this.back);
+      } catch {
+        /* kayıt kapalıysa dönüşte ana ekran açılır */
+      }
       await this.online.signIn(b.dataset.provider as Provider, location.origin + location.pathname);
     } catch (e) {
       this.waiting(null);
@@ -342,8 +346,13 @@ export class OnlineUi {
 
   /** Giriş sayfasından dönüş; code yoksa oyuncu vazgeçmiştir. Sonunda kaldığı yerden sürer. */
   async signedIn(code: string | null): Promise<void> {
-    const back = sessionStorage.getItem(BACK) ?? '';
-    sessionStorage.removeItem(BACK);
+    let back = '';
+    try {
+      back = sessionStorage.getItem(BACK) ?? '';
+      sessionStorage.removeItem(BACK);
+    } catch {
+      /* kayıt kapalıysa ana ekranda kalır */
+    }
     const resume = () => {
       if (back === 'duello') this.openDuels();
       else if (back === 'tablo') this.openBoard();
@@ -817,13 +826,15 @@ export class OnlineUi {
     line.textContent = duel ? 'Sonuç yükleniyor' : 'Sıran hesaplanıyor';
     try {
       const f = await this.online.finish(shotsOf(game));
+      // Geciken yanıt, bu arada başlayan yeni oyuna yazılmaz
+      if (ended !== this.ended) return;
       if (duel) {
         // Rakibin durumunu follow yazar; rakip daha başlamadıysa bu yazı kalır
         this.posted = f;
         if (line.textContent === 'Sonuç yükleniyor') line.textContent = this.rival ? `${nick(this.rival)} bekleniyor` : 'Arkadaşın linki açıp oynayınca sonucu Düello penceresinde görürsün.';
         return;
       }
-      if (ended !== this.ended || !f.rank) return;
+      if (!f.rank) return;
       const where = game.mode === 'gunluk' ? 'Bugünün maçında' : 'Bu hafta';
       const tell = () => {
         line.textContent = this.saved.name ? `${where} ${f.rank}. sıradasın` : `${where} ${f.rank}. sıraya girdin, adın eksik`;

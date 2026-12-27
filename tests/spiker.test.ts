@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { Game, ShotResult } from '../src/core/game';
 import type { Voice } from '../src/core/audio';
 import type { BonusId } from '../src/core/scoring';
-import { Bag, CAST, LINES, resultCue, setupCue, Spiker, type Cue } from '../src/core/spiker';
+import { Bag, CAST, keyOf, LINES, REST, resultCue, setupCue, Spiker, type Cue } from '../src/core/spiker';
 import { danceOf, PARTIES } from '../src/actors/party';
 import { makeSetup, type Setup } from '../src/physics/setup';
 import type { Outcome } from '../src/physics/simulate';
@@ -50,29 +50,38 @@ describe('spikerin sözleri', () => {
     expect(setupCue(game({ index: 0 }))).toBe('basla');
     expect(setupCue(game({ index: 0, mode: 'sure' }))).toBe('basla_sure');
     const calm = all((r) => setupCue(game(), r));
-    expect(calm).toEqual(new Set([null, 'baraj', 'hazir', 'memleket']));
+    expect(calm).toEqual(new Set([null, 'baraj', 'hazir', 'laf', 'memleket']));
     expect(all((r) => setupCue(game({ setup: setup({ twist: 'wind' }) }), r)).has('ruzgar')).toBe(true);
     expect(all((r) => setupCue(game({ lives: 1 }), r)).has('son_can')).toBe(true);
     expect(all((r) => setupCue(game({ mode: 'gunluk', lives: 1 }), r)).has('son_can')).toBe(false);
   });
 
-  it('hepsi söylenmeden hiçbir söz yinelenmez', () => {
+  it('duyulan söz araya yeterince sohbet girmeden yinelenmez, taze söz bitince susulur', () => {
     const bag = new Bag();
-    let last: readonly string[] = [];
-    for (let round = 0; round < 5; round++) {
-      const heard = LINES.gol.map(() => bag.draw('gol'));
-      expect(new Set(heard).size).toBe(LINES.gol.length);
-      expect(heard[0]).not.toBe(last);
-      last = heard.at(-1)!;
-    }
+    const next = () => {
+      const t = bag.draw(['gol']);
+      if (t) bag.hear(t);
+      return t;
+    };
+    const heard = LINES.gol.map(next);
+    expect(new Set(heard).size).toBe(LINES.gol.length);
+    expect(next()).toBe(null);
+    for (const t of [...LINES.laf, ...LINES.basla, ...LINES.bitti].slice(0, REST - LINES.gol.length + 1)) bag.hear(t);
+    // Defterde en geride kalan ilk söz geri gelir
+    expect(next()).toBe(heard[0]);
   });
 
-  it('önceki oyunda duyulanlar sona kalır', () => {
-    const heard = new Set<string>();
-    const first = new Bag(Math.random, heard);
-    const old = Array.from({ length: 20 }, () => first.draw('gol'));
-    const next = new Bag(Math.random, heard);
-    for (let i = 0; i < LINES.gol.length - 20; i++) expect(old).not.toContain(next.draw('gol'));
+  it('özel sözler tükenince genel havuza geçer', () => {
+    const bag = new Bag();
+    for (const t of LINES.hedef) bag.hear(t);
+    expect(LINES.gol).toContain(bag.draw(['hedef', 'gol']));
+  });
+
+  it('önceki oyunlarda duyulanlar en sona kalır', () => {
+    const heard = new Set(LINES.gol.slice(3).map(keyOf));
+    for (const t of [...LINES.laf, ...LINES.basla, ...LINES.bitti]) heard.add(keyOf(t));
+    const bag = new Bag(Math.random, heard);
+    for (let i = 0; i < 20; i++) expect(LINES.gol.slice(0, 3)).toContain(bag.draw(['gol']));
   });
 
   it('her cümlenin sahibi bellidir, kimse kendi lafına cevap vermez', () => {
@@ -102,13 +111,13 @@ describe('spikerin sözleri', () => {
 });
 
 describe('spikerin sırası', () => {
-  const make = (on = true, luck = 0.5) => {
+  const make = (on = true, luck: number | (() => number) = 0.5) => {
     const said: (readonly string[])[] = [];
     const seen: (string | null)[] = [];
     /** Sözlerin süresi ve yarıda kapatılan sohbetlerde söylenmesine izin verilen söz sayısı */
     const sec = { now: 0.6 };
     const kept: number[] = [];
-    const s = new Spiker({ speak: (t) => void said.push(t), time: () => sec.now, keep: (n) => kept.push(n), hush: () => kept.push(0), voice: () => voice.now }, (t) => seen.push(t), on, () => luck);
+    const s = new Spiker({ speak: (t) => void said.push(t), time: () => sec.now, keep: (n) => kept.push(n), hush: () => kept.push(0), voice: () => voice.now }, (t) => seen.push(t), on, typeof luck === 'number' ? () => luck : luck);
     /** Ses kapalıyken altyazı süresiyle yürür */
     const voice: { now: Voice } = { now: 'kapali' };
     const run = (sec: number, waiting = false) => {
@@ -118,7 +127,7 @@ describe('spikerin sırası', () => {
   };
 
   it('güzel golde önce bağırır, sonra şakasını yapar, altyazı ikisini izler', () => {
-    const { s, said, seen, run } = make();
+    const { s, said, seen, run } = make(true, 0.1);
     s.result(shot('goal', { top: true }), game({ streak: 1 }), false);
     expect(LINES.nida).toContainEqual([said[0]![0]]);
     expect(LINES.doksan).toContainEqual(said[0]!.slice(1));
@@ -129,7 +138,7 @@ describe('spikerin sırası', () => {
   it('sıradaki sonuca sığmayacak sohbete hiç başlamaz, tempoyu oyuncudan öğrenir', () => {
     const { s, said, run, sec } = make(true, 0.4);
     const play = (aim: number) => {
-      for (let i = 0; i < 40; i++) {
+      for (let i = 0; i < 12; i++) {
         s.setup(game({ setup: setup({ twist: 'wind' }) }));
         run(aim);
         s.result(shot('wall'), game(), false);
@@ -141,7 +150,7 @@ describe('spikerin sırası', () => {
     expect(play(6).some((t) => t.length > 1)).toBe(true);
     play(1);
     const fast = play(1);
-    expect(fast.length).toBeGreaterThan(20);
+    expect(fast.length).toBeGreaterThan(6);
     for (const t of fast) expect(t.length).toBe(1);
   });
 
@@ -166,7 +175,7 @@ describe('spikerin sırası', () => {
       run(8);
     }
     expect(said.length).toBe(6);
-    for (const t of said) expect(LINES[dance]).toContainEqual(t.slice(1));
+    for (const t of said) expect(LINES[dance]).toContainEqual(t);
   });
 
   it("Kırşehir'in Gülleri ve kolbastıda yalnızca spiker konuşur", () => {
@@ -187,7 +196,7 @@ describe('spikerin sırası', () => {
       run(8);
     }
     const gol = LINES.gol.map((t) => t.join('|'));
-    expect(said.filter((t) => gol.includes(t.slice(1).join('|'))).length).toBe(3);
+    expect(said.filter((t) => gol.includes(t.join('|'))).length).toBe(3);
   });
 
   it('sahnenin sözünden önce arada bir sıradan bir gol sözü de söyler', () => {
@@ -198,14 +207,27 @@ describe('spikerin sırası', () => {
     expect(LINES.halay).toContainEqual(said[0]!.slice(1));
   });
 
-  it('atış öncesinde aynı sözü art arda söylemez', () => {
-    const { s, said, run } = make();
-    for (let i = 0; i < 60; i++) {
-      s.setup(game({ setup: setup({ twist: 'wind' }) }));
-      run(8);
+  it('uzun oyunda bile hiçbir cümle yinelenmez', () => {
+    const { s, said, run } = make(true, Math.random);
+    for (let i = 0; i < 80; i++) {
+      s.setup(game({ index: i, setup: setup({ twist: 'wind' }) }));
+      run(4);
+      s.result(shot(i % 4 ? 'goal' : 'wall', { bonus: i % 2 ? ['hedef'] : [] }), game(), false);
+      run(4);
     }
-    expect(said.length).toBeGreaterThan(5);
-    said.forEach((t, i) => expect(said.slice(Math.max(0, i - 4), i)).not.toContainEqual(t));
+    const all = said.flat();
+    expect(all.length).toBeGreaterThan(60);
+    expect(new Set(all).size).toBe(all.length);
+  });
+
+  it('sırası gelmeden bayatlayan söz duyulmuş sayılmaz', () => {
+    const heard = new Set<string>();
+    const s = new Spiker({ speak: () => {}, time: () => 5, keep: () => {}, hush: () => {}, voice: () => 0 }, () => {}, true, () => 0, heard);
+    s.result(shot('goal'), game(), false, 'guller');
+    const n = heard.size;
+    s.result(shot('wall'), game(), false);
+    for (let i = 0; i < 180; i++) s.update(1 / 60, false);
+    expect(heard.size).toBe(n);
   });
 
   it('kaçana çoğu zaman takılır, her seferinde değil', () => {

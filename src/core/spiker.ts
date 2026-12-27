@@ -37,8 +37,10 @@ const GREAT: readonly Cue[] = ['rekor', 'can', 'alt', 'direk_gol', 'doksan'];
 /** Sahneli golde spikerin, sahnenin sözünden önce sıradan bir gol sözü de söyleme olasılığı ve o sözün en uzunu, s */
 const EXTRA = 0.45;
 const SHORT = 3.4;
-/** Atış öncesinde son bu kadar sohbet yinelenmez; tek sözlük durumda susulur */
-const FRESH = 4;
+/** Duyulan söz, araya en az bu kadar başka sohbet girmeden yinelenmez: on oyundan uzun sürer */
+export const REST = 150;
+/** Konuşulan golde şakadan önce haykırma olasılığı; her golde olunca hep aynı şey duyuluyordu */
+const CALL = 0.3;
 /** Kaçan atışa laf atma olasılığı */
 const TEASE = 0.7;
 const NARROW = (15 * Math.PI) / 180;
@@ -55,7 +57,7 @@ export function setupCue(g: Pick<Game, 'mode' | 'index' | 'lives' | 'streak' | '
   if (g.mode === 'sonsuz' && g.lives === 1 && rnd() < 0.6) return 'son_can';
   if (twist && rnd() < (quick ? 0.25 : 0.5)) return twist;
   if (rnd() > (quick ? 0.1 : 0.3)) return null;
-  const pool: Cue[] = ['baraj', 'baraj', 'hazir', 'hazir', 'hazir', 'memleket'];
+  const pool: Cue[] = ['baraj', 'baraj', 'hazir', 'laf', 'laf', 'laf', 'memleket'];
   if (s.distance < 20) pool.push('yakin', 'yakin');
   if (s.distance > 24) pool.push('uzak', 'uzak');
   if (s.view < NARROW) pool.push('aci', 'aci');
@@ -100,8 +102,8 @@ export function resultCue(r: ShotResult, g: Pick<Game, 'streak' | 'results'>, re
   return o === 'over' ? 'ustten' : 'yandan';
 }
 
-/** Duyulan sözlerin defteri; oyun kapanınca da kalır */
-export type Heard = Pick<Set<string>, 'has' | 'add' | 'delete'>;
+/** Duyulan sözlerin defteri, en son duyulan sonda; oyun kapanınca da kalır */
+export type Heard = Pick<Set<string>, 'has' | 'add' | 'delete'> & Iterable<string>;
 /** Sözün kısa adı */
 export const keyOf = (t: Talk): string => {
   let h = 5381;
@@ -109,33 +111,37 @@ export const keyOf = (t: Talk): string => {
   return h.toString(36);
 };
 
-/** Her durumun sözleri karışık gelir, hepsi söylenmeden hiçbiri yinelenmez. */
+/** Sözleri seçer: hiç duyulmamış olan öne geçer, duyulan söz araya REST sohbet girmeden yinelenmez. */
 export class Bag {
-  private left = new Map<Cue, Talk[]>();
-  private last = new Map<Cue, Talk>();
-  /** heard: önceki oyunlarda duyulanlar; duyulmamış sözler öne geçer */
+  /** heard: önceki oyunlarda duyulanlar */
   constructor(private readonly rnd: Rnd = Math.random, private readonly heard: Heard = new Set()) {}
 
-  draw(cue: Cue): Talk;
-  /** fits: şu an söylenebilecek sözler; hiçbiri uymuyorsa null */
-  draw(cue: Cue, fits: (t: Talk) => boolean): Talk | null;
-  draw(cue: Cue, fits: (t: Talk) => boolean = () => true): Talk | null {
-    const left = this.left.get(cue) ?? [];
-    this.left.set(cue, left);
-    if (!left.some(fits)) {
-      const all = LINES[cue].filter(fits);
-      const fresh = all.filter((t) => !this.heard.has(keyOf(t)));
-      if (!fresh.length) for (const t of all) this.heard.delete(keyOf(t));
-      left.push(...(fresh.length ? fresh : all));
-    }
-    const able = left.filter(fits);
-    if (!able.length) return null;
-    // Torba yeni dolduysa az önce söylenen söz hemen geri gelmez
-    const talk = one(able.length > 1 ? able.filter((x) => x !== this.last.get(cue)) : able, this.rnd);
-    left.splice(left.indexOf(talk), 1);
-    this.last.set(cue, talk);
-    this.heard.add(keyOf(talk));
-    return talk;
+  /** cues: sırayla bakılan durumlar, ilkinde duyulmamış söz yoksa ötekine geçilir; fits: şu an söylenebilecek sözler. Hiçbiri taze değilse null */
+  draw(cues: readonly Cue[], fits: (t: Talk) => boolean = () => true): Talk | null {
+    const order = [...this.heard];
+    const recent = new Set(order.slice(-REST));
+    const find = (ok: (key: string) => boolean): Talk | null => {
+      for (const cue of cues) {
+        const able = LINES[cue].filter((t) => fits(t) && ok(keyOf(t)));
+        if (able.length) return one(able, this.rnd);
+      }
+      return null;
+    };
+    return find((k) => !this.heard.has(k)) ?? find((k) => !recent.has(k));
+  }
+
+  /** Mutlaka söylenecek durumun en uzun süredir duyulmayan sözü */
+  must(cue: Cue): Talk {
+    const order = [...this.heard];
+    const at = (t: Talk) => order.indexOf(keyOf(t));
+    const old = Math.min(...LINES[cue].map(at));
+    return one(LINES[cue].filter((t) => at(t) === old), this.rnd);
+  }
+
+  /** Söylenen söz defterin sonuna geçer; seçilip de sırası gelmeyen söz duyulmamış kalır */
+  hear(t: Talk): void {
+    this.heard.delete(keyOf(t));
+    this.heard.add(keyOf(t));
   }
 }
 
@@ -159,21 +165,19 @@ export class Spiker {
   /** O sözün başlamasından beri, s */
   private since = 0;
   /** Süren cümlenin bitmesini bekleyen söz */
-  private held: { talk: Talk; left: number } | null = null;
+  private held: { talks: Talk[]; left: number } | null = null;
   private pace = { ...PACE };
   /** Son düdükten ya da sonuçtan beri, s */
   private clock = 0;
   private after: 'aim' | 'goal' | 'miss' = 'aim';
-  private next: { cue: Cue; at: number; until: number; room: number } | null = null;
+  private next: { cues: readonly Cue[]; at: number; until: number; room: number } | null = null;
   private idle = 0;
   private nags = 0;
-  /** Atış öncesinde söylenen son sohbetler */
-  private recent: Talk[] = [];
   /** Son konuşulan golden beri sessiz geçilen goller */
   private quiet = 0;
 
   constructor(private readonly mouth: Mouth, private readonly show: (text: string | null) => void, public on: boolean, private readonly rnd: Rnd = Math.random, heard?: Heard) {
-    this.bag = new Bag(Math.random, heard);
+    this.bag = new Bag(rnd, heard);
   }
 
   get talking(): boolean {
@@ -184,8 +188,9 @@ export class Spiker {
     if (this.after !== 'aim') this.learn('aim');
     this.clock = 0;
     this.idle = this.nags = 0;
-    const cue = setupCue(g);
-    this.next = cue && { cue, at: ENTER, until: GIVE_UP, room: this.pace.aim + (cue === 'basla' ? SETTLE : 0) };
+    const cue = setupCue(g, this.rnd);
+    const cues: readonly Cue[] = cue === 'basla' ? ['basla'] : cue === 'basla_sure' ? ['basla_sure', 'basla'] : cue ? [cue, 'hazir', 'laf'] : [];
+    this.next = cue && { cues, at: ENTER, until: GIVE_UP, room: this.pace.aim + (cue === 'basla' ? SETTLE : 0) };
   }
 
   /** dance: golcü ve takımı bir yöre oyununa kalkacak; bunu her seferinde söyler, açılışı hep spiker yapar */
@@ -195,18 +200,18 @@ export class Spiker {
     this.learn(goal ? 'goal' : 'miss');
     if (!this.on) return;
     this.wrap();
+    const cue = resultCue(r, g, record, this.rnd);
     if (dance) {
       // Sessiz geçen gollerin sayısı burada sıfırlanmaz: yoksa sahneler sıklaşınca gol sözlerine hiç sıra gelmez
-      const cue = resultCue(r, g, record);
-      const extra = this.rnd() < EXTRA ? this.bag.draw(cue, (t) => t.length === 1 && t[0]![0] === 'S' && this.length(t) <= SHORT) : null;
-      return this.enter([...(extra ?? one(LINES.nida.filter(([t]) => t![0] === 'S'), this.rnd)), ...this.bag.draw(dance)], Infinity);
+      const extra = this.rnd() < EXTRA ? this.bag.draw([cue, 'gol'], (t) => t.length === 1 && t[0]![0] === 'S' && this.length(t) <= SHORT) : null;
+      return this.enter([extra, this.bag.must(dance)], Infinity);
     }
-    const cue = resultCue(r, g, record);
     // Bir sonraki sonuca kadar olan süre
     const room = this.pace[this.after] + this.pace.aim;
     if (!goal) {
-      if (this.rnd() < TEASE) this.enter(this.bag.draw(cue, this.fits(room)));
-      return;
+      if (this.rnd() >= TEASE) return;
+      const o = r.flight.outcome;
+      return this.enter([this.bag.draw([cue, 'kacti', ...(o === 'saved' || o === 'post' ? [] : ['rezil' as const]), 'laf'], this.fits(room))]);
     }
     // Her gole konuşmaz: güzel golü kaçırmaz, sıradanlarda arada bir söze girer
     if (!GREAT.includes(cue) && this.quiet < (cue === 'hedef' ? 1 : QUIET - 1)) {
@@ -215,10 +220,9 @@ export class Spiker {
     }
     this.quiet = 0;
     // Süreye karşı oyunda nida ile şaka birlikte sığmaz
-    const wait = GREAT.includes(cue) ? Infinity : STALE;
-    const nida = this.bag.draw('nida');
-    const joke = g.mode === 'sure' ? this.rnd() >= 0.35 && this.bag.draw(cue, this.fits(room)) : this.bag.draw(cue, this.fits(room - this.length(nida)));
-    this.enter(!joke ? nida : g.mode === 'sure' ? joke : [...nida, ...joke], wait);
+    const nida = g.mode !== 'sure' && this.rnd() < CALL ? this.bag.draw(['nida']) : null;
+    const joke = this.bag.draw([cue, 'gol', 'laf'], this.fits(room - this.length(nida ?? [])));
+    this.enter([nida, joke], GREAT.includes(cue) ? Infinity : STALE);
   }
 
   /** Biten bekleyişi tempoya işler, yenisini başlatır. Uzun dalmalar tempoyu bozmaz. */
@@ -256,18 +260,18 @@ export class Spiker {
   }
 
   /** Süren cümle varsa bitmesini bekleyip söze girer; en çok wait saniye */
-  private enter(talk: Talk | null, wait = STALE): void {
-    if (!talk) return;
-    if (this.talking) this.held = { talk, left: wait };
-    else this.say(talk);
+  private enter(found: (Talk | null)[], wait = STALE): void {
+    const talks = found.filter((t) => t !== null);
+    if (!talks.length) return;
+    if (this.talking) this.held = { talks, left: wait };
+    else this.say(...talks);
   }
 
   /** Son sözün bitmesini bekler, sonra kapanışı yapar. */
   over(record: boolean): void {
-    this.recent = [];
     this.after = 'aim';
     // Kapanışın acelesi yok, her söz sığar
-    this.next = { cue: record ? 'rekor' : 'bitti', at: BREATH, until: 12, room: Infinity };
+    this.next = { cues: record ? ['rekor', 'bitti'] : ['bitti'], at: BREATH, until: 12, room: Infinity };
   }
 
   stop(): void {
@@ -284,7 +288,7 @@ export class Spiker {
     if (!this.on) return;
     const h = this.held;
     if (h) {
-      if (!this.talking) this.say(h.talk);
+      if (!this.talking) this.say(...h.talks);
       else if ((h.left -= dt) < 0) this.held = null;
     }
     const n = this.next;
@@ -295,22 +299,22 @@ export class Spiker {
       else if (n.at <= 0 && !this.talking) {
         this.next = null;
         // Sonuca dek sığanı söyler
-        const talk = this.bag.draw(n.cue, this.fits(n.room - this.clock));
-        if (talk && !this.recent.includes(talk)) {
-          this.recent = [talk, ...this.recent].slice(0, FRESH);
-          this.say(talk);
-        }
+        const talk = this.bag.draw(n.cues, this.fits(n.room - this.clock));
+        if (talk) this.say(talk);
       }
     }
     this.idle = waiting && !this.talking ? this.idle + dt : 0;
     if (this.idle > IDLE * (1 + this.nags)) {
       this.nags++;
-      this.say(this.bag.draw('bekle'));
+      const talk = this.bag.draw(['bekle', 'laf']);
+      if (talk) this.say(talk);
     }
   }
 
-  private say(texts: Talk): void {
+  private say(...talks: Talk[]): void {
     if (!this.on) return;
+    for (const t of talks) this.bag.hear(t);
+    const texts = talks.flat();
     this.mouth.speak(texts);
     this.held = null;
     this.queue = texts.map((text) => ({ text, time: this.mouth.time(text) }));

@@ -98,6 +98,7 @@ export class Hud {
     this.rival = rival;
     this.note = '';
     this.shownTotal = 0;
+    $('total').textContent = '0';
     this.second = -1;
     this.best = best;
     this.passed = false;
@@ -242,7 +243,7 @@ export class Hud {
       const d = game.total - this.shownTotal;
       this.shownTotal = d < 3 ? game.total : this.shownTotal + Math.ceil(d * (1 - Math.exp(-dt * 7)));
       $('total').textContent = int(this.shownTotal);
-    } else if (game.total === 0) $('total').textContent = '0';
+    }
     document.body.toggleAttribute('data-draw', game.phase === 'aim' && !!game.strike);
     document.body.toggleAttribute('data-drama', game.dramatic);
     document.body.toggleAttribute('data-party', game.party);

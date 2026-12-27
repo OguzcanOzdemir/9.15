@@ -54,7 +54,8 @@ export function bindControls(game: Game, world: World, on: ControlHooks): (dt: n
     if (e.type === 'pointerup') draw.raw.push(point(e));
     const s = e.type === 'pointerup' ? read(e.timeStamp) : null;
     draw = null;
-    if (!s || !game.shoot(s)) game.draw(null);
+    // Çizerken oyun duraklatıldıysa parmağın kalkması vuruş değildir
+    if (!s || on.blocked() || !game.shoot(s)) game.draw(null);
   };
   canvas.addEventListener('pointerup', end);
   canvas.addEventListener('pointercancel', end);
