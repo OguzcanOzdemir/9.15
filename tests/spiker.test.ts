@@ -3,6 +3,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Game, ShotResult } from '../src/core/game';
+import type { Voice } from '../src/core/audio';
 import type { BonusId } from '../src/core/scoring';
 import { Bag, LINES, resultCue, setupCue, Spiker, type Cue } from '../src/core/spiker';
 import { makeSetup, type Setup } from '../src/physics/setup';
@@ -84,12 +85,13 @@ describe('spikerin sırası', () => {
   const make = (on = true, luck = 0.5) => {
     const said: string[][] = [];
     const seen: (string | null)[] = [];
-    const late = { on: false };
-    const s = new Spiker({ speak: (t) => (said.push(t), t.map(() => 2)), hush: () => {}, speaking: () => late.on }, (t) => seen.push(t), on, () => luck);
+    const s = new Spiker({ speak: (t) => (said.push(t), t.map(() => 2)), hush: () => {}, voice: () => voice.now }, (t) => seen.push(t), on, () => luck);
+    /** Ses kapalıyken altyazı süresiyle yürür */
+    const voice: { now: Voice } = { now: 'kapali' };
     const run = (sec: number, waiting = false) => {
       for (let t = 0; t < sec; t += 1 / 60) s.update(1 / 60, waiting);
     };
-    return { s, said, seen, run, late };
+    return { s, said, seen, run, voice };
   };
 
   it('güzel golde önce bağırır, sonra şakasını yapar, altyazı ikisini izler', () => {
@@ -136,20 +138,44 @@ describe('spikerin sırası', () => {
   });
 
   it('son atışın sözü bitmeden kapanışa geçmez, ses geç başlasa da', () => {
-    const { s, said, seen, run, late } = make();
+    const { s, said, seen, run, voice } = make();
+    voice.now = 'yolda';
     s.result(shot('wall'), game(), false);
-    late.on = true;
     run(1);
+    expect(seen).toEqual([]);
+    voice.now = 0;
     s.over(false);
     run(3);
     // Yazılı süresi doldu ama sesi sürüyor
     expect(said.length).toBe(1);
     expect(seen).toEqual([said[0]![0]]);
-    late.on = false;
+    voice.now = 'bitti';
     run(0.2);
     expect(said.length).toBe(1);
+    expect(seen.at(-1)).toBe(null);
     run(0.3);
     expect(LINES.bitti).toContain(said[1]![0]);
+  });
+
+  it('altyazı sesi izler: ses gelmezse yazı da çıkmaz, yarıda kesilirse kalkar', () => {
+    const { s, said, seen, run, voice } = make();
+    const goal = () => s.result(shot('goal', { top: true }), game({ streak: 1 }), false);
+    voice.now = 'yolda';
+    goal();
+    run(1);
+    voice.now = 'bitti';
+    run(0.1);
+    expect(seen).toEqual([]);
+    expect(s.talking).toBe(false);
+    voice.now = 0;
+    goal();
+    run(5);
+    expect(seen).toEqual([said[1]![0]]);
+    voice.now = 1;
+    run(0.1);
+    voice.now = 'bitti';
+    run(0.1);
+    expect(seen).toEqual([said[1]![0], said[1]![1], null]);
   });
 
   it('oyalanan oyuncuya takılır, vuran oyuncuyu rahat bırakır', () => {

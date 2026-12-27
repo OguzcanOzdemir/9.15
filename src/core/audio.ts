@@ -5,6 +5,26 @@ type Clip = [number, number, number];
 
 /** Spikerin ses düzeyi */
 const BOOTH = 1.1;
+/** Sesi bu kadar geciken sözden vazgeçilir, ms */
+const LATE = 2500;
+/** Bu kadar yoklamada sessiz bulunan motor bozuktur */
+const DEAD = 3;
+
+/** Söylenen cümlenin sırası ya da: ses yolda, söz bitti, ses kapalı */
+export type Voice = number | 'yolda' | 'bitti' | 'kapali';
+
+interface Line {
+  texts: string[];
+  muted: boolean;
+  /** Sözün istendiği ve çalmaya başladığı an, ms */
+  asked: number;
+  since: number;
+  /** Çözülüyor */
+  busy: boolean;
+  /** Cümlelerin başlangıcı ve sonuncunun bitişi, ses saatiyle; çalmadıysa null */
+  marks: number[] | null;
+  end: number;
+}
 
 /** Oyunun sesleri çalışma anında üretilir; yalnızca spikerin sözleri kayıttan gelir. */
 export class Sound {
@@ -23,8 +43,7 @@ export class Sound {
   private speech: AudioBufferSourceNode[] = [];
   /** Çözülürken kesilen söz çalmasın diye her konuşma numaralanır */
   private turn = 0;
-  /** Çalan sözün biteceği an, ses saatiyle */
-  private until = 0;
+  private line: Line | null = null;
   private beat = 0;
   private step = 0;
   /** Ses motorunun çıkışını dinler: tribün hiç susmadığı için sessizlik arızadır */
@@ -36,8 +55,6 @@ export class Sound {
   private checked = 0;
   private lastTime = 0;
   private quiet = 0;
-  /** Sözün çözülmeye başladığı an, ms */
-  private asked = 0;
   constructor(public muted: boolean) {}
 
   /**
@@ -52,7 +69,7 @@ export class Sound {
       const stuck = c.state !== 'running' && age > 1000;
       // Parmak ekrana değerken iPhone sesi açtırmaz, kalkarken açtırır
       const may = typeof navigator === 'undefined' || navigator.userActivation?.isActive !== false;
-      if (may && age > 1000 && (fresh || stuck || (this.worn && !this.speaking()))) this.drop();
+      if (may && age > 1000 && (fresh || stuck || (this.worn && (this.quiet >= DEAD || !this.line?.marks)))) this.drop();
       else {
         if (c.state !== 'running') c.resume().catch(() => {});
         return;
@@ -64,7 +81,10 @@ export class Sound {
   /** Bozulan motoru bırakır */
   private drop(): void {
     const old = this.ctx!;
+    const { line } = this;
     this.hush();
+    // Daha başlamamış söz yeni motorda çalar
+    if (line && !line.marks) this.line = { ...line, busy: false };
     old.onstatechange = null;
     this.master.disconnect();
     this.booth.disconnect();
@@ -87,7 +107,7 @@ export class Sound {
     const silent = !this.muted && !this.heard.some((x) => Math.abs(x) > 1e-7);
     this.quiet = silent || c.currentTime === this.lastTime ? this.quiet + 1 : 0;
     this.lastTime = c.currentTime;
-    if (this.quiet >= 3) this.worn = true;
+    if (this.quiet >= DEAD) this.worn = true;
   }
 
   private build(): void {
@@ -100,7 +120,7 @@ export class Sound {
     const again = this.born > 0;
     this.born = performance.now();
     this.worn = false;
-    this.quiet = this.beat = this.until = 0;
+    this.quiet = this.beat = 0;
     c.onstatechange = () => {
       if ((c.state as string) === 'interrupted') this.worn = true;
     };
@@ -170,6 +190,8 @@ export class Sound {
 
   setMuted(m: boolean): void {
     this.muted = m;
+    // Sesi kapalıyken başlayan söz ses açılınca yazı olarak sürmez
+    if (!m && this.line?.muted) this.hush();
     if (!this.ctx) return;
     this.master.gain.setTargetAtTime(m ? 0 : 0.8, this.ctx.currentTime, 0.05);
     this.booth.gain.setTargetAtTime(m ? 0 : BOOTH, this.ctx.currentTime, 0.05);
@@ -182,60 +204,91 @@ export class Sound {
     (hidden ? this.ctx.suspend() : this.ctx.resume()).catch(() => {});
   }
 
-  /** Spikerin kayıtlarını indirir. Gelene kadar yalnızca altyazı görünür. */
+  /** Spikerin kayıtlarını indirir; bağlantı koparsa yeniden dener. */
   async loadSpeech(url: string): Promise<void> {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`${url}: ${res.status}`);
-    const data = await res.arrayBuffer();
-    const n = new DataView(data).getUint32(0, true);
-    this.pack = { clips: JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, n))) as Record<string, Clip>, data, from: 4 + n };
+    for (const wait of [1, 4, 15, 40, 0]) {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`${url}: ${res.status}`);
+        const data = await res.arrayBuffer();
+        const n = new DataView(data).getUint32(0, true);
+        this.pack = { clips: JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, n))) as Record<string, Clip>, data, from: 4 + n };
+        return;
+      } catch (e) {
+        if (!wait) throw e;
+        await new Promise((r) => setTimeout(r, wait * 1000));
+      }
+    }
   }
 
-  /** Sözleri art arda söyler, öncekini keser. Dönen süreler ses kapalıyken de altyazıyı yürütür. */
+  /** Sözleri art arda söyler, öncekini keser. Dönen süreler ses kapalıyken altyazıyı yürütür. */
   speak(texts: string[]): number[] {
     this.hush();
-    const clips = texts.map((t) => this.pack?.clips[t]);
-    const times = texts.map((t, i) => clips[i]?.[2] ?? 1 + t.length * 0.05);
-    const c = this.ctx;
-    const { pack, turn } = this;
-    if (c?.state === 'running' && !this.muted && pack) {
-      // Çözülene kadar bitişi bilinmez
-      this.until = Infinity;
-      this.asked = performance.now();
-      void Promise.all(clips.map((x) => (x ? c.decodeAudioData(pack.data.slice(pack.from + x[0], pack.from + x[0] + x[1])) : null))).then((bufs) => {
-        if (turn !== this.turn) return;
-        let at = c.currentTime + 0.01;
-        for (const [i, b] of bufs.entries()) {
-          if (b) {
-            const s = c.createBufferSource();
-            s.buffer = b;
-            s.connect(this.booth);
-            s.start(at);
-            this.speech.push(s);
-          }
-          at += Math.max(times[i]!, b?.duration ?? 0);
-        }
-        this.until = at;
-        this.duck.gain.setTargetAtTime(0.35, c.currentTime, 0.06);
-        this.duck.gain.setTargetAtTime(1, at, 0.25);
-      }).catch((e) => {
-        if (turn === this.turn) this.until = 0;
-        console.error(e);
-      });
-    }
-    return times;
+    this.line = { texts, muted: this.muted, asked: performance.now(), busy: false, marks: null, end: 0, since: 0 };
+    this.begin(this.line);
+    return texts.map((t) => this.pack?.clips[t]?.[2] ?? 1 + t.length * 0.05);
   }
 
-  /** Söz hâlâ hoparlörde mi. Telefon sesi geç çözer; süresi dolan söz bitmiş sayılmaz. */
-  speaking(): boolean {
-    // Kesilen motorda çözme hiç bitmeyebilir; o söz beklenmez
-    if (this.until === Infinity && performance.now() - this.asked > 4000) this.until = 0;
-    return this.ctx?.state === 'running' && this.ctx.currentTime < this.until;
+  /** Motor ve kayıtlar hazırsa sözü çözüp çalar; değilse voice her karede yeniden dener. */
+  private begin(line: Line): void {
+    const { ctx: c, pack, turn } = this;
+    if (line.muted || line.busy || c?.state !== 'running' || !pack) return;
+    line.busy = true;
+    const decode = (t: string) => {
+      const x = pack.clips[t]!;
+      return c.decodeAudioData(pack.data.slice(pack.from + x[0], pack.from + x[0] + x[1]));
+    };
+    void Promise.all(line.texts.map(decode)).then((bufs) => {
+      if (turn !== this.turn) return;
+      let at = c.currentTime + 0.01;
+      line.since = performance.now();
+      line.marks = bufs.map((b) => {
+        const s = c.createBufferSource();
+        s.buffer = b;
+        s.connect(this.booth);
+        s.start(at);
+        this.speech.push(s);
+        at += b.duration;
+        return at - b.duration;
+      });
+      line.end = at;
+      this.duck.gain.setTargetAtTime(0.35, c.currentTime, 0.06);
+      this.duck.gain.setTargetAtTime(1, at, 0.25);
+    }).catch(() => {
+      if (turn === this.turn) line.busy = false;
+    });
+  }
+
+  /** Altyazının uyacağı ses. Çalamayan söz bitmiş sayılır: yazısı sessiz sessiz geçmesin. Her karede çağrılır. */
+  voice(): Voice {
+    const { line, ctx: c } = this;
+    if (!line) return 'bitti';
+    if (line.muted) return 'kapali';
+    const now = performance.now();
+    if (!line.marks) {
+      if (now - line.asked < LATE) {
+        this.begin(line);
+        return 'yolda';
+      }
+      this.hush();
+      return 'bitti';
+    }
+    const t = c!.currentTime;
+    // Çalışıyor deyip saati duran motor
+    const frozen = (now - line.since) / 1000 - (t - line.marks[0]!) > 1;
+    if (frozen && t < line.end) this.worn = true;
+    if (c!.state !== 'running' || frozen || this.quiet >= DEAD || t >= line.end) {
+      if (t < line.end) this.hush();
+      else this.line = null;
+      return 'bitti';
+    }
+    const i = line.marks.filter((m) => m <= t).length - 1;
+    return i < 0 ? 'yolda' : i;
   }
 
   hush(): void {
     this.turn++;
-    this.until = 0;
+    this.line = null;
     if (!this.ctx) return;
     for (const s of this.speech) {
       s.disconnect();

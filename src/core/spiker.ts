@@ -1,5 +1,6 @@
 import type { Dance } from '../actors/party';
 import type { Game, ShotResult } from './game';
+import type { Voice } from './audio';
 import LINES from './lines.json';
 import { nearMiss } from './scoring';
 
@@ -103,8 +104,7 @@ export class Bag {
 export interface Mouth {
   /** Sözleri art arda söyler, öncekini keser. Dönen: her sözün süresi, s */
   speak(texts: string[]): number[];
-  /** Son sözün sesi hâlâ çalıyor mu */
-  speaking(): boolean;
+  voice(): Voice;
   hush(): void;
 }
 
@@ -112,6 +112,8 @@ export interface Mouth {
 export class Spiker {
   private bag = new Bag();
   private queue: { text: string; time: number }[] = [];
+  /** Yazısı ekranda olan sözün sırası */
+  private at = -1;
   private next: { cue: Cue; at: number; until: number } | null = null;
   private idle = 0;
   private nags = 0;
@@ -160,17 +162,12 @@ export class Spiker {
     this.next = null;
     if (this.talking) this.mouth.hush();
     this.queue = [];
-    this.show(null);
+    this.caption(-1);
   }
 
   /** waiting: oyuncu vuruşa başlamadan bekliyor */
   update(dt: number, waiting: boolean): void {
-    const now = this.queue[0];
-    // Son söz, sesi gerçekten susunca biter
-    if (now && (now.time -= dt) <= 0 && (this.queue.length > 1 || !this.mouth.speaking())) {
-      this.queue.shift();
-      this.show(this.queue[0]?.text ?? null);
-    }
+    if (this.talking) this.follow(dt);
     if (!this.on) return;
     const n = this.next;
     if (n) {
@@ -193,6 +190,29 @@ export class Spiker {
     if (!this.on) return;
     const times = this.mouth.speak(texts);
     this.queue = texts.map((text, i) => ({ text, time: times[i]! }));
-    this.show(texts[0]!);
+    this.caption(-1);
+    this.follow(0);
+  }
+
+  /** Yazı sesi izler: ses başlamadan çıkmaz, susunca kalkar. Oyunun sesi kapalıysa süresiyle yürür. */
+  private follow(dt: number): void {
+    const v = this.mouth.voice();
+    if (v === 'yolda') return;
+    let i = v === 'bitti' ? this.queue.length : v;
+    if (i === 'kapali') {
+      i = Math.max(0, this.at);
+      if ((this.queue[i]!.time -= dt) <= 0) i++;
+    }
+    if (i >= this.queue.length) {
+      this.queue = [];
+      i = -1;
+    }
+    this.caption(i);
+  }
+
+  private caption(i: number): void {
+    if (i === this.at) return;
+    this.at = i;
+    this.show(this.queue[i]?.text ?? null);
   }
 }

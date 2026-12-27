@@ -22,6 +22,7 @@ class Fake {
     });
     for (const n of ['Gain', 'DynamicsCompressor', 'BiquadFilter', 'Oscillator', 'BufferSource', 'Analyser']) (this as Record<string, unknown>)[`create${n}`] = node;
   }
+  decodeAudioData = vi.fn(async (_: ArrayBuffer) => ({ duration: 2 }));
   createBuffer = (_: number, n: number, sampleRate: number) => ({ sampleRate, getChannelData: () => new Float32Array(n) });
 }
 
@@ -111,6 +112,91 @@ describe('ses motoru', () => {
     const s = start();
     s.unlock(true);
     expect(made).toHaveLength(2);
+  });
+
+  describe('spikerin sesi', () => {
+    const head = new TextEncoder().encode(JSON.stringify({ a: [0, 4, 2], b: [4, 4, 2] }));
+    const pack = new Uint8Array(4 + head.length + 8);
+    new DataView(pack.buffer).setUint32(0, head.length, true);
+    pack.set(head, 4);
+    const load = async (s: Sound) => {
+      vi.stubGlobal('fetch', async () => ({ ok: true, arrayBuffer: async () => pack.buffer }));
+      await s.loadSpeech('x');
+    };
+    const tick = () => new Promise((r) => setTimeout(r));
+    const pass = (s: number) => ((now += s * 1000), (made.at(-1)!.currentTime += s));
+
+    it('cümleleri sırasıyla bildirir, bitince biter', async () => {
+      const s = start();
+      await load(s);
+      expect(s.speak(['a', 'b'])).toEqual([2, 2]);
+      expect(s.voice()).toBe('yolda');
+      await tick();
+      pass(0.1);
+      expect(s.voice()).toBe(0);
+      pass(2);
+      expect(s.voice()).toBe(1);
+      pass(2);
+      expect(s.voice()).toBe('bitti');
+    });
+
+    it('motor ya da kayıt geç hazır olursa bekler ve çalar', async () => {
+      const s = start();
+      made[0]!.state = 'suspended';
+      s.speak(['a']);
+      expect(s.voice()).toBe('yolda');
+      now += 800;
+      made[0]!.state = 'running';
+      expect(s.voice()).toBe('yolda');
+      await load(s);
+      s.voice();
+      await tick();
+      pass(0.1);
+      expect(s.voice()).toBe(0);
+    });
+
+    it('beklerken motor yenilenirse söz yenisinde çalar', async () => {
+      const s = start();
+      await load(s);
+      made[0]!.state = 'interrupted';
+      s.speak(['a']);
+      s.unlock();
+      expect(made).toHaveLength(2);
+      s.voice();
+      await tick();
+      pass(0.1);
+      expect(s.voice()).toBe(0);
+    });
+
+    it('hiç çalamayan, yarıda kesilen ve saati duran söz biter', async () => {
+      const s = start();
+      await load(s);
+      made[0]!.state = 'suspended';
+      s.speak(['a']);
+      now += 3000;
+      expect(s.voice()).toBe('bitti');
+      for (const spoil of [() => void (made[0]!.state = 'suspended'), () => void (now += 1500)]) {
+        made[0]!.state = 'running';
+        s.speak(['a']);
+        await tick();
+        pass(0.1);
+        expect(s.voice()).toBe(0);
+        spoil();
+        expect(s.voice()).toBe('bitti');
+      }
+      // Saati duran motor, konuşuyor sanılmadan ilk dokunuşta yenilenir
+      s.unlock();
+      expect(made).toHaveLength(2);
+    });
+
+    it('ses kapalıyken yazı sürer, açılınca yarım yazı kalkar', () => {
+      const s = start();
+      s.setMuted(true);
+      s.speak(['a']);
+      expect(s.voice()).toBe('kapali');
+      s.setMuted(false);
+      expect(s.voice()).toBe('bitti');
+    });
   });
 
   it('dokunuş ses açtırmaya yetmiyorsa eldeki motor atılmaz', () => {
