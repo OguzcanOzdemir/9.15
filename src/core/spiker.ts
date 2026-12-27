@@ -6,8 +6,8 @@ import { nearMiss } from './scoring';
 
 export type Cue = keyof typeof RAW;
 
-/** Kabindekiler: maçı ciddiye alan spiker, panik Hamdi, kaprisli Diva ve hiçbir şeyi umursamayan Dayı */
-export const CAST = { S: 'Spiker', B: 'Hamdi', D: 'Diva', R: 'Dayı' } as const;
+/** Kabindekiler: maçı ciddiye alan spiker, panik Mırtaza, kaprisli Diva ve hiçbir şeyi umursamayan Dayı */
+export const CAST = { S: 'Spiker', B: 'Mırtaza', D: 'Diva', R: 'Dayı' } as const;
 export type Who = keyof typeof CAST;
 
 /** Bir sohbet: sırayla söylenen, başında konuşanın harfi ve köşeli ayraçta oyunculuk notu olan cümleler. Dosyada tek cümlelikler düz yazılır. */
@@ -52,7 +52,7 @@ export function setupCue(g: Pick<Game, 'mode' | 'index' | 'lives' | 'streak' | '
   if (g.mode === 'sonsuz' && g.lives === 1 && rnd() < 0.6) return 'son_can';
   if (twist && rnd() < (quick ? 0.25 : 0.5)) return twist;
   if (rnd() > (quick ? 0.1 : 0.3)) return null;
-  const pool: Cue[] = ['baraj', 'baraj', 'hazir', 'memleket', 'memleket'];
+  const pool: Cue[] = ['baraj', 'baraj', 'hazir', 'hazir', 'hazir', 'memleket'];
   if (s.distance < 20) pool.push('yakin', 'yakin');
   if (s.distance > 24) pool.push('uzak', 'uzak');
   if (s.view < NARROW) pool.push('aci', 'aci');

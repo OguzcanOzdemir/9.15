@@ -31,7 +31,7 @@ TAIL = -10
 # Kadronun ses tarifleri; tasarlanıp seçilen seslerin kimlikleri tools/sesler.json dosyasında
 CAST = {
     'S': dict(ad='Spiker', pace=1.05, tarif='A wild Turkish football commentator in his forties, native Turkish. Raspy, cracking, worn-out voice from years of screaming, out of breath, jumping out of his seat, laughing while talking, goes completely mad on goals. Comedic. Real human performance, natural and spontaneous, close microphone, perfect audio quality.'),
-    'B': dict(ad='Hamdi', pace=1.0, tarif='A skinny, hysterical Turkish man in his thirties from Diyarbakır with a naturally high, nasal, raspy voice. Thick Southeastern Anatolian accent, native Turkish. A brilliant sitcom comedian: constantly panicking, shouting, voice cracking, wheezing squeaky laughter. Real human performance, close microphone, perfect audio quality.'),
+    'B': dict(ad='Mırtaza', pace=1.0, tarif='A skinny, hysterical Turkish man in his thirties from Diyarbakır with a naturally high, nasal, raspy voice. Thick Southeastern Anatolian accent, native Turkish. A brilliant sitcom comedian: constantly panicking, shouting, voice cracking, wheezing squeaky laughter. Real human performance, close microphone, perfect audio quality.'),
     'D': dict(ad='Diva', pace=1.04, tarif='A spoiled young Turkish celebrity-gossip TV presenter, native Istanbul Turkish. Bright, nasal, sugary voice, exaggerated rich-girl drawl, eye-rolling sarcasm, squeals, fake crying and giggling. Comedy actress. Real human performance, natural and spontaneous, close microphone, perfect audio quality.'),
     'R': dict(ad='Dayı', pace=1.06, tarif="An old mustached Turkish coffeehouse uncle in his seventies, native Turkish with a soft Central Anatolian accent. Deep, gravelly smoker's voice, very slow, completely unbothered, dry deadpan humor, wheezy chuckle. Real human performance, close microphone, perfect audio quality."),
 }
@@ -128,11 +128,26 @@ def uret(out):
     load = lambda k: json.loads(p.read_text()) if (p := out / f'{name(k)}.json').exists() else None
     ear = WhisperModel('large-v3-turbo', device='cpu', compute_type='int8', cpu_threads=max(1, os.cpu_count() // 2), num_workers=2)
 
-    def keep(k, wav, turn):
-        wav = librosa.effects.trim(wav, top_db=36)[0]
-        segs, _ = ear.transcribe(librosa.resample(wav, orig_sr=SR, target_sr=16000), language='tr', beam_size=1)
-        heard = ' '.join(s.text for s in segs).strip()
-        match = difflib.SequenceMatcher(None, plain(spoken(k)), plain(heard)).ratio()
+    def alike(k, heard):
+        return difflib.SequenceMatcher(None, plain(spoken(k)), plain(heard)).ratio()
+
+    def listen(ks, wavs):
+        """Bir isteğin sözlerini aralarına sus koyup tek seferde yazıya döker"""
+        gap, pcm, spans = np.zeros(12800, np.float32), [], []
+        for w in wavs:
+            at = sum(map(len, pcm)) / 16000
+            pcm += [librosa.resample(w, orig_sr=SR, target_sr=16000), gap]
+            spans.append((at - 0.4, at + len(pcm[-2]) / 16000 + 0.4))
+        segs, _ = ear.transcribe(np.concatenate(pcm), language='tr', beam_size=1, word_timestamps=True)
+        words = [w for s in segs for w in s.words]
+        return [''.join(w.word for w in words if a <= (w.start + w.end) / 2 < b).strip() for a, b in spans]
+
+    def keep(k, wav, heard, turn):
+        # Toplu dinlemede tam çıkmayan söz tek başına yeniden dinlenir
+        if alike(k, heard) < 0.97:
+            segs, _ = ear.transcribe(librosa.resample(wav, orig_sr=SR, target_sr=16000), language='tr', beam_size=1)
+            heard = ' '.join(s.text for s in segs).strip()
+        match = alike(k, heard)
         # Sonu kırpılan söz anlaşılsa da yeniden okutulur
         if tail(wav) > TAIL:
             match *= 0.75
@@ -152,7 +167,8 @@ def uret(out):
         jobs = [(who, ks[i:i + BATCH], 11 + turn) for who, ks in groups.items() for i in range(0, len(ks), BATCH)]
         with ThreadPoolExecutor(3) as pool, ThreadPoolExecutor(2) as ears:
             for (_, ks, _), wavs in zip(jobs, pool.map(lambda j: read(out, *j), jobs)):
-                list(ears.map(keep, ks, wavs, [turn] * len(ks)))
+                wavs = [librosa.effects.trim(w, top_db=36)[0] for w in wavs]
+                list(ears.map(keep, ks, wavs, listen(ks, wavs), [turn] * len(ks)))
 
 
 def paketle(out):
