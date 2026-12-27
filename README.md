@@ -119,7 +119,7 @@ Sahnede 1 birim 1 metredir.
 - Her beş atışta değişen, formaları farklı beş rakip takım
 - Hareket yakalama animasyonlu oyuncu ve baraj, fizikle hareket eden kaleci
 - Sahada iki takımdan eşleşmiş oyuncular: vuruşla kaleye koşar, sonuca sevinir ya da üzülür. Topun yolundan uzak dururlar, sonucu etkilemezler (`src/actors/field.ts`)
-- Golden sonra kamera golcüye döner. On beş sevinç var, kimini takım birlikte yapar; hepsi görülmeden hiçbiri yinelenmez. Yalnızca yöre oyunları (Kırşehir'in Gülleri, kolbastı, topal oyun havası) her turda ikişer kez oynanır; davulu, kaşığı ve alkışı kodla üretilir, spiker onları her seferinde duyurur (`src/actors/party.ts`)
+- Golden sonra kamera golcüye döner. On altı sevinç var, kimini takım birlikte yapar; hepsi görülmeden hiçbiri yinelenmez. Yalnızca yöre oyunları (Kırşehir'in Gülleri, kolbastı, topal oyun havası, halay) her turda ikişer kez oynanır; davulu, kaşığı ve alkışı kodla üretilir, spiker onları her seferinde duyurur (`src/actors/party.ts`)
 - Açılışta yazı ne diyorsa statta o olur: ışıklar yanar, taraftar gelir, pankartlar açılır, takımlar çıkar. Dokununca geçilir (`src/scene/show.ts`)
 - Güzel gollerden sonra ağır çekim tekrar
 - Alaycı bir Türk spiker: barajı, rüzgârı, golü ve kaçanı 200'den fazla sözle tiye alır, sözler altyazıyla da çıkar. Memleket şakaları da yapar: Niğde'nin patatesi, Kaman'ın cevizi, Maraş'ın dondurması. Ne söyleyeceğini o an sahada olan belirler (`src/core/spiker.ts`), sözler `src/core/lines.json` dosyasındadır. Her gole konuşmaz, güzel golleri kaçırmaz. Menüden susturulabilir

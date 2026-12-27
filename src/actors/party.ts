@@ -11,8 +11,8 @@ const q = new Quaternion();
 const TAU = Math.PI * 2;
 
 export type Party = 'kayma' | 'takla' | 'dans' | 'gobek' | 'okcu' | 'bebek' | 'sicrama' | 'kulak' | 'kurek' | 'ucak' | 'kalp' | 'heykel' | Dance;
-/** Takımın hilal dizilip oynadığı yöre oyunları: ritmi, spiker sözü ve sırası ayrıdır */
-export type Dance = 'guller' | 'kolbasti' | 'topal';
+/** Takımın birlikte oynadığı yöre oyunları: ritmi, spiker sözü ve sırası ayrıdır */
+export type Dance = 'guller' | 'kolbasti' | 'topal' | 'halay';
 
 /** Golcüye bakan kamera. a: önden yana açı, orbit: saniyede dönüş (rad), wide: yan yana dizilen takım sığsın */
 export interface PartyCam {
@@ -23,6 +23,8 @@ export interface PartyCam {
   wide?: boolean;
   /** Yatay ekranda takımın soldaki yazıların altında kalmaması için sağa kayması, m */
   aside?: number;
+  /** Golcü sıranın ucundaysa bakışın onun soluna, sıranın ortasına kayması, m */
+  mid?: number;
   /** Bakışın golcünün arkasına kayması, m */
   back?: number;
   /** Bu saniyeler arasında kamera y kadar alçalır, far kadar yaklaşır */
@@ -36,7 +38,7 @@ interface Act {
   /** Koşarken başlayan hareketlerde duruşa geçiş süresi; yoksa oyuncu yavaşladıkça geçer */
   ease?: number;
   /** Arkadaşların toplanma düzeni. Halka dışındakilerde aynı hareketi birlikte yaparlar */
-  team: 'halka' | 'yan' | 'arka' | 'hilal';
+  team: 'halka' | 'yan' | 'arka' | 'hilal' | 'sira';
   /** Yere vurduğu an (act'ten sonra) ve yerde sürüklendiği süre */
   thud?: number;
   drag?: number;
@@ -78,6 +80,10 @@ export const ACTS: Record<Party, Act> = {
   topal: {
     act: 0.6, stop: 0.6, team: 'hilal', look: 0.75, extra: 1.6,
     cam: { a: 0.24, far: 6.2, y: 1.05, orbit: 0, wide: true, aside: 0.7, dip: { from: DANCE_AT + 0.4, to: DANCE_AT + 2.2, y: 0.2, far: 0.7 } },
+  },
+  halay: {
+    act: 0.6, stop: 0.6, team: 'sira', look: 0.7, extra: 1.6,
+    cam: { a: 0.2, far: 6.1, y: 1.15, orbit: 0, wide: true, aside: 0.7, mid: 0.8, dip: { from: DANCE_AT + 1.7, to: DANCE_AT + 2.4, y: 0.3, far: 0.8 } },
   },
 };
 export const PARTIES = Object.keys(ACTS) as Party[];
@@ -413,10 +419,96 @@ function archer(rig: Rig, u: number): void {
 }
 
 /** u: hareketin saniyesi, who: 0 golcü, sonrası arkadaşları. Duruşu model uzayında kurar; yön +z. */
-const POSE: Partial<Record<Party, (rig: Rig, u: number, who: number) => void>> = {
+/** Halayda bir adımın süresi, yan yana iki kişinin arası, sıçrayış ve sondaki ayak vuruşu */
+const PACE = 0.26;
+const NEXT = 0.64;
+const HOPS = 2.6;
+const STAMP = 2.9;
+
+/** Zamanla değişen yer: anahtarlar arasında yumuşak geçer */
+function track(keys: readonly (readonly number[])[], d: number, i: number): number {
+  let n = keys.findIndex((k) => k[0]! > d);
+  if (n < 0) n = keys.length;
+  const [a, b] = [keys[Math.max(0, n - 1)]!, keys[Math.min(keys.length - 1, n)]!];
+  return lerp(a[i]!, b[i]!, b[0]! > a[0]! ? smooth(a[0]!, b[0]!, d) : 1);
+}
+/** Ayakların yazısı: an, yana, öne, yukarı. Sağa üç adım, sol ayak öne; geri basış, sağ ayak öne; yan yana */
+const HALAY = {
+  R: [[-0.26, -0.14, 0, 0], [0, -0.34, 0, 0], [0.28, -0.34, 0, 0], [0.52, -0.5, 0, 0], [1.06, -0.5, 0, 0], [1.3, -0.26, 0.42, 0.32], [1.56, -0.42, 0, 0], [2.62, -0.42, 0, 0], [STAMP, -0.44, 0.12, 0]],
+  L: [[0.02, 0.14, 0, 0], [0.26, -0.13, 0.05, 0], [0.54, -0.13, 0.05, 0], [0.78, -0.32, 0.42, 0.32], [1.04, -0.12, 0, 0], [2.62, -0.12, 0, 0], [STAMP, -0.11, -0.03, 0]],
+  body: [[-0.26, 0], [0, -0.13], [0.26, -0.25], [0.52, -0.4], [0.78, -0.44], [1.04, -0.2], [1.3, -0.16], [1.56, -0.27]],
+} as const;
+
+/**
+ * Halay. Golcü sağ uçta halay başıdır, mendil sallar; ötekiler onun soluna dizilip serçe parmaktan tutuşur.
+ * Saniyeler: 0 üç adım ve ayak kaldırma, 1.56 omuz omuza iki kez çöküp kalkar, 2.6 hep birlikte sıçrar, 2.9 yere basıp tutuştukları elleri göğe kaldırır.
+ * Kimse geriden gelmez: eller iki oyuncunun ortasındaki noktada buluşur. tail: sıranın sonuncusu
+ */
+function halay(rig: Rig, u: number, who: number, tail = false): void {
+  const d = u + ACTS.halay.act - DANCE_AT;
+  const x = track(HALAY.body, d, 1);
+  const go = smooth(-0.3, 0, d);
+  const step = go * (1 - smooth(1.4, 1.6, d));
+  const beat = 0.5 + 0.5 * Math.cos((d / PACE) * TAU);
+  const k = 0.66 * (smooth(1.58, 1.84, d) - smooth(2.34, 2.56, d)) - 0.3 * bump(1.88, 2.2, d) + 0.22 * bump(2.46, 2.66, d) + 0.24 * bump(STAMP - 0.01, STAMP + 0.26, d);
+  const air = clamp((d - HOPS) / (STAMP - HOPS), 0, 1);
+  const up = 0.6 * air * (1 - air);
+  const end = smooth(HOPS, STAMP, d);
+  const sway = Math.sin((d / PACE) * Math.PI) * step;
+  const huddle = smooth(1.44, 1.68, d) * (1 - smooth(2.44, 2.66, d));
+  reset(rig, x, 0.905 - (0.012 + 0.036 * beat) * step - 0.5 * k - 0.02 * end + up, -0.06 * k + 0.03 * end);
+  turn(rig, 'hips', Z, 0.035 * sway);
+  turn(rig, 'hips', Y, 0.09 * sway);
+  turn(rig, 'hips', X, 0.08 * k);
+  turn(rig, 'spine', X, 0.05 * step + 0.06 * k - 0.07 * end);
+  turn(rig, 'spine', Y, -0.12 * sway);
+  // Herkes başını kendince sallar, sıra kopya gibi durmaz
+  turn(rig, 'neck', Z, 0.06 * Math.sin((d / PACE) * Math.PI + who * 1.3) * go * (1 - end));
+  rig.fk();
+  for (const s of SIDES) {
+    const g = s === 'L' ? 1 : -1;
+    const [fx, fz, fy] = [1, 2, 3].map((i) => track(HALAY[s], d, i)) as [number, number, number];
+    // Yer değiştiren ayak çime sürtmez; öne kalkan ayağın ucu hafif aşağı bakar
+    const move = HALAY[s].reduce((a, key, n, all) => {
+      const next = all[n + 1];
+      return next && next[3] === 0 && key[3] === 0 && next[0] < HOPS && Math.hypot(next[1] - key[1], next[2] - key[2]) > 0.05 ? a + bump(key[0], next[0], d) : a;
+    }, 0);
+    const bent = Math.max(0, k);
+    rig.leg(s, V(fx, rig.sole + fy + 0.07 * move + up + 0.1 * bent, fz), V(g * (0.14 + 0.2 * bent), 0.1, 1), 0.35 * move + 0.7 * fy + 0.75 * bent + 1.6 * up);
+  }
+
+  const pump = Math.cos((d / PACE) * Math.PI);
+  for (const s of SIDES) {
+    const g = s === 'L' ? 1 : -1;
+    if (who === 0 && s === 'R') {
+      // Mendil başının üstünde döner
+      const w = d * TAU * 1.9;
+      reach(rig, s, 0.2 + 0.14 * Math.sin(w), 0.46 + 0.05 * Math.cos(w) * go, 0.12 + 0.1 * Math.cos(w), [1, -0.3, -0.3]);
+      continue;
+    }
+    if (tail && s === 'L') {
+      // Sonuncunun boştaki eli belinde, bitişte havada
+      reach(rig, s, 0.1, -0.42, 0.06, [1, 0.1, -0.7]);
+      reach(rig, s, 0.24, 0.44, 0.06, [1, -0.3, -0.3], end);
+      continue;
+    }
+    // Tutuşan parmaklar iki oyuncunun tam ortasında, bilekler bir el boyu geride; adımla ileri geri gider
+    const between = x + g * (NEXT / 2 - 0.075);
+    rig.limb('arm', s, V(between + g * 0.045, 1.31 + 0.05 * pump * step, 0.27 + 0.07 * pump * step), V(-g * 0.12, -1, -0.15));
+    if (huddle > 0) {
+      const top = rig.pos[Rig.id('upperArm' + s)]!;
+      rig.limb('arm', s, V(top.x + g * 0.31, top.y + (g > 0 ? 0.1 : 0.05), top.z - (g > 0 ? 0.05 : 0.11)), V(g * 0.4, -0.5, -0.8), huddle);
+    }
+    if (end > 0) rig.limb('arm', s, V(between + g * 0.04, 1.93 - 0.5 * k + up, 0.1), V(g * 0.4, 0, 1), end);
+  }
+  rig.fk();
+}
+
+const POSE: Partial<Record<Party, (rig: Rig, u: number, who: number, tail?: boolean) => void>> = {
   guller,
   kolbasti,
   topal,
+  halay,
   okcu: archer,
   kayma(rig, u) {
     // Dizlerinin üstüne iner, geriye yaslanıp kollarını açar, sonra yumruklarını sıkıp öne kapanır
@@ -582,13 +674,13 @@ export function partyPose(rig: Rig, temp: Rig, kind: Party, s: number): number {
 }
 
 /** Arkadaşlarının golcüyle aynı anda yaptığı hareket */
-export function matePose(rig: Rig, kind: Party, s: number, who = 1): void {
-  POSE[kind]!(rig, Math.max(0, s - ACTS[kind].act), who);
+export function matePose(rig: Rig, kind: Party, s: number, who = 1, tail = false): void {
+  POSE[kind]!(rig, Math.max(0, s - ACTS[kind].act), who, tail);
 }
 
 const dip = (kind: Party, s: number): number => (kind === 'guller' ? bottom((s - DANCE_AT) / DANCE) : kind === 'kolbasti' ? crouch(s - DANCE_AT) : kind === 'topal' ? span(0, HEAL - 0.2, s - DANCE_AT) : 0);
 /** Hilaldeki arkadaşın golcüye dönüklüğü, rad: çömelince iyice ona dönerler */
-export const turnIn = (kind: Party, s: number, rank: number): number => (kind === 'guller' ? 0.4 + 0.55 * dip(kind, s) : 0.12 + (kind === 'topal' ? 0.45 : 0.6) * dip(kind, s)) * (rank < 2 ? 1 : 0.6);
+export const turnIn = (kind: Party, s: number, rank: number): number => (kind === 'halay' ? 0 : kind === 'guller' ? 0.4 + 0.55 * dip(kind, s) : 0.12 + (kind === 'topal' ? 0.45 : 0.6) * dip(kind, s)) * (rank < 2 ? 1 : 0.6);
 /** Oyunun dibinde golcüye mi bakıyorlar */
 export const facing = (kind: Party, s: number): boolean => dip(kind, s) > 0.5;
 
@@ -608,6 +700,11 @@ export const BEATS: Record<Dance, [at: number, beat: Beat][]> = {
   topal: ([
     ...[-1, 0, 1, 2].flatMap((n): [number, Beat][] => ([[0.08, 'dum'], [0.205, 'kasik'], [0.25, 'alkis'], [0.33, 'tek'], [0.39, 'kasik'], [0.45, 'kasik']] as [number, Beat][]).map(([t, b]) => [LIMP + n * LIMP_T + t, b])),
     [1.88, 'dum'], [2, 'kasik'], [2.12, 'kasik'], [2.2, 'kasik'], [2.26, 'kasik'], [2.32, 'tek'], [2.4, 'dum'], [2.5, 'dum'], [HEAL, 'vur'],
+  ] as [number, Beat][]).map(([t, b]) => [DANCE_AT + t, b]),
+  // Halay: her adıma bir tokmak, arası çubuk; sıçrarken susar
+  halay: ([
+    ...Array.from({ length: 11 }, (_, i) => i - 1).flatMap((n): [number, Beat][] => [[n * PACE, 'dum'], [(n + 0.5) * PACE, 'tek'], ...(n % 2 ? [[(n + 0.75) * PACE, 'tek'] as [number, Beat]] : [])]),
+    [HOPS, 'dum'], [STAMP, 'vur'],
   ] as [number, Beat][]).map(([t, b]) => [DANCE_AT + t, b]),
 };
 export const danceOf = (kind: Party | null): Dance | null => (kind && kind in BEATS ? (kind as Dance) : null);
@@ -663,7 +760,8 @@ export function gatherAt(star: { x: number; z: number; yaw: number }, kind: Part
     // Yarım ay: ikisi golcünün iki yanında, ötekiler aralarda ve daha geride
     side = (i % 2 ? -1 : 1) * (i < 2 ? 1.3 : 0.68);
     back = i < 2 ? 0.7 : 1.3;
-  } else if (team === 'arka') back = 0.88 * n;
+  } else if (team === 'sira') side = NEXT * n;
+  else if (team === 'arka') back = 0.88 * n;
   else if (team === 'yan') {
     side = (i % 2 ? 1 : -1) * 1.05 * Math.ceil(n / 2);
     back = 0.12 * n;

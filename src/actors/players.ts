@@ -132,6 +132,14 @@ export class Kicker {
     return -APPROACH + (APPROACH + COCKED) * this.wind + 0.008 * Math.sin(clock * 2.6) * this.wind;
   }
 
+  /** Sağ elinin parmak uçları, dünyada */
+  fingers(): Vector3 {
+    const { rig, group } = this.c;
+    group.updateMatrixWorld(true);
+    const hand = Rig.id('handR');
+    return rig.bones[hand]!.localToWorld(rig.offset[hand]!.clone().setLength(0.09));
+  }
+
   /** Golcünün s anında bulunacağı yer */
   star(p: Celebration, s = p.s): Star {
     const { group, clips, temp } = this.c;
@@ -280,7 +288,7 @@ export class FieldMan {
   private spot: Spot | null = null;
   private flight: Flight | null = null;
 
-  constructor(readonly c: Character, readonly home: boolean, private readonly i: number, private readonly rank: number) {}
+  constructor(readonly c: Character, readonly home: boolean, private readonly i: number, private readonly rank: number, private readonly tail: boolean) {}
 
   place(s: Spot | undefined): void {
     this.spot = s ?? null;
@@ -323,7 +331,7 @@ export class FieldMan {
       const from = spotAt(spot, f!.decided);
       const D = Math.hypot(g.x - from.x, g.z - from.z);
       // Kamera golcüye kesilince golcünün arkasından girerler: önünü kapatmaz, sevince yetişirler
-      const far = cut ? (team === 'hilal' ? 2.3 + rank * 0.25 : 4.4 + rank * 0.8) : D;
+      const far = cut ? (team === 'hilal' || team === 'sira' ? 2.3 + rank * 0.25 : 4.4 + rank * 0.8) : D;
       const go = travel(far, RUN_SPEED + 0.9, s - 0.05 - rank * 0.04 - (cut ? Math.max(0, act + stop - 1.6) : 0));
       const m = fadeIn(s);
       if (cut) {
@@ -383,7 +391,7 @@ export class FieldMan {
       if (moving < 1) plant(rig, up * (1 - moving));
     }
     if (join > 0) {
-      matePose(temp, star!.kind, s, rank + 1);
+      matePose(temp, star!.kind, s, rank + 1, this.tail);
       rig.blend(temp, join);
     }
     rig.fk();

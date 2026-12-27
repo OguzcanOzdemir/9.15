@@ -1,7 +1,7 @@
-import { Bone, Group, Quaternion, type Vector3 } from 'three';
+import { Bone, Group, Quaternion, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { settle } from '../src/actors/moves';
-import { ACTS, BEATS, cheer, matePose, PARTIES, partyPose, turnIn } from '../src/actors/party';
+import { ACTS, BEATS, cheer, gatherAt, matePose, PARTIES, partyPose, turnIn } from '../src/actors/party';
 import { Rig } from '../src/actors/rig';
 
 // Projede Node tipleri yok
@@ -23,6 +23,8 @@ function rig(): Rig {
   return new Rig(g);
 }
 
+/** Halayda omuz omuza duruş bitip ellerin yeniden tutuştuğu an */
+const STAMP_END = 2.9;
 const DEG = 180 / Math.PI;
 /** Eklemin öne arkaya bükümü ve bunun dışına sapması, derece */
 function split(q: Quaternion): [bend: number, aside: number] {
@@ -53,7 +55,7 @@ describe('gol sevinci', () => {
       partyPose(a, b, kind, s);
       check(a, `golcü ${s.toFixed(2)} s`);
       if (ACTS[kind].team === 'halka' || s < ACTS[kind].act) continue;
-      for (const who of ACTS[kind].team === 'hilal' ? [1, 2, 3, 4] : [1]) {
+      for (const who of ['hilal', 'sira'].includes(ACTS[kind].team) ? [1, 2, 3, 4] : [1]) {
         matePose(a, kind, s, who);
         check(a, `arkadaş ${who} ${s.toFixed(2)} s`);
       }
@@ -120,6 +122,28 @@ describe('gol sevinci', () => {
     for (const h of ['handL', 'handR']) expect(end(h).y).toBeGreaterThan(end('head').y);
     // Davulla basılan sağ ayak, vuruş boyunca olduğu yerde kalır
     for (const n of [1, 2]) expect(at(1.5 + n * 0.5 + 0.03)('footR').distanceTo(at(1.5 + n * 0.5 + 0.18)('footR'))).toBeLessThan(0.03);
+  });
+
+  it('halay: tutuşan eller her karede buluşur, birlikte çöküp sıçrarlar, eller havada biter', () => {
+    const at = (s: number, who: number) => {
+      const r = who % 2 ? b : a;
+      matePose(r, 'halay', s, who, who === 4);
+      r.fk();
+      // Sıradaki yerine kaydırılmış
+      const shift = gatherAt({ x: 0, z: 0, yaw: 0 }, 'halay', who - 1).x * (who ? 1 : 0);
+      return (n: string) => r.pos[Rig.id(n)]!.clone().add(new Vector3(shift, 0, 0));
+    };
+    for (let s = 1.3; s < 5; s += 1 / 30) {
+      const d = s - 1.2;
+      if (d > 1.4 && d < STAMP_END) continue;
+      for (const who of [0, 1, 2, 3]) expect(at(s, who)('handL').distanceTo(at(s, who + 1)('handR')), `${s.toFixed(2)} s, ${who}. el kopuk`).toBeLessThan(0.17);
+    }
+    for (const who of [0, 1, 2, 3, 4]) {
+      expect(at(3.05, who)('hips').y).toBeLessThan(at(1.9, who)('hips').y - 0.25);
+      expect(Math.min(at(3.95, who)('footL').y, at(3.95, who)('footR').y) - a.sole).toBeGreaterThan(0.1);
+      const end = at(4.8, who);
+      for (const h of ['handL', 'handR']) expect(end(h).y).toBeGreaterThan(end('head').y);
+    }
   });
 
   it('omuzun kolla kalkması elleri ve dirseğin yönünü bozmaz', () => {

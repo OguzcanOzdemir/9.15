@@ -287,5 +287,10 @@
   ],
   "topal": [
     "Topal oyun havası çalıyor! Kaşığını kapan meydana gelsin!"
+  ],
+  "halay": [
+    "Bunlar halay çekiyorlar! Halayın başı sahada, sonu otoparkta!",
+    "Halay çekiyorlar! Hakem bile serçe parmağını uzattı!",
+    "Halay çekiyorlar! Kaleci küstü ama ayağı tempo tutuyor!"
   ]
 }

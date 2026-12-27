@@ -122,6 +122,11 @@ export class CameraRig {
       p.set(star.x + Math.sin(a) * far, cam.y - near * (dip?.y ?? 0), star.z + Math.cos(a) * far);
       l.set(star.x, (tall ? 1.5 : 1.25) - 0.25 * near, star.z);
       if (cam.back) l.addScaledVector(new Vector3(Math.sin(star.yaw), 0, Math.cos(star.yaw)), -cam.back);
+      if (cam.mid) {
+        const off = new Vector3(Math.cos(star.yaw), 0, -Math.sin(star.yaw)).multiplyScalar(cam.mid);
+        p.add(off);
+        l.add(off);
+      }
       if (cam.aside && !tall) {
         const off = new Vector3(-Math.cos(a), 0, Math.sin(a)).multiplyScalar(cam.aside);
         p.add(off);

@@ -1,6 +1,7 @@
 import { Frustum, Matrix4, Quaternion, Raycaster, Vector2, Vector3, type Texture } from 'three';
 import { Character, type Look } from '../actors/character';
 import { fieldSpots } from '../actors/field';
+import { Mendil } from '../actors/mendil';
 import { ACTS, BEATS, danceOf, Deck, type Beat, type Party } from '../actors/party';
 import { arrive, FieldMan, Keeper, Kicker, WallMan, type Celebration } from '../actors/players';
 import { clash, RIVALS, rivalsFor } from '../actors/teams';
@@ -48,6 +49,7 @@ export class World {
   private readonly wall: WallMan[];
   private readonly keeper: Keeper;
   private readonly field: FieldMan[];
+  private readonly mendil = new Mendil();
   /** Rakip formasını giyenler: baraj, kaleci, sahadaki rakipler */
   private readonly rivals: { c: Character; keeper: boolean; number: number }[];
   /** Kamera golcüye döndü mü */
@@ -107,12 +109,12 @@ export class World {
     const looks: Look[] = ['b', 'a', 'c', 'b', 'a', 'c'];
     this.wall = looks.map((l, i) => new WallMan(new Character(assets, l, { ...RIVALS[0]!.team, number: NUMBERS[i]! }, 512)));
     this.keeper = new Keeper(new Character(assets, 'keeper', { ...RIVALS[0]!.keeper, number: 1 }));
-    this.field = EXTRAS.slice(0, q.extras).map((e, i) => new FieldMan(new Character(assets, e.look, { ...(e.home ? HOME : RIVALS[0]!.team), number: e.number }, 512), e.home, i, EXTRAS.slice(0, i).filter((x) => x.home).length));
+    this.field = EXTRAS.slice(0, q.extras).map((e, i) => new FieldMan(new Character(assets, e.look, { ...(e.home ? HOME : RIVALS[0]!.team), number: e.number }, 512), e.home, i, EXTRAS.slice(0, i).filter((x) => x.home).length, !EXTRAS.slice(i + 1, q.extras).some((x) => x.home)));
     this.rivals = [
       ...this.wall.map((w, i) => ({ c: w.c, keeper: false, number: NUMBERS[i]! })), { c: this.keeper.c, keeper: true, number: 1 },
       ...this.field.flatMap((m, i) => (m.home ? [] : [{ c: m.c, keeper: false, number: EXTRAS[i]!.number }])),
     ];
-    scene.add(this.kicker.c.group, ...this.rivals.map((r) => r.c.group), ...this.field.filter((m) => m.home).map((m) => m.c.group));
+    scene.add(this.mendil.mesh, this.kicker.c.group, ...this.rivals.map((r) => r.c.group), ...this.field.filter((m) => m.home).map((m) => m.c.group));
     this.confetti = makeConfetti(calm ? 0 : q.name === 'low' ? 120 : 260);
     this.bits = new Particles(q.particles);
     scene.add(this.guide.group, this.target.mesh, this.trail.mesh, this.confetti.mesh, this.wind.mesh, this.bits.points);
@@ -379,6 +381,7 @@ export class World {
     if (party) this.kicker.celebrate(t, clock, party, eye);
     else if (f) this.kicker.update(t, clock, phase === 'replay', phase === 'replay');
     else this.kicker.aim(game.armed, dt, clock);
+    this.mendil.update(party?.kind === 'halay' && game.party ? this.kicker.fingers() : null, sdt);
     // Yakından bakılırken bekleme hareketinin birkaç santimlik boşluğu görünmesin
     if (this.closeup) this.kicker.c.rig.ground();
     // Kamera topun peşine takılırken vuranın içinden geçmez
