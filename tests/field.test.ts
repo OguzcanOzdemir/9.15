@@ -74,7 +74,7 @@ describe('gol sevinci', () => {
   it("hepsi görülmeden hiçbiri yinelenmez, üst üste aynısı gelmez; yöre oyunları turda ikişer kez gelir", () => {
     const deck = new Deck(makeRng(3));
     const seen: string[] = [];
-    const turn = PARTIES.length + 4;
+    const turn = PARTIES.length + 6;
     for (let i = 0; i < turn * 20; i++) {
       seen.push(deck.next);
       deck.shown();
@@ -82,8 +82,8 @@ describe('gol sevinci', () => {
     for (let i = 0; i < seen.length; i += turn) {
       const now = seen.slice(i, i + turn);
       expect(new Set(now).size).toBe(PARTIES.length);
-      for (const d of ['guller', 'kolbasti', 'topal', 'halay']) expect(now.filter((k) => k === d).length).toBe(2);
-      expect(now.slice(0, 8)).toEqual(expect.arrayContaining(['guller', 'kolbasti', 'topal', 'halay']));
+      for (const d of ['guller', 'kolbasti', 'topal', 'halay', 'balik', 'krampon']) expect(now.filter((k) => k === d).length).toBe(2);
+      expect(now.slice(0, 12)).toEqual(expect.arrayContaining(['guller', 'kolbasti', 'topal', 'halay', 'balik', 'krampon']));
     }
     for (let i = 1; i < seen.length; i++) expect(seen[i]).not.toBe(seen[i - 1]);
   });

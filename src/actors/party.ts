@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 } from 'three';
 import { clamp, lerp, smooth } from '../physics/vec';
-import { gait, kneel, lift, reach, SIDES, stand, strides } from './moves';
+import { gait, kneel, lift, put, reach, SIDES, stand, strides } from './moves';
 import { Rig } from './rig';
 
 const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
@@ -11,8 +11,8 @@ const q = new Quaternion();
 const TAU = Math.PI * 2;
 
 export type Party = 'kayma' | 'takla' | 'dans' | 'gobek' | 'okcu' | 'bebek' | 'sicrama' | 'kulak' | 'kurek' | 'ucak' | 'kalp' | 'heykel' | Dance;
-/** Takımın birlikte oynadığı yöre oyunları: ritmi, spiker sözü ve sırası ayrıdır */
-export type Dance = 'guller' | 'kolbasti' | 'topal' | 'halay';
+/** Takımın birlikte oynadığı sahneler (yöre oyunları, balık avı, krampon parlatma): ritmi, spiker sözü ve sırası ayrıdır */
+export type Dance = 'guller' | 'kolbasti' | 'topal' | 'halay' | 'balik' | 'krampon';
 
 /** Golcüye bakan kamera. a: önden yana açı, orbit: saniyede dönüş (rad), wide: yan yana dizilen takım sığsın */
 export interface PartyCam {
@@ -38,7 +38,7 @@ interface Act {
   /** Koşarken başlayan hareketlerde duruşa geçiş süresi; yoksa oyuncu yavaşladıkça geçer */
   ease?: number;
   /** Arkadaşların toplanma düzeni. Halka dışındakilerde aynı hareketi birlikte yaparlar */
-  team: 'halka' | 'yan' | 'arka' | 'hilal' | 'sira';
+  team: 'halka' | 'yan' | 'arka' | 'hilal' | 'sira' | 'sahne';
   /** Yere vurduğu an (act'ten sonra) ve yerde sürüklendiği süre */
   thud?: number;
   drag?: number;
@@ -85,6 +85,14 @@ export const ACTS: Record<Party, Act> = {
     act: 0.6, stop: 0.6, team: 'sira', look: 0.7, extra: 1.6,
     cam: { a: 0.2, far: 6.1, y: 1.15, orbit: 0, wide: true, aside: 0.7, mid: 0.8, dip: { from: DANCE_AT + 1.7, to: DANCE_AT + 2.4, y: 0.3, far: 0.8 } },
   },
+  balik: {
+    act: 0.6, stop: 0.6, team: 'sahne', look: 0.5, extra: 2.2,
+    cam: { a: 0.12, far: 6, y: 1.15, orbit: 0, wide: true, aside: 0.6, mid: 0.85, dip: { from: DANCE_AT + 2.3, to: DANCE_AT + 3.4, y: 0.25, far: 0.7 } },
+  },
+  krampon: {
+    act: 0.6, stop: 0.6, team: 'sahne', look: 0.45, extra: 2.2,
+    cam: { a: 0.1, far: 5.6, y: 1.05, orbit: 0, wide: true, aside: 0.4, mid: 0.4, dip: { from: DANCE_AT + 0.7, to: DANCE_AT + 2.7, y: 0.4, far: 1.7 } },
+  },
 };
 export const PARTIES = Object.keys(ACTS) as Party[];
 const TOP = 6;
@@ -116,6 +124,14 @@ function feet(rig: Rig, wide: number, front: [number, number] = [0, 0], up: [num
     // Kalkan ayağın ucu hafifçe yere bakar
     rig.leg(s, V(g * wide, rig.sole + up[i]!, front[i]!), V(g * 0.25, 0.1, 1), up[i]! * 1.5);
   });
+}
+
+/** Ayak ucunu yerinden oynatmadan topuğu kaldırır; at: düz basan bileğin yeri, heel: topuğun açısı, rad */
+function tiptoe(rig: Rig, s: 'L' | 'R', at: Vector3, pole: Vector3, heel: number, up = 0): void {
+  const toe = rig.offset[Rig.id('toe' + s)]!;
+  at.y += up + toe.y - (toe.y * Math.cos(heel) - toe.z * Math.sin(heel));
+  at.z += toe.z * (1 - Math.cos(heel)) - toe.y * Math.sin(heel);
+  rig.leg(s, at, pole, heel + 2 * up);
 }
 
 function reset(rig: Rig, x: number, y: number, z: number): void {
@@ -504,11 +520,304 @@ function halay(rig: Rig, u: number, who: number, tail = false): void {
   rig.fk();
 }
 
+/** Balık avı: oltanın atıldığı, balığın takıldığı, çekilip yere serildiği ve boyunun gösterildiği an; bir çekişin süresi */
+const CAST = 0.55;
+const BITE = 1.1;
+const LAND = 2.85;
+const SHOW = 3.55;
+const TUG = 0.4;
+/** Sahnelerde oyuncuların golcünün soluna ve arkasına uzaklığı. Balık: oltadaki, golcüyü belinden tutan, arkadaki iki hamsi. Krampon: boyacı ve üç seyirci */
+const SPOTS: Partial<Record<Party, readonly (readonly [number, number])[]>> = {
+  balik: [[2.5, 0.05], [-0.62, 0.26], [1, 1.35], [1.66, 1.35]],
+  krampon: [[1, -0.35], [-0.55, 0.75], [1.25, 0.85], [0.35, 1.15]],
+};
+const fight = (d: number): number => smooth(BITE, BITE + 0.15, d) * (1 - smooth(2.2, 2.4, d));
+/** Çekişin gücü, 0..1 */
+const haul = (d: number): number => 0.5 - 0.5 * Math.cos(((d - BITE - 0.1) / TUG) * TAU);
+const heave = (d: number): number => smooth(2.25, 2.5, d) * (1 - smooth(LAND + 0.05, LAND + 0.3, d));
+
+/** Avın sonunda gülerek kollarını açar; omuzları kahkahayla sarsılır */
+function laugh(rig: Rig, d: number, who: number): void {
+  const w = smooth(LAND + 0.1, SHOW, d);
+  for (const s of SIDES) reach(rig, s, 0.4, 0.1 + 0.04 * Math.sin(d * 17 + who), 0.2, [0.5, -1, -0.3], w);
+}
+
+/**
+ * Balık avı. Golcü oltayı atıp makarayı sarar, balık takılınca geriye yaslanıp çeker, sonunda kameraya dönüp balığın boyunu gösterir.
+ * who 1 balıktır: ağzından takılır, direnir, çöküp çimde çırpınır. 2 golcüyü belinden tutup birlikte çeker, 3 ve 4 omuz omuza kıvrılan hamsilerdir.
+ */
+function balik(rig: Rig, u: number, who: number, tail = false): void {
+  const d = u + ACTS.balik.act - DANCE_AT;
+  if (who === 1) return fish(rig, d);
+  if (who > 2) return shoal(rig, d, who, who === 3 && tail);
+  const pull = fight(d);
+  const tug = haul(d - 0.03 * who);
+  const up = heave(d - 0.03 * who);
+  const show = smooth(SHOW - 0.15, SHOW + 0.15, d);
+  const wind = who ? 0 : smooth(-0.15, 0.28, d) * (1 - smooth(CAST - 0.14, CAST + 0.02, d));
+  const bite = bump(BITE - 0.05, BITE + 0.25, d);
+  // Balığı kucaklar gibi öne adımlayıp eğilir
+  const scoop = who ? 0 : smooth(LAND + 0.05, LAND + 0.3, d) * (1 - show);
+  const lean = 0.06 - 0.16 * wind + 0.1 * bump(CAST - 0.12, CAST + 0.25, d) * (who ? 0 : 1) + 0.22 * bite - pull * (0.16 + 0.2 * tug) - 0.42 * up + 0.85 * scoop - 0.1 * show;
+  const low = 0.09 * pull + 0.04 * tug * pull + 0.1 * up + 0.24 * scoop;
+  reset(rig, 0, 0.9 - low - 0.015 * Math.abs(Math.sin(d * 11)) * show, -0.08 * pull - 0.18 * up + 0.02 * scoop);
+  turn(rig, 'hips', X, 0.4 * lean);
+  turn(rig, 'spine', X, 0.35 * lean);
+  turn(rig, 'chest', X, 0.25 * lean);
+  turn(rig, 'neck', X, -0.5 * lean);
+  turn(rig, 'chest', Y, -0.35 * wind);
+  const shake = 0.08 * show * Math.sin(d * 23 + who);
+  rig.local[Rig.id('shoulderL')]!.setFromAxisAngle(Z, shake);
+  rig.local[Rig.id('shoulderR')]!.setFromAxisAngle(Z, -shake);
+  const step = who ? 0 : bump(LAND, LAND + 0.32, d);
+  const apart = lerp(0.2, 0.03, show);
+  feet(rig, 0.18, [apart, -apart]);
+  // Yük binince arkadaki ayağın topuğu kalkar
+  tiptoe(rig, 'R', V(-0.18, rig.sole, -apart), V(-0.25, 0.1, 1), 0.55 * Math.max(pull, up, scoop), 0.1 * step + 0.05 * bump(SHOW - 0.15, SHOW + 0.15, d));
+  if (who) {
+    // Önce alkışlar, balık takılınca golcünün beline sarılır
+    const hold = smooth(BITE - 0.05, BITE + 0.2, d) * (1 - smooth(LAND, LAND + 0.2, d));
+    for (const s of SIDES) {
+      reach(rig, s, -0.15 + 0.07 * (1 + Math.sin(d * 15)), 0.02, 0.32, [1, -0.8, 0]);
+      reach(rig, s, -0.03, -0.32 + 0.1 * up, 0.42, [1, -0.5, -0.3], hold);
+    }
+    laugh(rig, d, who);
+  } else {
+    const reel = d * TAU * 2.4;
+    const cast = smooth(CAST - 0.14, CAST + 0.06, d);
+    // Kamış sağ elinde, sol el makarada döner; atarken ikisi de omzunun üstünden savrulur
+    reach(rig, 'R', lerp(0.04, -0.08, cast), lerp(0.3 * wind - 0.15, -0.12 + 0.12 * tug * pull, cast), lerp(0.3 - 0.28 * wind, 0.42 - 0.1 * tug * pull, cast), [1, -0.5, -0.5]);
+    reach(rig, 'L', lerp(-0.12 - 0.12 * wind, -0.06 + 0.02 * Math.cos(reel), cast), lerp(0.26 * wind - 0.25, -0.25 + 0.08 * Math.sin(reel), cast), lerp(0.3 - 0.12 * wind, 0.3 + 0.08 * Math.cos(reel), cast), [1, -0.6, -0.4]);
+    for (const s of SIDES) {
+      reach(rig, s, s === 'R' ? -0.06 : -0.1, s === 'R' ? 0.34 : 0.2, 0.26, [1, -0.4, -0.3], up);
+      reach(rig, s, 0.12, -0.2, 0.44, [1, -0.5, 0], scoop);
+      // "Bu kadardı": iki avuç birbirine bakar, arası balığın boyu
+      reach(rig, s, 0.34 + 0.05 * Math.sin(d * 7), -0.02, 0.32, [0.6, -1, -0.2], show);
+    }
+  }
+  rig.fk();
+  put(rig, who ? 0 : 0.3 * smooth(LAND, LAND + 0.32, d) * (1 - show), 0, lerp(1.15, who ? 0.6 : 0.1, show));
+}
+
+/** Oltaya takılan */
+function fish(rig: Rig, d: number): void {
+  const pull = fight(d);
+  const tug = haul(d - 0.05);
+  const hook = smooth(BITE, BITE + 0.12, d);
+  const kneeling = smooth(2.25, 2.5, d);
+  const prone = smooth(2.46, LAND, d);
+  const wag = Math.sin(d * TAU * (1.4 + 1.2 * hook));
+  // Yerde iki üç kez sıçrar, sonra yavaşlar
+  const tired = 1 - 0.65 * smooth(LAND + 0.4, LAND + 1.4, d);
+  const flop = smooth(LAND - 0.05, LAND + 0.05, d) * Math.abs(Math.sin((d - LAND) * TAU * 1.35)) * tired;
+  const lean = 0.1 + 0.25 * bump(BITE, BITE + 0.25, d) - pull * (0.34 - 0.3 * tug) + 0.5 * kneeling;
+  reset(rig, 0.04 * wag * (1 - prone), lerp(0.87 - 0.1 * pull - 0.05 * pull * Math.abs(wag) - 0.3 * kneeling, 0.17 + 0.1 * flop, prone), 0.6 * prone + 0.1 * kneeling - 0.12 * pull);
+  turn(rig, 'hips', X, lerp(0.4 * lean, 1.52, prone));
+  turn(rig, 'hips', Y, 0.24 * wag * (1 - prone));
+  turn(rig, 'spine', X, lerp(0.35 * lean, -0.12 - 0.3 * flop, prone));
+  turn(rig, 'chest', X, lerp(0.25 * lean, -0.12 - 0.28 * flop, prone));
+  turn(rig, 'chest', Y, -0.4 * wag * (1 - prone));
+  turn(rig, 'neck', X, lerp(-0.4 * lean, -0.35 - 0.2 * flop, prone));
+  const shiver = 0.16 * hook * (1 - prone) * Math.sin(d * TAU * 6);
+  rig.local[Rig.id('shoulderL')]!.setFromAxisAngle(Z, shiver);
+  rig.local[Rig.id('shoulderR')]!.setFromAxisAngle(Z, -shiver);
+  rig.fk();
+  SIDES.forEach((s, i) => {
+    const g = i ? -1 : 1;
+    const bent = kneeling * (1 - prone);
+    rig.leg(s, V(g * 0.17, rig.sole + 0.1 * bent + 0.05 * pull * Math.max(0, g * wag), g * 0.05 + 0.1 * pull), V(g * (0.25 + 0.2 * bent), 0.1, 1), 0.7 * bent);
+    // Yerde iki bacak kuyruk gibi birlikte kalkıp iner
+    for (const [bone, a] of [['upperLeg', 0.12 * flop], ['lowerLeg', 0.18 + 0.75 * flop], ['foot', 0.75]] as const) rig.local[Rig.id(bone + s)]!.slerp(q.setFromAxisAngle(X, a), bone === 'foot' ? smooth(0, 0.4, prone) : prone);
+  });
+  rig.fk();
+  const flap = Math.sin(d * TAU * 3);
+  for (const s of SIDES) {
+    const g = s === 'L' ? 1 : -1;
+    // Kollar yüzgeçtir; takılınca sağ eliyle yanağındaki kancayı tutar
+    reach(rig, s, 0.24 + 0.05 * flap, -0.3 + 0.1 * flap, 0.02, [1, 0.2, -0.6]);
+    if (s === 'R') reach(rig, s, -0.1, 0.13, 0.2, [1, -0.6, 0], hook * (1 - kneeling));
+    reach(rig, s, 0.3, 0.12 + 0.05 * g * flap, 0.1 - 0.14 * flop, [0.8, -0.2, -0.8], prone);
+  }
+  rig.fk();
+  // Her çekişte biraz daha yaklaşır
+  let near = 0;
+  for (let n = 0; n < 3; n++) near += smooth(BITE + (n + 0.3) * TUG, BITE + (n + 0.75) * TUG, d) / 3;
+  put(rig, -0.34 * near, 0.1 * near, -1.3);
+  lift(rig);
+}
+
+/** Arkada omuz omuza kıvrılan hamsiler; her çekişte golcüye doğru savrulurlar */
+function shoal(rig: Rig, d: number, who: number, alone: boolean): void {
+  const swim = 1 - smooth(LAND, SHOW, d);
+  const wave = Math.sin(d * TAU * 1.25) * swim;
+  const jerk = fight(d) * haul(d) + heave(d);
+  reset(rig, 0.1 * wave - 0.05 * jerk, 0.88 - 0.05 * Math.abs(wave) - 0.04 * jerk - 0.02 * Math.abs(Math.sin(d * 11)) * (1 - swim), 0);
+  turn(rig, 'hips', Y, 0.3 * wave);
+  turn(rig, 'hips', Z, 0.1 * wave + 0.08 * jerk);
+  turn(rig, 'spine', Z, -0.2 * wave + 0.08 * jerk);
+  turn(rig, 'chest', Y, -0.35 * wave);
+  const shake = 0.08 * (1 - swim) * Math.sin(d * 23 + who);
+  rig.local[Rig.id('shoulderL')]!.setFromAxisAngle(Z, shake);
+  rig.local[Rig.id('shoulderR')]!.setFromAxisAngle(Z, -shake);
+  feet(rig, 0.18, [0.03, -0.03], [0.07 * Math.max(0, -wave), 0.07 * Math.max(0, wave)]);
+  const flap = Math.sin(d * TAU * 2.5 + who);
+  for (const s of SIDES) {
+    // İçteki kol arkadaşının omzunda, dıştaki yüzgeç
+    if (!alone && (s === 'L') === (who === 3)) {
+      const g = s === 'L' ? 1 : -1;
+      const top = rig.pos[Rig.id('upperArm' + s)]!;
+      rig.limb('arm', s, V(top.x + g * 0.33, top.y + (g > 0 ? 0.1 : 0.05), top.z - (g > 0 ? 0.05 : 0.11)), V(g * 0.4, -0.5, -0.8));
+    } else reach(rig, s, 0.3 + 0.05 * flap, -0.18 + 0.12 * flap, 0.04, [1, 0.1, -0.5]);
+  }
+  laugh(rig, d, who);
+  rig.fk();
+}
+
+/** Krampon parlatma: boyacının çöktüğü, forma ucuna geçtiği, işin bittiği ve birlikte kalktıkları an; bir fırça darbesinin süresi */
+const KNELT = 0.7;
+const SHIRT = 1.85;
+const DONE = 2.6;
+const RISE = 3.2;
+const BRUSH = 0.3;
+/** Golcünün gövdesinin ve boyacının dönüklüğü, uzatılan ayağın bileği (golcünün gövdesine göre) */
+const SHOW_YAW = 1.05;
+const SHINE_YAW = -1.25;
+/** Boyacının çökerken bastığı yer */
+const TOES = -0.42;
+const ANKLE = V(-0.12, 0.13, 0.44);
+/** Uzatılan kramponun burnu, golcünün koşu yönüne göre */
+const SHOE = V(ANKLE.x, 0.17, ANKLE.z + 0.12).applyAxisAngle(Y, SHOW_YAW);
+
+/**
+ * Krampon parlatma. Golcü ayağını topuğunun üstünde uzatır, elleri belinde gururla bekler; who 1 önünde diz çöküp iki eliyle fırçalar,
+ * forma ucuyla son bir kez parlatır, "tertemiz" işareti yapar ve birlikte ayağa kalkarlar. Ötekiler çevrede eğilip bakar, sonra alkışlar.
+ */
+function krampon(rig: Rig, u: number, who: number): void {
+  const d = u + ACTS.krampon.act - DANCE_AT;
+  if (who === 1) return shine(rig, d);
+  const joy = smooth(RISE, RISE + 0.35, d);
+  if (who) {
+    const lag = d - 0.08 * who;
+    const peek = smooth(0.4, 0.8, lag) * (1 - smooth(DONE, DONE + 0.35, lag));
+    const sw = Math.sin(lag * 8);
+    reset(rig, 0.03 * sw * (1 - peek), 0.9 - 0.13 * peek - 0.02 * Math.abs(sw) * (1 - peek), -0.1 * peek);
+    turn(rig, 'hips', X, 0.4 * peek);
+    turn(rig, 'spine', X, 0.3 * peek);
+    turn(rig, 'neck', X, -0.2 * peek);
+    feet(rig, 0.2, [0.04, -0.04]);
+    for (const s of SIDES) {
+      reach(rig, s, -0.15 + 0.07 * (1 + Math.sin(lag * 15)), 0.03, 0.32, [1, -0.8, 0]);
+      // Eller dizlerde, pür dikkat
+      rig.limb('arm', s, rig.pos[Rig.id('lowerLeg' + s)]!.clone().add(V(0, 0.12, 0.02)), V(s === 'L' ? 1 : -1, 0.2, -0.5), peek);
+      reach(rig, s, 0.24, 0.42 + 0.04 * Math.sin(d * 13 + who), 0.06, [1, -0.4, -0.3], joy);
+    }
+    rig.fk();
+    return put(rig, 0, 0, [0, 0, 0.45, -0.55, 0.05][who]! * (1 - joy));
+  }
+  const out = smooth(-0.1, 0.3, d) * (1 - smooth(RISE, RISE + 0.3, d));
+  const proud = smooth(DONE - 0.1, DONE + 0.3, d);
+  const chuckle = proud * Math.sin(d * 21);
+  const tap = Math.max(0, Math.sin((d - DONE) * TAU * 2.4)) * smooth(DONE, DONE + 0.05, d) * (1 - smooth(DONE + 0.4, DONE + 0.45, d));
+  reset(rig, 0.05 * out, 0.9 - 0.03 * out + 0.006 * chuckle, -0.1 * out);
+  turn(rig, 'hips', X, -0.05 * out);
+  turn(rig, 'spine', X, -0.05 * out - 0.07 * proud);
+  turn(rig, 'chest', X, -0.05 * proud);
+  turn(rig, 'neck', X, 0.2 * out * (1 - proud) - 0.2 * proud);
+  rig.local[Rig.id('shoulderL')]!.setFromAxisAngle(Z, 0.07 * chuckle);
+  rig.local[Rig.id('shoulderR')]!.setFromAxisAngle(Z, -0.07 * chuckle);
+  rig.fk();
+  rig.leg('L', V(0.15, rig.sole, -0.14 * out), V(0.3, 0.1, 1));
+  // Topuk çimde, burun yukarıda; iş bitince burnunu iki kez vurup denetler
+  rig.leg('R', V(lerp(-0.15, ANKLE.x, out), lerp(rig.sole, ANKLE.y - 0.02, out) + 0.14 * bump(-0.1, 0.3, d) + 0.08 * bump(RISE, RISE + 0.3, d), ANKLE.z * out), V(-0.15, 0.1, 1), -0.36 * out * (1 - tap));
+  for (const s of SIDES) {
+    reach(rig, s, 0.1, -0.42, 0.06, [1, 0.1, -0.7]);
+    // Kalkarken boyacıyı omzundan tutup kaldırır, öteki yumruğu göğe
+    if (s === 'L') reach(rig, s, 0.05, 0, 0.46, [1, -0.5, -0.3], joy);
+    else reach(rig, s, 0.12, 0.46 + 0.04 * Math.sin(d * 13), 0.06, [1, -0.3, -0.2], joy);
+  }
+  rig.fk();
+  put(rig, 0, 0, lerp(SHOW_YAW, 0.45, joy));
+}
+
+/** Kramponu parlatan */
+function shine(rig: Rig, d: number): void {
+  const k = smooth(0.1, KNELT, d) * (1 - smooth(RISE, RISE + 0.4, d));
+  const work = smooth(KNELT - 0.2, KNELT, d) * (1 - smooth(DONE, DONE + 0.2, d));
+  const cloth = smooth(SHIRT - 0.12, SHIRT + 0.06, d);
+  const joy = smooth(RISE + 0.1, RISE + 0.45, d);
+  const okay = smooth(DONE + 0.05, DONE + 0.25, d) * (1 - joy);
+  const rub = Math.sin(((d - KNELT) / lerp(BRUSH, BRUSH * 0.6, cloth)) * Math.PI);
+  const yaw = lerp(SHINE_YAW, -0.45, joy);
+  // Ayak uçları yerinden oynamaz; dizler öne inerken gövde de öne gelir
+  reset(rig, 0, lerp(0.9, 0.49, k) - 0.02 * work * Math.abs(rub), lerp(TOES, -0.06, k));
+  const bow = 1.12 * work + 0.12 * okay + 0.35 * bump(0.1, KNELT, d);
+  turn(rig, 'hips', X, 0.3 * bow);
+  turn(rig, 'spine', X, 0.42 * bow);
+  turn(rig, 'chest', X, 0.28 * bow);
+  turn(rig, 'chest', Y, 0.16 * rub * work);
+  turn(rig, 'neck', X, -0.25 * bow);
+  rig.fk();
+  SIDES.forEach((s, i) => {
+    const g = i ? -1 : 1;
+    // Kalkıp dönerken ayaklarını sırayla kaldırır
+    const step = 0.09 * bump(RISE + 0.12 + 0.14 * i, RISE + 0.34 + 0.14 * i, d);
+    // Diz çökerken topuk kalkar, ayak ucu yerde kalır
+    const at = V(g * 0.17, rig.sole, TOES);
+    const pole = V(g * 0.2, lerp(0.1, -0.5, k), 1);
+    rig.leg(s, at, pole);
+    const shin = rig.pos[Rig.id('lowerLeg' + s)]!.clone().sub(rig.pos[Rig.id('foot' + s)]!);
+    const tilt = Math.atan2(shin.z, shin.y);
+    const heel = Math.max(0, tilt - 0.5);
+    tiptoe(rig, s, at, pole, heel, step);
+  });
+  // Krampon, boyacının kendi gövdesine göre nerede
+  const [side, back] = SPOTS.krampon![0]!;
+  const shoe = SHOE.clone().sub(V(side, 0, -back)).applyAxisAngle(Y, -yaw);
+  SIDES.forEach((s, i) => {
+    const g = i ? -1 : 1;
+    reach(rig, s, 0.16, -0.36, 0.2, [1, -0.2, -0.7]);
+    if (work > 0) {
+      // İki el sırayla ileri geri; sonra forma ucunu iki elinin arasında gerip hızlıca siler
+      const stroke = g * rub;
+      const brush = shoe.clone().add(V(g * 0.075, 0.02 * Math.abs(rub), 0.1 + 0.1 * stroke));
+      const buff = shoe.clone().add(V(g * 0.1 + 0.06 * rub, -0.02 * stroke, 0.09));
+      rig.limb('arm', s, brush.lerp(buff, cloth), V(g, 0.1, -0.4), work);
+    }
+    // "İş tamam, tertemiz": sağ el havada, sol el dizinde
+    if (i) reach(rig, s, 0.16, 0.2 + 0.03 * Math.sin(d * 12), 0.3, [1, -0.8, -0.2], okay);
+    else rig.limb('arm', s, rig.pos[Rig.id('lowerLeg' + s)]!.clone().add(V(0, 0.12, 0.02)), V(1, 0.2, -0.5), okay);
+    reach(rig, s, i ? 0.05 : 0.14, i ? 0 : 0.46 + 0.04 * Math.sin(d * 13), i ? 0.4 : 0.06, [1, -0.4, -0.3], joy);
+  });
+  rig.fk();
+  put(rig, 0, 0, yaw);
+  lift(rig);
+}
+
+/** Son davulla çimin ya da parıltının kalktığı yer: golcünün önüne ve soluna uzaklığı */
+export const THUD: Record<Dance, [front: number, side: number]> = { guller: [0.35, 0], kolbasti: [0, 0], topal: [0.7, 0], halay: [0, 0], balik: [0.1, 1.3], krampon: [SHOE.z, SHOE.x] };
+
+/** Oltanın s anındaki hâli: kamışın yönü (golcünün koşu yönüne göre), bükümü, golcünün elinden düşme payı ve misinanın ucunun balığa varma payı. Av yoksa null */
+export function rod(s: number): { yaw: number; rise: number; bend: number; drop: number; out: number; bite: number } | null {
+  const d = s - DANCE_AT;
+  if (d < -0.35) return null;
+  const wind = smooth(-0.15, 0.28, d) * (1 - smooth(CAST - 0.14, CAST + 0.02, d));
+  const pull = fight(d);
+  const drop = smooth(LAND + 0.02, LAND + 0.35, d);
+  return {
+    yaw: 1.15,
+    rise: lerp(0.75 + 1.3 * wind - 0.35 * bump(CAST - 0.1, CAST + 0.35, d) + pull * (0.1 + 0.25 * haul(d)) + 0.65 * heave(d), 0.03, drop),
+    bend: (0.25 * bump(BITE - 0.05, BITE + 0.3, d) + 0.3 * pull * (0.5 + haul(d)) + 0.35 * heave(d)) * (1 - drop),
+    drop, out: smooth(CAST - 0.02, CAST + 0.3, d), bite: smooth(BITE - 0.12, BITE + 0.03, d),
+  };
+}
+
 const POSE: Partial<Record<Party, (rig: Rig, u: number, who: number, tail?: boolean) => void>> = {
   guller,
   kolbasti,
   topal,
   halay,
+  balik,
+  krampon,
   okcu: archer,
   kayma(rig, u) {
     // Dizlerinin üstüne iner, geriye yaslanıp kollarını açar, sonra yumruklarını sıkıp öne kapanır
@@ -680,9 +989,9 @@ export function matePose(rig: Rig, kind: Party, s: number, who = 1, tail = false
 
 const dip = (kind: Party, s: number): number => (kind === 'guller' ? bottom((s - DANCE_AT) / DANCE) : kind === 'kolbasti' ? crouch(s - DANCE_AT) : kind === 'topal' ? span(0, HEAL - 0.2, s - DANCE_AT) : 0);
 /** Hilaldeki arkadaşın golcüye dönüklüğü, rad: çömelince iyice ona dönerler */
-export const turnIn = (kind: Party, s: number, rank: number): number => (kind === 'halay' ? 0 : kind === 'guller' ? 0.4 + 0.55 * dip(kind, s) : 0.12 + (kind === 'topal' ? 0.45 : 0.6) * dip(kind, s)) * (rank < 2 ? 1 : 0.6);
-/** Oyunun dibinde golcüye mi bakıyorlar */
-export const facing = (kind: Party, s: number): boolean => dip(kind, s) > 0.5;
+export const turnIn = (kind: Party, s: number, rank: number): number => (ACTS[kind].team !== 'hilal' ? 0 : kind === 'guller' ? 0.4 + 0.55 * dip(kind, s) : 0.12 + (kind === 'topal' ? 0.45 : 0.6) * dip(kind, s)) * (rank < 2 ? 1 : 0.6);
+/** Golcünün baktıkları yüksekliği, m; 0 ise kameraya bakarlar. Oyunun dibinde ve av sürerken golcüye, silinirken krampona */
+export const watch = (kind: Party, s: number): number => (dip(kind, s) > 0.5 || (kind === 'balik' && s - DANCE_AT < LAND) ? 1 : kind === 'krampon' && s - DANCE_AT < DONE ? 0.12 : 0);
 
 export type Beat = 'dum' | 'tek' | 'kasik' | 'alkis' | 'vur';
 /** Yöre oyunlarının davul, kaşık ve alkışı; saniyeler golden sonra */
@@ -705,6 +1014,18 @@ export const BEATS: Record<Dance, [at: number, beat: Beat][]> = {
   halay: ([
     ...Array.from({ length: 11 }, (_, i) => i - 1).flatMap((n): [number, Beat][] => [[n * PACE, 'dum'], [(n + 0.5) * PACE, 'tek'], ...(n % 2 ? [[(n + 0.75) * PACE, 'tek'] as [number, Beat]] : [])]),
     [HOPS, 'dum'], [STAMP, 'vur'],
+  ] as [number, Beat][]).map(([t, b]) => [DANCE_AT + t, b]),
+  // Balık avı: makara kaşık gibi tıkırdar, her çekişe bir davul, balık yere serilince patlar ve alkış başlar
+  balik: ([
+    [CAST, 'tek'], ...[0.7, 0.78, 0.86, 0.94, 1.02].map((t): [number, Beat] => [t, 'kasik']), [BITE, 'dum'],
+    ...[0, 1, 2].flatMap((n): [number, Beat][] => [[BITE + 0.1 + (n + 0.5) * TUG, 'dum'], [BITE + 0.1 + (n + 0.75) * TUG, 'kasik'], [BITE + 0.1 + (n + 1) * TUG, 'kasik']]),
+    [2.55, 'tek'], [2.65, 'tek'], [2.75, 'tek'], [LAND, 'vur'], ...Array.from({ length: 6 }, (_, i): [number, Beat] => [SHOW - 0.3 + i * 0.25, 'alkis']),
+  ] as [number, Beat][]).map(([t, b]) => [DANCE_AT + t, b]),
+  // Krampon: her fırça darbesine bir kaşık, forma ucunda hızlanır, iş bitince davul, kalkarken alkış
+  krampon: ([
+    [0.25, 'dum'], ...[0, 1, 2, 3].flatMap((n): [number, Beat][] => [[KNELT + n * BRUSH, n % 2 ? 'tek' : 'dum'], [KNELT + (n + 0.5) * BRUSH, 'kasik']]),
+    ...[0, 1, 2, 3].map((n): [number, Beat] => [SHIRT + n * BRUSH * 0.6, 'kasik']), [DONE, 'vur'], [DONE + 0.2, 'tek'], [DONE + 0.4, 'tek'],
+    ...[0, 1, 2, 3].map((n): [number, Beat] => [RISE + 0.1 + n * 0.25, 'alkis']),
   ] as [number, Beat][]).map(([t, b]) => [DANCE_AT + t, b]),
 };
 export const danceOf = (kind: Party | null): Dance | null => (kind && kind in BEATS ? (kind as Dance) : null);
@@ -761,6 +1082,7 @@ export function gatherAt(star: { x: number; z: number; yaw: number }, kind: Part
     side = (i % 2 ? -1 : 1) * (i < 2 ? 1.3 : 0.68);
     back = i < 2 ? 0.7 : 1.3;
   } else if (team === 'sira') side = NEXT * n;
+  else if (team === 'sahne') [side, back] = SPOTS[kind]![i % 4]!;
   else if (team === 'arka') back = 0.88 * n;
   else if (team === 'yan') {
     side = (i % 2 ? 1 : -1) * 1.05 * Math.ceil(n / 2);
@@ -792,9 +1114,10 @@ export class Deck {
         [this.left[i], this.left[j]] = [this.left[j]!, this.left[i]!];
       }
       if (this.left[0] === this.last) this.left.push(this.left.shift()!);
-      // Yöre oyunlarının her biri turda iki kez oynanır: biri başlarda, biri sonlara doğru, hiç art arda değil
-      for (const from of [1, 10]) {
+      // Yöre oyunlarının ve sahnelerin her biri turda iki kez oynanır: biri başlarda, biri sonlara doğru, hiç art arda değil
+      for (const half of [0, 1]) {
         const dances = Object.keys(BEATS) as Dance[];
+        const from = 1 + half * 2 * dances.length;
         for (let i = 0; dances.length; i++) this.left.splice(from + 2 * i, 0, dances.splice(Math.floor(this.random() * dances.length), 1)[0]!);
       }
     }

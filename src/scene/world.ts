@@ -2,7 +2,8 @@ import { Frustum, Matrix4, Quaternion, Raycaster, Vector2, Vector3, type Texture
 import { Character, type Look } from '../actors/character';
 import { fieldSpots } from '../actors/field';
 import { Mendil } from '../actors/mendil';
-import { ACTS, BEATS, danceOf, Deck, type Beat, type Party } from '../actors/party';
+import { Olta } from '../actors/olta';
+import { ACTS, BEATS, danceOf, Deck, THUD, type Beat, type Party } from '../actors/party';
 import { arrive, FieldMan, Keeper, Kicker, WallMan, type Celebration } from '../actors/players';
 import { clash, RIVALS, rivalsFor } from '../actors/teams';
 import type { Game } from '../core/game';
@@ -50,6 +51,7 @@ export class World {
   private readonly keeper: Keeper;
   private readonly field: FieldMan[];
   private readonly mendil = new Mendil();
+  private readonly olta = new Olta();
   /** Rakip formasını giyenler: baraj, kaleci, sahadaki rakipler */
   private readonly rivals: { c: Character; keeper: boolean; number: number }[];
   /** Kamera golcüye döndü mü */
@@ -114,7 +116,7 @@ export class World {
       ...this.wall.map((w, i) => ({ c: w.c, keeper: false, number: NUMBERS[i]! })), { c: this.keeper.c, keeper: true, number: 1 },
       ...this.field.flatMap((m, i) => (m.home ? [] : [{ c: m.c, keeper: false, number: EXTRAS[i]!.number }])),
     ];
-    scene.add(this.mendil.mesh, this.kicker.c.group, ...this.rivals.map((r) => r.c.group), ...this.field.filter((m) => m.home).map((m) => m.c.group));
+    scene.add(this.mendil.mesh, this.olta.mesh, this.kicker.c.group, ...this.rivals.map((r) => r.c.group), ...this.field.filter((m) => m.home).map((m) => m.c.group));
     this.confetti = makeConfetti(calm ? 0 : q.name === 'low' ? 120 : 260);
     this.bits = new Particles(q.particles);
     scene.add(this.guide.group, this.target.mesh, this.trail.mesh, this.confetti.mesh, this.wind.mesh, this.bits.points);
@@ -392,6 +394,9 @@ export class World {
     for (const w of this.wall) w.update(pre, clock, ball.position, eye, lost);
     const end = party && { ...this.kicker.star(party, 9), kind: party.kind };
     for (const m of this.field) m.update(pre, clock, ball.position, eye, end, game.party);
+    const fish = party?.kind === 'balik' && game.party ? this.field.find((m) => m.first) : null;
+    if (fish) this.olta.update(party!.s, party!.yaw, this.kicker.fingers(), fish.mouth());
+    else this.olta.mesh.visible = false;
     const star = party && game.party ? { ...this.kicker.star(party), s: party.s, cam: ACTS[party.kind].cam } : null;
     if (star) {
       const { act, thud, drag } = ACTS[party!.kind];
@@ -403,14 +408,18 @@ export class World {
         this.rig.kick(0.05);
       }
       const dance = danceOf(party!.kind);
-      const heel = dance === 'guller' ? 0.35 : dance === 'topal' ? 0.7 : 0;
       if (dance)
         for (const [at, beat] of BEATS[dance])
           if (this.partyAt + act < at && u + act >= at) {
             this.beat(beat);
             if (beat !== 'vur') continue;
-            this.bits.burst('grass', { x: star.x + Math.sin(star.yaw) * heel, y: 0.04, z: star.z + Math.cos(star.yaw) * heel }, 24, { x: 0, y: 0.8, z: 0 });
-            this.rig.kick(0.05);
+            const [front, side] = THUD[dance];
+            const [sin, cos] = [Math.sin(star.yaw), Math.cos(star.yaw)];
+            const spot = { x: star.x + sin * front + cos * side, y: 0.04, z: star.z + cos * front - sin * side };
+            // Parlatılan krampon ışıldar, ötekilerde çim kalkar
+            if (dance === 'krampon') this.bits.burst('spark', { ...spot, y: 0.2 }, 26, { x: 0, y: 0.6, z: 0 }, '#fff3b0');
+            else this.bits.burst('grass', spot, 24, { x: 0, y: 0.8, z: 0 });
+            if (dance !== 'krampon') this.rig.kick(0.05);
           }
       this.partyAt = u;
     } else {

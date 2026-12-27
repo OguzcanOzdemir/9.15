@@ -558,5 +558,15 @@
     ["S: [joyful, laughing] Bunlar halay çekiyorlar! Halayın başı sahada, sonu otoparkta!", "D: [sassy] Beni ortaya alın, elbisem parlasın!"],
     ["S: [joyful, laughing] Halay çekiyorlar! Hakem bile serçe parmağını uzattı!", "B: [joyful shouting] Mendil bende! Başa ben geçerim!"],
     "S: [joyful, laughing] Halay çekiyorlar! Kaleci küstü ama ayağı tempo tutuyor!"
+  ],
+  "balik": [
+    "S: [joyful, laughing] Oltaya geldi! Balık büyük, yem kaleciydi!",
+    "S: [joyful, laughing] Çek, çek! Bu balık iki kilo, akşama on kilo!",
+    "S: [joyful, laughing] Balık tutuyorlar! Biri tavayı kızdırsın, kaleci un getirsin!"
+  ],
+  "krampon": [
+    "S: [joyful, laughing] Krampon parlatılıyor! Bu ayağı sigortalatın!",
+    "S: [joyful, laughing] Öyle parlattı ki kaleci güneş gözlüğü istedi!",
+    "S: [joyful, laughing] Silin o kramponu! Üstünde kalecinin gözyaşı var!"
   ]
 }

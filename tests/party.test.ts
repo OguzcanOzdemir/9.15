@@ -1,7 +1,7 @@
 import { Bone, Group, Quaternion, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { settle } from '../src/actors/moves';
-import { ACTS, BEATS, cheer, gatherAt, matePose, PARTIES, partyPose, turnIn } from '../src/actors/party';
+import { ACTS, BEATS, cheer, gatherAt, matePose, PARTIES, partyPose, rod, turnIn } from '../src/actors/party';
 import { Rig } from '../src/actors/rig';
 
 // Projede Node tipleri yok
@@ -55,7 +55,7 @@ describe('gol sevinci', () => {
       partyPose(a, b, kind, s);
       check(a, `golcü ${s.toFixed(2)} s`);
       if (ACTS[kind].team === 'halka' || s < ACTS[kind].act) continue;
-      for (const who of ['hilal', 'sira'].includes(ACTS[kind].team) ? [1, 2, 3, 4] : [1]) {
+      for (const who of ['hilal', 'sira', 'sahne'].includes(ACTS[kind].team) ? [1, 2, 3, 4] : [1]) {
         matePose(a, kind, s, who);
         check(a, `arkadaş ${who} ${s.toFixed(2)} s`);
       }
@@ -144,6 +144,54 @@ describe('gol sevinci', () => {
       const end = at(4.8, who);
       for (const h of ['handL', 'handR']) expect(end(h).y).toBeGreaterThan(end('head').y);
     }
+  });
+
+  it('balık: golcü geriye yaslanıp çeker, balık direnir, yere serilip golcünün önünde kalır; olta elden balığın ağzına uzanır', () => {
+    const at = (s: number, who: number) => {
+      if (who) matePose(a, 'balik', s, who);
+      else partyPose(a, b, 'balik', s);
+      a.fk();
+      const { x, z } = who ? gatherAt({ x: 0, z: 0, yaw: 0 }, 'balik', who - 1) : { x: 0, z: 0 };
+      const pos = a.pos.map((p) => p.clone().add(new Vector3(x, 0, z)));
+      return (n: string) => pos[Rig.id(n)]!;
+    };
+    expect(at(1.4, 1)('hips').y).toBeGreaterThan(0.75);
+    for (const s of [4.2, 4.6, 5.2]) {
+      expect(at(s, 1)('hips').y, 'yere serilmiyor').toBeLessThan(0.35);
+      const head = at(s, 1)('head').clone();
+      for (const n of ['footL', 'footR']) expect(head.distanceTo(at(s, 0)(n)), 'balık golcünün ayağının üstünde').toBeGreaterThan(0.35);
+    }
+    // Sonunda iki elinin arası balığın boyu kadardır
+    const end = at(5, 0);
+    expect(end('handL').distanceTo(end('handR'))).toBeGreaterThan(0.8);
+    expect(rod(0.5)).toBeNull();
+    expect(rod(1.3)!.out).toBe(0);
+    expect(rod(2.6)!).toMatchObject({ out: 1, bite: 1, drop: 0 });
+    expect(rod(5)!.drop).toBe(1);
+  });
+
+  it('krampon: boyacı çöker, iki eli de kramponun üstünde gidip gelir, dizleri çime değer, birlikte kalkarlar', () => {
+    const at = (r: Rig, s: number, who: number) => {
+      if (who) matePose(r, 'krampon', s, who);
+      else partyPose(r, b, 'krampon', s);
+      r.fk();
+      const { x, z } = who ? gatherAt({ x: 0, z: 0, yaw: 0 }, 'krampon', who - 1) : { x: 0, z: 0 };
+      const pos = r.pos.map((p) => p.clone().add(new Vector3(x, 0, z)));
+      return (n: string) => pos[Rig.id(n)]!;
+    };
+    for (let s = 2.05; s < 3.7; s += 0.05) {
+      const toe = at(a, s, 0)('toeR').clone();
+      const man = at(a, s, 1);
+      for (const h of ['handL', 'handR']) expect(man(h).distanceTo(toe), `${s.toFixed(2)} s el kramponda değil`).toBeLessThan(0.3);
+      for (const k of ['lowerLegL', 'lowerLegR']) {
+        expect(man(k).y, 'diz havada').toBeLessThan(0.13);
+        expect(man(k).y, 'diz çimin altında').toBeGreaterThan(0.03);
+      }
+    }
+    // Çökerken ayak ucu yerinden oynamaz
+    const toe = at(a, 1.4, 1)('toeL').clone();
+    for (const s of [1.6, 1.8, 2, 3]) expect(at(a, s, 1)('toeL').distanceTo(toe), `${s} s ayak kayıyor`).toBeLessThan(0.04);
+    for (const who of [0, 1, 2, 3, 4]) expect(at(a, 5, who)('hips').y).toBeGreaterThan(0.8);
   });
 
   it('omuzun kolla kalkması elleri ve dirseğin yönünü bozmaz', () => {

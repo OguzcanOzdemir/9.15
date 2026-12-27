@@ -150,7 +150,7 @@ describe('spikerin sırası', () => {
     expect(talk({ top: true })).toBe(12);
   });
 
-  it.each(['guller', 'kolbasti', 'topal', 'halay'] as const)('%s oynanırken her seferinde söyler', (dance) => {
+  it.each(['guller', 'kolbasti', 'topal', 'halay', 'balik', 'krampon'] as const)('%s oynanırken her seferinde söyler', (dance) => {
     const { s, said, run } = make();
     for (let i = 0; i < 6; i++) {
       s.result(shot('goal'), game(), false, dance);
