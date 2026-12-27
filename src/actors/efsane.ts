@@ -15,7 +15,7 @@ export type Legend = 'ufo' | 'roket' | 'dev' | 'cenaze' | 'haber' | 'donma' | 'v
 /** Sahnenin golden sonra başladığı an; buradaki bütün saniyeler (d) ondan sayılır ve sahne d = 4.4'te biter */
 export const START = 1.2;
 
-interface Scene {
+export interface Scene {
   look: number;
   cam: PartyCam;
   /** Arkadaşların golcünün soluna ve arkasına uzaklığı */
@@ -26,6 +26,14 @@ interface Scene {
   watch: (d: number) => number;
   beats: [at: number, beat: Beat][];
   thud?: [front: number, side: number];
+  /** Yerde sürüklendiği süre */
+  drag?: number;
+  /** Sahne kale önündeyse golcünün dünyadaki yeri; kaleye sırtı dönüktür */
+  at?: { x: number; z: number };
+  /** Sahneye katılan kaleci ya da yan hakem: golcünün soluna ve önüne uzaklığı, kameraya bakma payı */
+  guest?: { readonly who: 'kaleci' | 'hakem'; readonly side: number; readonly front: number; readonly look?: number };
+  /** Kimse kutlamaz: konfeti de alkış da yok */
+  quiet?: boolean;
 }
 export const KEEPER = 9;
 
@@ -38,7 +46,7 @@ function rest(rig: Rig, d: number, who: number, low = 0, lean = 0): void {
   feet(rig, 0.18, [0.03, -0.03]);
 }
 /** İki kolunu havaya kaldırıp sallar */
-function hooray(rig: Rig, d: number, who: number, w: number): void {
+export function hooray(rig: Rig, d: number, who: number, w: number): void {
   for (const s of SIDES) reach(rig, s, 0.2, 0.43 + 0.05 * Math.sin(d * 13 + who), 0.08, [1, -0.3, -0.3], w);
 }
 const clap = (rig: Rig, d: number, w: number) => {
@@ -462,9 +470,8 @@ export const LEGENDS: Record<Legend, Scene> = {
     beats: [...REWIND.flatMap((t): [number, Beat][] => [[t, 'bip'], [t + 0.45, 'dum']]), [2.9, 'tek'], [3.1, 'tek'], [VERDICT, 'vur'], ...every(3.7, 4.2, 0.25, 'alkis')],
   },
   belediye: {
-    look: 0.2, spots: [[2.95, 0.1], [-0.85, 0.45], [-0.3, 1.05], [-1.5, 0.9]], pose: belediye, watch: () => 0, thud: [WALL.z + 0.3, WALL.x],
+    look: 0.2, guest: { who: 'kaleci', side: TRAPPED.x, front: TRAPPED.z, look: 0.7 }, spots: [[2.95, 0.1], [-0.85, 0.45], [-0.3, 1.05], [-1.5, 0.9]], pose: belediye, watch: () => 0, thud: [WALL.z + 0.3, WALL.x],
     cam: { a: 0.08, far: 6.6, y: 1.35, orbit: 0, wide: true, aside: 0.5, mid: 1.05, zoom: { from: START - 0.6, to: START + 9, far: 0.6, up: 0.25 } },
     beats: [...every(-0.2, 3, 0.4, 'motor'), ...every(WALL.from, WALL.to, 0.25, 'tugla'), [WALL.to + 0.2, 'vur'], ...every(3.6, 4.2, 0.25, 'alkis')],
   },
 };
-export const legendOf = (kind: string): Scene | null => (kind in LEGENDS ? LEGENDS[kind as Legend] : null);

@@ -1,70 +1,11 @@
 import {
-  AdditiveBlending, BoxGeometry, CanvasTexture, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector3,
-  Sprite, SpriteMaterial, type BufferGeometry, type Material, type Object3D,
+  BoxGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, Group, InstancedMesh, Matrix4, MeshBasicMaterial, MeshStandardMaterial, SphereGeometry, Sprite, SpriteMaterial, TorusGeometry, Vector3,
 } from 'three';
 import { clamp, lerp, smooth } from '../physics/vec';
-import { bier, DESK, flame, FREEZE, POP, REWIND, START, UFO, ufoRise, VERDICT, WALL, type Legend } from './efsane';
-
-const TAU = Math.PI * 2;
-/** Oyuncunun bir kemiğinin dünyadaki yeri; off: kemiğin kendi eksenlerinde kayma */
-export type Bone = (name: string, off?: Vector3) => Vector3;
-export interface Actors {
-  star: Bone;
-  mate: Bone | null;
-  eye: Vector3;
-}
-/** d: sahnenin saniyesi (START'tan sonra) */
-type Prop = { root: Group; update: (d: number, clock: number, who: Actors) => void };
-
-const paints = new Map<string, MeshStandardMaterial>();
-const paint = (color: string, rough = 0.6, metal = 0, glow = 0): MeshStandardMaterial => {
-  const key = `${color}${rough}${metal}${glow}`;
-  let m = paints.get(key);
-  if (!m) paints.set(key, (m = new MeshStandardMaterial({ color, roughness: rough, metalness: metal, emissive: color, emissiveIntensity: glow })));
-  return m;
-};
-function add(to: Object3D, g: BufferGeometry, m: Material, x = 0, y = 0, z = 0, shadow = true): Mesh {
-  const o = new Mesh(g, m);
-  o.position.set(x, y, z);
-  o.castShadow = shadow;
-  to.add(o);
-  return o;
-}
-const box = (to: Object3D, w: number, h: number, d: number, color: string, x: number, y: number, z: number, rough = 0.6): Mesh => add(to, new BoxGeometry(w, h, d), paint(color, rough), x, y, z);
-const light = (color: string, opacity: number): MeshBasicMaterial => new MeshBasicMaterial({ color: new Color(color).multiplyScalar(1.6), transparent: true, opacity, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, fog: false });
-
-const FONT = '"Sofia Sans Extra Condensed Variable", "Arial Narrow", sans-serif';
-/** Üstüne çizilen yüzey; draw her çağrıldığında yeniden boyanır */
-function screen(w: number, h: number, px: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void, glow = 0.55): Mesh<PlaneGeometry, MeshStandardMaterial> & { redraw: () => void } {
-  const c = document.createElement('canvas');
-  c.width = Math.round(w * px);
-  c.height = Math.round(h * px);
-  const g = c.getContext('2d')!;
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  const map = new CanvasTexture(c);
-  map.colorSpace = SRGBColorSpace;
-  map.anisotropy = 4;
-  const o = new Mesh(new PlaneGeometry(w, h), new MeshStandardMaterial({ map, roughness: 0.7, emissive: '#fff', emissiveMap: map, emissiveIntensity: glow }));
-  const redraw = () => {
-    draw(g, c.width, c.height);
-    map.needsUpdate = true;
-  };
-  redraw();
-  return Object.assign(o, { redraw });
-}
-/** Yazıyı kutuya sığdırır */
-function write(g: CanvasRenderingContext2D, text: string, x: number, y: number, px: number, max: number, color: string): void {
-  g.font = `900 ${px}px ${FONT}`;
-  const w = g.measureText(text).width;
-  if (w > max) g.font = `900 ${(px * max) / w}px ${FONT}`;
-  g.fillStyle = color;
-  g.fillText(text, x, y);
-}
-const faceEye = (o: Object3D, root: Object3D, eye: Vector3) => {
-  const at = root.worldToLocal(eye.clone()).sub(o.position);
-  o.rotation.y = Math.atan2(at.x, at.z);
-};
+import { bier, DESK, flame, FREEZE, POP, REWIND, START, UFO, ufoRise, VERDICT, WALL } from './efsane';
+import { add, box, faceEye, light, paint, puff, screen, TAU, write, type Actors, type Prop } from './parca';
+import type { Skit } from './saka';
+import { SAKA } from './saka-esya';
 
 function ufo(): Prop {
   const root = new Group();
@@ -103,22 +44,6 @@ function ufo(): Prop {
       (pool.material as MeshBasicMaterial).opacity = 0.22 * on * (1 - 0.6 * clamp(ufoRise(d) / 2, 0, 1));
     },
   };
-}
-
-/** Kenarı yumuşak, lekeli duman topu */
-function puff(): CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d')!;
-  for (let i = 0; i < 9; i++) {
-    const [x, y, r] = [32 + 13 * Math.cos(i * 2.4) * (i ? 1 : 0), 32 + 13 * Math.sin(i * 2.4) * (i ? 1 : 0), i ? 13 : 20];
-    const f = g.createRadialGradient(x, y, 0, x, y, r);
-    f.addColorStop(0, 'rgba(255,255,255,.4)');
-    f.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = f;
-    g.fillRect(0, 0, 64, 64);
-  }
-  return new CanvasTexture(c);
 }
 
 function roket(): Prop {
@@ -529,25 +454,25 @@ function belediye(): Prop {
   };
 }
 
-const MAKE: Partial<Record<Legend, () => Prop>> = { ufo, roket, cenaze, haber, donma, var: varOda, belediye };
+const MAKE: Partial<Record<Skit, () => Prop>> = { ...SAKA, ufo, roket, cenaze, haber, donma, var: varOda, belediye };
 
-/** Absürt sevinçlerin eşyaları. Sahne atıştan önce kurulur, sevinç bitince kaldırılır. */
+/** Absürt ve gündelik sevinçlerin eşyaları. Sahne atıştan önce kurulur, sevinç bitince kaldırılır. */
 export class Esya {
   readonly group = new Group();
-  private readonly made = new Map<Legend, Prop>();
+  private readonly made = new Map<Skit, Prop>();
   private on: Prop | null = null;
 
   /** Eşyayı görünmeden kurar; sevincin ilk karesi takılmaz */
   prepare(kind: string): Group | null {
-    const make = MAKE[kind as Legend];
-    if (!make || this.made.has(kind as Legend)) return null;
+    const make = MAKE[kind as Skit];
+    if (!make || this.made.has(kind as Skit)) return null;
     const p = make();
-    this.made.set(kind as Legend, p);
+    this.made.set(kind as Skit, p);
     return p.root;
   }
 
   /** s: golden beri geçen süre; at: golcünün durduğu yer ve yönü. kind null ise sahnede eşya yoktur */
-  update(kind: Legend | null, s: number, at: { x: number; z: number; yaw: number }, clock: number, who: Actors): void {
+  update(kind: Skit | null, s: number, at: { x: number; z: number; yaw: number }, clock: number, who: Actors): void {
     if (kind) this.prepare(kind);
     const p = (kind && this.made.get(kind)) ?? null;
     if (p !== this.on) {

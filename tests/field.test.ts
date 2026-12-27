@@ -1,3 +1,4 @@
+import { sceneOf } from '../src/actors/saka';
 import { describe, expect, it } from 'vitest';
 import { dodge, fieldSpots, laneEdge, spotAt } from '../src/actors/field';
 import { travel } from '../src/actors/moves';
@@ -71,10 +72,10 @@ it('koşular sıçramadan ilerler ve durur', () => {
 });
 
 describe('gol sevinci', () => {
-  it("hepsi görülmeden hiçbiri yinelenmez, üst üste aynısı gelmez; yöre oyunları turda ikişer kez gelir", () => {
+  it("hepsi görülmeden hiçbiri yinelenmez, üst üste aynısı gelmez; kısa sevinçler ve yöre oyunları turda ikişer, sahneler birer kez gelir", () => {
     const deck = new Deck(makeRng(3));
     const seen: string[] = [];
-    const turn = PARTIES.length + 6;
+    const turn = 2 * PARTIES.length - PARTIES.filter((k) => sceneOf(k)).length;
     for (let i = 0; i < turn * 20; i++) {
       seen.push(deck.next);
       deck.shown();

@@ -106,6 +106,10 @@ export class Rig {
     return BONES.indexOf(name);
   }
 
+  static turnX(a: number): Quaternion {
+    return new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), a);
+  }
+
   copy(r: Rig): void {
     this.root.copy(r.root);
     r.local.forEach((q, i) => this.local[i]!.copy(q));

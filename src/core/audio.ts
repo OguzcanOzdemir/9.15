@@ -380,6 +380,25 @@ export class Sound {
     } else if (kind === 'tugla') {
       this.burst('bandpass', 900, 1.1, 0.001, 0.05);
       this.tone('triangle', 330, 150, 0.05, this.env(0.3, 0.001, 0.07));
+    } else if (kind === 'cink') {
+      for (const f of [2350, 3720]) this.tone('sine', f, f * 0.995, 0.25, this.env(0.13, 0.001, 0.28));
+    } else if (kind === 'horul') {
+      this.tone('sawtooth', 62, 96, 0.42, this.env(0.24, 0.12, 0.34));
+      this.burst('bandpass', 380, 0.5, 0.15, 0.34);
+    } else if (kind === 'gidak') {
+      this.tone('sawtooth', 640, 980, 0.07, this.env(0.16, 0.004, 0.09));
+      this.burst('bandpass', 1500, 0.5, 0.004, 0.06);
+    } else if (kind === 'klik') {
+      this.burst('highpass', 2600, 0.7, 0.001, 0.03);
+      this.tone('square', 1900, 700, 0.03, this.env(0.12, 0.001, 0.04));
+    } else if (kind === 'duduk') {
+      this.tone('square', 2380, 2300, 0.2, this.env(0.07, 0.01, 0.2));
+      this.tone('square', 2520, 2440, 0.2, this.env(0.06, 0.01, 0.2));
+    } else if (kind === 'korna') {
+      for (const f of [392, 494]) this.tone('sawtooth', f, f * 0.99, 0.17, this.env(0.12, 0.01, 0.17));
+    } else if (kind === 'firca') this.burst('bandpass', 3000, 0.4, 0.06, 0.16);
+    else if (kind === 'cirt') {
+      for (const f of [4300, 4550]) this.tone('sine', f, f, 0.12, this.env(0.05, 0.01, 0.13));
     } else for (const f of [1150, 1700]) this.burst('bandpass', f, 2, 0.002, 0.07);
   }
 

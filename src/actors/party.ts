@@ -1,8 +1,9 @@
 import { Quaternion, Vector3 } from 'three';
 import { clamp, lerp, smooth } from '../physics/vec';
-import { grow, LEGENDS, legendOf, START, type Legend } from './efsane';
+import { grow, LEGENDS, START, type Legend } from './efsane';
 import { bump, feet, gait, kneel, lift, put, reach, reset, SIDES, stand, strides, tiptoe, turn } from './moves';
 import { Rig } from './rig';
+import { JOKES, sceneOf, type Joke, type Skit } from './saka';
 
 const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
 const X = V(1, 0, 0);
@@ -13,7 +14,7 @@ const TAU = Math.PI * 2;
 
 export type Party = 'kayma' | 'takla' | 'dans' | 'gobek' | 'okcu' | 'bebek' | 'sicrama' | 'kulak' | 'kurek' | 'ucak' | 'kalp' | 'heykel' | Dance;
 /** Takımın birlikte oynadığı sahneler (yöre oyunları, balık avı, krampon parlatma): ritmi, spiker sözü ve sırası ayrıdır */
-export type Dance = 'guller' | 'kolbasti' | 'topal' | 'halay' | 'balik' | 'krampon' | Legend;
+export type Dance = 'guller' | 'kolbasti' | 'topal' | 'halay' | 'balik' | 'krampon' | Skit;
 
 /** Golcüye bakan kamera. a: önden yana açı, orbit: saniyede dönüş (rad), wide: yan yana dizilen takım sığsın */
 export interface PartyCam {
@@ -93,6 +94,7 @@ export const ACTS: Record<Party, Act> = {
     cam: { a: 0.12, far: 6, y: 1.15, orbit: 0, wide: true, aside: 0.6, mid: 0.85, dip: { from: DANCE_AT + 2.3, to: DANCE_AT + 3.4, y: 0.25, far: 0.7 } },
   },
   ...Object.fromEntries(Object.entries(LEGENDS).map(([k, l]) => [k, { act: 0.6, stop: 0.6, team: 'sahne', extra: 2.2, look: l.look, cam: l.cam }])) as unknown as Record<Legend, Act>,
+  ...Object.fromEntries(Object.entries(JOKES).map(([k, l]) => [k, { act: 0.6, stop: 0.6, team: 'sahne', extra: 1.7, look: l.look, cam: l.cam, drag: l.drag }])) as unknown as Record<Joke, Act>,
   krampon: {
     act: 0.6, stop: 0.6, team: 'sahne', look: 0.45, extra: 2.2,
     cam: { a: 0.1, far: 5.6, y: 1.05, orbit: 0, wide: true, aside: 0.4, mid: 0.4, dip: { from: DANCE_AT + 0.7, to: DANCE_AT + 2.7, y: 0.4, far: 1.7 } },
@@ -508,7 +510,7 @@ const TUG = 0.4;
 const SPOTS: Partial<Record<Party, readonly (readonly [number, number])[]>> = {
   balik: [[2.5, 0.05], [-0.62, 0.26], [1, 1.35], [1.66, 1.35]],
   krampon: [[1, -0.35], [-0.55, 0.75], [1.25, 0.85], [0.35, 1.15]],
-  ...(Object.fromEntries(Object.entries(LEGENDS).map(([k, l]) => [k, l.spots])) as object),
+  ...(Object.fromEntries([...Object.entries(LEGENDS), ...Object.entries(JOKES)].map(([k, l]) => [k, l.spots])) as object),
 };
 const fight = (d: number): number => smooth(BITE, BITE + 0.15, d) * (1 - smooth(2.2, 2.4, d));
 /** Çekişin gücü, 0..1 */
@@ -774,7 +776,7 @@ function shine(rig: Rig, d: number): void {
 
 /** Son davulla çimin ya da parıltının kalktığı yer: golcünün önüne ve soluna uzaklığı */
 export const THUD: Record<Dance, [front: number, side: number]> = { guller: [0.35, 0], kolbasti: [0, 0], topal: [0.7, 0], halay: [0, 0], balik: [0.1, 1.3], krampon: [SHOE.z, SHOE.x],
-  ...(Object.fromEntries(Object.entries(LEGENDS).map(([k, l]) => [k, l.thud ?? [0, 0]])) as Record<Legend, [number, number]>) };
+  ...(Object.fromEntries([...Object.entries(LEGENDS), ...Object.entries(JOKES)].map(([k, l]) => [k, l.thud ?? [0, 0]])) as Record<Skit, [number, number]>) };
 
 /** Oltanın s anındaki hâli: kamışın yönü (golcünün koşu yönüne göre), bükümü, golcünün elinden düşme payı ve misinanın ucunun balığa varma payı. Av yoksa null */
 export function rod(s: number): { yaw: number; rise: number; bend: number; drop: number; out: number; bite: number } | null {
@@ -929,7 +931,7 @@ const POSE: Partial<Record<Party, (rig: Rig, u: number, who: number, tail?: bool
 };
 
 function pose(rig: Rig, kind: Party, u: number, who: number, tail = false): void {
-  const l = legendOf(kind);
+  const l = sceneOf(kind);
   if (l) l.pose(rig, u + ACTS[kind].act - DANCE_AT, who, tail);
   else POSE[kind]!(rig, u, who, tail);
 }
@@ -977,9 +979,9 @@ const dip = (kind: Party, s: number): number => (kind === 'guller' ? bottom((s -
 /** Hilaldeki arkadaşın golcüye dönüklüğü, rad: çömelince iyice ona dönerler */
 export const turnIn = (kind: Party, s: number, rank: number): number => (ACTS[kind].team !== 'hilal' ? 0 : kind === 'guller' ? 0.4 + 0.55 * dip(kind, s) : 0.12 + (kind === 'topal' ? 0.45 : 0.6) * dip(kind, s)) * (rank < 2 ? 1 : 0.6);
 /** Golcünün baktıkları yüksekliği, m; 0 ise kameraya bakarlar. Oyunun dibinde ve av sürerken golcüye, silinirken krampona */
-export const watch = (kind: Party, s: number): number => legendOf(kind)?.watch(s - DANCE_AT) ?? (dip(kind, s) > 0.5 || (kind === 'balik' && s - DANCE_AT < LAND) ? 1 : kind === 'krampon' && s - DANCE_AT < DONE ? 0.12 : 0);
+export const watch = (kind: Party, s: number): number => sceneOf(kind)?.watch(s - DANCE_AT) ?? (dip(kind, s) > 0.5 || (kind === 'balik' && s - DANCE_AT < LAND) ? 1 : kind === 'krampon' && s - DANCE_AT < DONE ? 0.12 : 0);
 
-export type Beat = 'dum' | 'tek' | 'kasik' | 'alkis' | 'vur' | 'uzay' | 'ates' | 'bip' | 'cizirti' | 'motor' | 'tugla';
+export type Beat = 'dum' | 'tek' | 'kasik' | 'alkis' | 'vur' | 'uzay' | 'ates' | 'bip' | 'cizirti' | 'motor' | 'tugla' | 'cink' | 'horul' | 'gidak' | 'klik' | 'duduk' | 'korna' | 'firca' | 'cirt';
 /** Yöre oyunlarının davul, kaşık ve alkışı; saniyeler golden sonra */
 export const BEATS = {
   guller: ([
@@ -1014,7 +1016,7 @@ export const BEATS = {
     ...[0, 1, 2, 3].map((n): [number, Beat] => [RISE + 0.1 + n * 0.25, 'alkis']),
   ] as [number, Beat][]).map(([t, b]) => [DANCE_AT + t, b]),
 } as Record<Dance, [at: number, beat: Beat][]>;
-for (const [k, l] of Object.entries(LEGENDS)) BEATS[k as Legend] = l.beats.map(([t, b]) => [DANCE_AT + t, b]);
+for (const [k, l] of [...Object.entries(LEGENDS), ...Object.entries(JOKES)]) BEATS[k as Skit] = l.beats.map(([t, b]) => [DANCE_AT + t, b]);
 /** Golcünün boyu, katı */
 export const sizeOf = (kind: Party, s: number): number => (kind === 'dev' ? grow(s - DANCE_AT) : 1);
 export const danceOf = (kind: Party | null): Dance | null => (kind && kind in BEATS ? (kind as Dance) : null);
@@ -1097,14 +1099,20 @@ export class Deck {
 
   get next(): Party {
     if (!this.left.length) {
-      const dances = PARTIES.filter((k) => danceOf(k) && !legendOf(k));
-      this.left = PARTIES.filter((k) => !dances.includes(k));
+      const dances = PARTIES.filter((k) => danceOf(k) && !sceneOf(k));
+      // Kısa sevinçler ikişer kez: uzun sahnelerin arasında oyun nefes alır
+      this.left = PARTIES.flatMap((k) => (dances.includes(k) ? [] : danceOf(k) ? [k] : [k, k]));
       const n = this.left.length;
       for (let i = this.left.length - 1; i > 0; i--) {
         const j = Math.floor(this.random() * (i + 1));
         [this.left[i], this.left[j]] = [this.left[j]!, this.left[i]!];
       }
       if (this.left[0] === this.last) this.left.push(this.left.shift()!);
+      // Eşler yan yana düşmesin
+      for (let i = 1; i < n; i++) if (this.left[i] === this.left[i - 1]) {
+        const j = (i + Math.floor(n / 2)) % n;
+        if (j && this.left[j - 1] !== this.left[i] && this.left[j + 1] !== this.left[i]) [this.left[i], this.left[j]] = [this.left[j]!, this.left[i]!];
+      }
       // Yöre oyunlarının ve sahnelerin her biri turda iki kez oynanır: biri başlarda, biri sonlara doğru, hiç art arda değil
       for (const half of [0, 1]) {
         const left = [...dances];

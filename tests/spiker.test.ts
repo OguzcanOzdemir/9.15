@@ -6,6 +6,7 @@ import type { Game, ShotResult } from '../src/core/game';
 import type { Voice } from '../src/core/audio';
 import type { BonusId } from '../src/core/scoring';
 import { Bag, CAST, LINES, resultCue, setupCue, Spiker, type Cue } from '../src/core/spiker';
+import { danceOf, PARTIES } from '../src/actors/party';
 import { makeSetup, type Setup } from '../src/physics/setup';
 import type { Outcome } from '../src/physics/simulate';
 
@@ -158,7 +159,7 @@ describe('spikerin sırası', () => {
     expect(talk({ top: true })).toBe(12);
   });
 
-  it.each(['guller', 'kolbasti', 'topal', 'halay', 'balik', 'krampon', 'ufo', 'roket', 'dev', 'cenaze', 'haber', 'donma', 'var', 'belediye'] as const)('%s oynanırken her seferinde söyler', (dance) => {
+  it.each(PARTIES.flatMap((k) => danceOf(k) ?? []))('%s oynanırken her seferinde söyler', (dance) => {
     const { s, said, run } = make();
     for (let i = 0; i < 6; i++) {
       s.result(shot('goal'), game(), false, dance);

@@ -38,6 +38,8 @@ function lookAt(rig: Rig, target: Vector3, w = 0.8): void {
 
 /** Golcünün sevinci: s, golden beri geçen süre; yaw, koştuğu yön (dünya) */
 export interface Celebration {
+  /** Sahne belli bir yerde kurulacaksa orası */
+  at?: { x: number; z: number };
   kind: Party;
   s: number;
   decided: number;
@@ -57,7 +59,7 @@ export function arrive(c: Character, way: number, s: number): void {
   rig.apply();
 }
 
-function boneAt(c: Character, name: string, off?: Vector3): Vector3 {
+export function boneAt(c: Character, name: string, off?: Vector3): Vector3 {
   c.group.updateMatrixWorld(true);
   return c.rig.bones[Rig.id(name)]!.localToWorld(off ? off.clone() : V(0, 0, 0));
 }
@@ -66,6 +68,8 @@ export interface Star {
   x: number;
   z: number;
   yaw: number;
+  /** Sahne sabit bir yerde kurulu: kimse koşarak gelmez */
+  still?: boolean;
 }
 
 /** Topa geliş hareketinin süresi ve ayağın gerili beklediği an, temasa göre s */
@@ -154,6 +158,7 @@ export class Kicker {
 
   /** Golcünün s anında bulunacağı yer */
   star(p: Celebration, s = p.s): Star {
+    if (p.at) return { ...p.at, yaw: p.yaw, still: true };
     const { group, clips, temp } = this.c;
     const last = clips.info.kick!.frames - 1;
     clips.sample('kick', Math.min(this.contact + p.decided * FPS, last), temp);
@@ -302,7 +307,7 @@ export class FieldMan {
   private spot: Spot | null = null;
   private flight: Flight | null = null;
 
-  constructor(readonly c: Character, readonly home: boolean, private readonly i: number, private readonly rank: number, private readonly tail: boolean) {}
+  constructor(readonly c: Character, readonly home: boolean, private readonly i: number, readonly rank: number, private readonly tail: boolean) {}
 
   place(s: Spot | undefined): void {
     this.spot = s ?? null;
@@ -361,7 +366,7 @@ export class FieldMan {
       const from = spotAt(spot, f!.decided);
       const D = Math.hypot(g.x - from.x, g.z - from.z);
       // Kamera golcüye kesilince golcünün arkasından girerler: önünü kapatmaz, sevince yetişirler
-      const far = cut ? (team === 'hilal' || team === 'sira' || team === 'sahne' ? 2.3 + rank * 0.25 : 4.4 + rank * 0.8) : D;
+      const far = star.still ? 0 : cut ? (team === 'hilal' || team === 'sira' || team === 'sahne' ? 2.3 + rank * 0.25 : 4.4 + rank * 0.8) : D;
       const go = travel(far, RUN_SPEED + 0.9, s - 0.05 - rank * 0.04 - (cut ? Math.max(0, act + stop - 1.6) : 0));
       const m = fadeIn(s);
       if (cut) {
@@ -438,6 +443,14 @@ const three = (p: Vec3): Vector3 => V(p.x, p.y, p.z);
 const M = new Matrix4();
 const turnOf = (f: Frame): Quaternion => new Quaternion().setFromRotationMatrix(M.makeBasis(three(f.l), three(f.u), three(f.f)));
 
+/** Golcünün sahnesine katılan konuk: kaleci ya da yan hakem */
+export function guest(c: Character, kind: Party, at: Star, s: number, eye: Vector3, look = 0.25): void {
+  c.place(at.x, at.z, at.yaw);
+  matePose(c.rig, kind, s, KEEPER);
+  lookAt(c.rig, eye.clone().sub(c.group.position).applyAxisAngle(Y, -at.yaw), look);
+  c.rig.apply();
+}
+
 /** Kaleci: vuruştan önce kendi kendine hareket eder, sonra fizikteki gövdeyi birebir giyer */
 export class Keeper {
   private home = { x: 0, z: 0 };
@@ -476,15 +489,6 @@ export class Keeper {
       sway: Math.sin(pace) * 0.24 * calm, step: Math.cos(pace) * 0.1 * calm, clap: claps * calm, wide: Math.max(wide, 0.35 * this.set) * (calm + this.set),
       hop: bounce * calm, low: -0.05 * calm + 0.012 * Math.sin(clock * 2.3),
     }));
-  }
-
-  /** Rakip takımın sevincinde figüran olur: duvarın arkasında kalır */
-  trapped(x: number, z: number, yaw: number, s: number, eye: Vector3): void {
-    const { rig, group } = this.c;
-    this.c.place(x, z, yaw);
-    matePose(rig, 'belediye', s, KEEPER);
-    lookAt(rig, eye.clone().sub(group.position).applyAxisAngle(Y, -yaw), 0.7);
-    rig.apply();
   }
 
   /** t: temasa göre zaman, uçuş yoksa -9 */

@@ -134,6 +134,15 @@ export function kneel(rig: Rig, back: number): void {
   }
 }
 
+/** Dizlerinin üstüne iner (k: 0 ayakta, 1 dizler yerde). up: kalkan dizler, back: ayakların geriye uzaklığı */
+export function knees(rig: Rig, k: number, up: [number, number] = [0, 0], back = -0.26 * k): void {
+  rig.fk();
+  SIDES.forEach((s, i) => {
+    const g = sign(s);
+    rig.leg(s, V(g * 0.17, lerp(rig.sole, 0.13, k) + 0.07 * Math.sin(Math.PI * k) + up[i]!, back), V(g * 0.2, 0.1 - 0.6 * k, 1), 2.55 * k, 0);
+  });
+}
+
 /** Ayakta duruş. wide: bacak açıklığı, low: çömelme, 0..1 */
 export function stand(rig: Rig, wide: number, low: number, lift = 0): void {
   for (const b of rig.local) b.identity();

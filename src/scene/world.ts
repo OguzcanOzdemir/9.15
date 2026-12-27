@@ -1,12 +1,13 @@
 import { Frustum, Matrix4, Quaternion, Raycaster, Vector2, Vector3, type Texture } from 'three';
 import { Character, type Look } from '../actors/character';
 import { fieldSpots } from '../actors/field';
-import { FREEZE, HOPS, legendOf, ROCKET, rocketRise, START, TRAPPED, type Legend } from '../actors/efsane';
+import { FREEZE, HOPS, ROCKET, rocketRise, START } from '../actors/efsane';
 import { Esya } from '../actors/esya';
+import { isJoke, sceneOf, type Skit } from '../actors/saka';
 import { Mendil } from '../actors/mendil';
 import { Olta } from '../actors/olta';
 import { ACTS, BEATS, danceOf, Deck, THUD, type Beat, type Party } from '../actors/party';
-import { arrive, FieldMan, Keeper, Kicker, WallMan, type Celebration } from '../actors/players';
+import { arrive, boneAt, FieldMan, guest, Keeper, Kicker, WallMan, type Celebration } from '../actors/players';
 import { clash, RIVALS, rivalsFor } from '../actors/teams';
 import type { Game } from '../core/game';
 import { backName, BOOTS, byId, HAIR_COLORS, HAIRS, KITS, SKINS, type Look as Style } from '../core/locker';
@@ -38,6 +39,8 @@ const EXTRAS: { look: Look; home: boolean; number: number }[] = [
 /** Bir rakibin kaldığı atış sayısı */
 const STAY = 5;
 const HOME = KITS[0]!.outfit;
+/** Yan hakem */
+const REFEREE = { shirt: '#ffd21f', trim: '#14161c', shorts: '#14161c', socks: '#14161c', boots: '#14161c', ink: '#14161c', number: 4 };
 /** Soyunma odasında bakılan yer */
 export type Closeup = 'sirt' | 'ayak' | 'top' | 'yuz';
 
@@ -55,6 +58,10 @@ export class World {
   private readonly mendil = new Mendil();
   private readonly olta = new Olta();
   private readonly esya = new Esya();
+  /** Yan hakem yalnızca bir sevinçte görünür, sırası gelince kurulur */
+  private referee: Character | null = null;
+  /** Golcünün forması ve kramponunun rengi */
+  private tint = { shirt: '#ffffff', boot: '#ffd21f' };
   /** Rakip formasını giyenler: baraj, kaleci, sahadaki rakipler */
   private readonly rivals: { c: Character; keeper: boolean; number: number }[];
   /** Kamera golcüye döndü mü */
@@ -147,6 +154,7 @@ export class World {
   wear(s: Style, name: string, full = true): void {
     const kit = byId(KITS, s.kit);
     const boot = byId(BOOTS, s.boots).boot;
+    this.tint = { shirt: kit.outfit.shirt, boot: boot.base };
     const worn = [s.kit, s.boots, s.number, name].join('|');
     if (worn !== this.worn) {
       this.worn = worn;
@@ -257,6 +265,11 @@ export class World {
     // Zorlanan cihazda saha seyrelir; yöre oyunları eksik takımla oynanmaz
     const few = this.stage.strained && !danceOf(this.act);
     const prop = this.esya.prepare(this.act);
+    if (!this.referee && sceneOf(this.act)?.guest?.who === 'hakem') {
+      this.referee = new Character(this.assets, 'b', REFEREE, 512);
+      this.stage.scene.add(this.referee.group);
+    }
+    if (this.referee) this.referee.group.visible = false;
     if (prop) this.stage.renderer.compileAsync(prop, this.stage.camera, this.stage.scene).catch(() => {});
     const spots = fieldSpots(s, few ? 2 : this.field.length);
     this.field.forEach((m, i) => m.place(spots[i]));
@@ -327,20 +340,24 @@ export class World {
     }
   }
 
-  /** Açılışta oyuncular sıraları gelince iki yandan koşarak çıkar. */
-  /** Absürt sevinçlerin eşyaları, parıltıları ve duvarın arkasındaki kaleci */
+  /** Sahneli sevinçlerin eşyaları, parıltıları ve konuğu */
   private legend(party: Celebration | null, at: { x: number; z: number; yaw: number } | null, clock: number, eye: Vector3, sdt: number): void {
-    const kind = party && legendOf(party.kind) ? (party.kind as Legend) : null;
-    const mate = this.field.find((m) => m.first);
-    this.esya.update(kind, party?.s ?? 0, at ?? { x: 0, z: 0, yaw: 0 }, clock, { star: (n, o) => this.kicker.bone(n, o), mate: mate ? (n, o) => mate.bone(n, o) : null, eye });
+    const scene = party && sceneOf(party.kind);
+    const kind = scene ? (party.kind as Skit) : null;
+    const mates = this.field.filter((m) => m.home).sort((a, b) => a.rank - b.rank).map((m) => (n: string, o?: Vector3) => m.bone(n, o));
+    const invited = scene?.guest ? (scene.guest.who === 'kaleci' ? this.keeper.c : this.referee) : null;
+    if (this.referee) this.referee.group.visible = invited === this.referee;
+    if (invited && at) {
+      const { side, front, look } = scene!.guest!;
+      const [sin, cos] = [Math.sin(at.yaw), Math.cos(at.yaw)];
+      invited.group.visible = true;
+      guest(invited, party!.kind, { x: at.x + sin * front + cos * side, z: at.z + cos * front - sin * side, yaw: at.yaw }, party!.s, eye, look);
+    }
+    this.esya.update(kind, party?.s ?? 0, at ?? { x: 0, z: 0, yaw: 0 }, clock, { star: (n, o) => this.kicker.bone(n, o), mate: mates[0] ?? null, mates, guest: invited && ((n, o) => boneAt(invited, n, o)), eye, ...this.tint });
     if (!kind || !at) return;
     const d = party!.s - START;
     const [sin, cos] = [Math.sin(at.yaw), Math.cos(at.yaw)];
     const spot = (side: number, front: number, y: number) => ({ x: at.x + sin * front + cos * side, y, z: at.z + cos * front - sin * side });
-    if (kind === 'belediye') {
-      const k = spot(TRAPPED.x, TRAPPED.z, 0);
-      this.keeper.trapped(k.x, k.z, at.yaw, party!.s, eye);
-    }
     if (sdt <= 0) return;
     if (kind === 'roket' && d > 0.3 && d < ROCKET.land && this.bits) for (const s of ['L', 'R']) this.bits.burst('ember', this.kicker.bone('foot' + s), rocketRise(d) > 0.05 ? 2 : 1, { x: 0, y: -2.5, z: 0 });
     // Işınlandığı yerde mavi parıltı kalır
@@ -400,8 +417,10 @@ export class World {
     // Golcü barajın olmadığı yandaki köşeye doğru koşar
     const d = goalDir(setup.ball);
     const side = -setup.wallSide;
+    // Kale önü sahneleri kamera golcüye dönünce kaleye taşınır
+    const place = game.party ? sceneOf(this.deck.next)?.at : undefined;
     const party: Celebration | null = scored && phase !== 'replay' ? {
-      kind: this.deck.next, s: t - f.decided, decided: f.decided, yaw: Math.atan2(d.x * 0.42 - d.z * side * 0.9, d.z * 0.42 + d.x * side * 0.9),
+      kind: this.deck.next, s: t - f.decided, decided: f.decided, at: place, yaw: place ? 0 : Math.atan2(d.x * 0.42 - d.z * side * 0.9, d.z * 0.42 + d.x * side * 0.9),
     } : null;
     this.kicker.c.smile(party ? smooth(0.2, 0.7, party.s) : 0);
     if (party) this.kicker.celebrate(t, clock, party, eye);
@@ -441,7 +460,7 @@ export class World {
             const [sin, cos] = [Math.sin(star.yaw), Math.cos(star.yaw)];
             const spot = { x: star.x + sin * front + cos * side, y: 0.04, z: star.z + cos * front - sin * side };
             // Parlatılan krampon ışıldar, ötekilerde çim kalkar
-            if (dance === 'donma') continue;
+            if (dance === 'donma' || (isJoke(dance) && !sceneOf(dance)!.thud)) continue;
             if (dance === 'krampon') this.bits.burst('spark', { ...spot, y: 0.2 }, 26, { x: 0, y: 0.6, z: 0 }, '#fff3b0');
             else this.bits.burst('grass', spot, 24, { x: 0, y: 0.8, z: 0 });
             if (dance !== 'krampon') this.rig.kick(dance === 'dev' ? 0.16 : 0.05);
@@ -451,7 +470,7 @@ export class World {
       if (this.starred) this.deck.shown();
       this.partyAt = 0;
     }
-    if (star && !this.starred) this.confetti.fire(clock, star.x - Math.sin(star.yaw) * 4, star.z - Math.cos(star.yaw) * 4, 3.6);
+    if (star && !this.starred && !sceneOf(party!.kind)?.quiet) this.confetti.fire(clock, star.x - Math.sin(star.yaw) * 4, star.z - Math.cos(star.yaw) * 4, 3.6);
     this.starred = !!star;
     this.keeper.follow(f);
     this.keeper.update(pre, clock, dt, game.armed, ball.position);
