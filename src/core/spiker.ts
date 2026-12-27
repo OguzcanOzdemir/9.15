@@ -125,9 +125,14 @@ export class Spiker {
     this.next = cue && { cue, at: ENTER, until: GIVE_UP };
   }
 
-  result(r: ShotResult, g: Game, record: boolean): void {
+  /** dance: golcü ve takımı Kırşehir'in gülleri oyununa kalkacak; bunu her seferinde söyler */
+  result(r: ShotResult, g: Game, record: boolean, dance = false): void {
     this.next = null;
     if (!this.on) return;
+    if (dance) {
+      this.quiet = 0;
+      return this.say([this.bag.draw('nida'), this.bag.draw('guller')]);
+    }
     const cue = resultCue(r, g, record);
     if (r.flight.outcome !== 'goal') return this.rnd() < TEASE ? this.say([this.bag.draw(cue)]) : this.stop();
     // Her gole konuşmaz: güzel golü kaçırmaz, sıradanlarda arada bir söze girer

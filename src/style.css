@@ -218,7 +218,8 @@ kbd { font: 700 13px var(--text); background: #ffffff1f; border-radius: 5px; pad
 .load.show.done > * { visibility: hidden; }
 .load.show small { display: block; order: 3; font-size: 15px; color: var(--dim); }
 @keyframes say { from { opacity: 0; transform: translateY(24px); } }
-.load.done { opacity: 0; pointer-events: none; }
+/* Görünmez olunca kalkar: iPhone durum çubuğunu altta kalan sarı katmanla boyamasın */
+.load.done { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .6s, visibility 0s .6s; }
 
 /* Soyunma odası: oyuncu üstte (yatayda solda), liste altta (yatayda sağda) */
 .locker { position: absolute; inset: 0; display: flex; flex-direction: column; background: linear-gradient(0deg, #060b18 30%, #060b1800 62%); }

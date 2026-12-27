@@ -71,14 +71,19 @@ it('koşular sıçramadan ilerler ve durur', () => {
 });
 
 describe('gol sevinci', () => {
-  it('hepsi görülmeden hiçbiri yinelenmez, üst üste aynısı gelmez', () => {
+  it("hepsi görülmeden hiçbiri yinelenmez, üst üste aynısı gelmez; Kırşehir'in gülleri turda iki kez gelir", () => {
     const deck = new Deck(makeRng(3));
     const seen: string[] = [];
-    for (let i = 0; i < PARTIES.length * 20; i++) {
+    const turn = PARTIES.length + 1;
+    for (let i = 0; i < turn * 20; i++) {
       seen.push(deck.next);
       deck.shown();
     }
-    for (let i = 0; i < seen.length; i += PARTIES.length) expect(new Set(seen.slice(i, i + PARTIES.length)).size).toBe(PARTIES.length);
+    for (let i = 0; i < seen.length; i += turn) {
+      const now = seen.slice(i, i + turn);
+      expect(new Set(now).size).toBe(PARTIES.length);
+      expect(now.filter((k) => k === 'guller').length).toBe(2);
+    }
     for (let i = 1; i < seen.length; i++) expect(seen[i]).not.toBe(seen[i - 1]);
   });
   it('arkadaşlar golcünün ve birbirlerinin içinde durmaz', () => {

@@ -178,7 +178,6 @@
     "Kurtardı! Kendi evinin kapısını böyle korumaz!",
     "Kaleci topa Adana dürümü gibi sarıldı, bırakmıyor!",
     "Kaleci topu Amasya elması gibi daldan topladı!",
-    "Al şutunu, münasip bir yerine koy!",
     "Burası kale, babanın çiftliği değil!",
     "Hadi başka kapıya!",
     "O şutla anca sinek öldürürsün!",
@@ -233,12 +232,10 @@
     "Beyninle ayağın küs mü?",
     "Sen futbolu bırak, halı yıka!",
     "Kaleyi vursan zaten mucizeydi!",
-    "Ayağında beton mu var lan?",
     "Futbola hakaretten tutuklayın şunu!",
     "Bu yeteneksizlik doğuştan mı?",
     "Top senden kurtulduğuna sevindi!",
     "Senin ayağını kim güncelleyecek?",
-    "Kaleye sıçsan daha isabetli olurdu!",
     "Ayağını kiraya ver, boş durmasın!",
     "Bu şutu gören futbol topu istifa etti!",
     "Yürü git, kumda oyna!",
@@ -281,5 +278,8 @@
     "Yeni rekor! Heykelini dikin, güvercinler beklesin!",
     "Rekor kırdı! Muhtarlıktan plaket geliyor!",
     "Yeni rekor! Ağrı Dağı'nın tepesine bayrağı dikti!"
+  ],
+  "guller": [
+    "Kırşehir'in gülleri oyununu oynuyorlar, düğün yerine döndü!"
   ]
 }

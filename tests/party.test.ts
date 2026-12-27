@@ -1,7 +1,7 @@
 import { Bone, Group, Quaternion, type Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { settle } from '../src/actors/moves';
-import { ACTS, cheer, matePose, PARTIES, partyPose } from '../src/actors/party';
+import { ACTS, BEATS, cheer, matePose, PARTIES, partyPose, turnIn } from '../src/actors/party';
 import { Rig } from '../src/actors/rig';
 
 // Projede Node tipleri yok
@@ -49,13 +49,49 @@ describe('gol sevinci', () => {
   const [a, b] = [rig(), rig()];
 
   it.each(PARTIES)('%s: ayaklar ve dizler hiçbir karede yamulmaz', (kind) => {
-    for (let s = 0; s < 4.2; s += 1 / 30) {
+    for (let s = 0; s < 4.2 + (ACTS[kind].extra ?? 0); s += 1 / 30) {
       partyPose(a, b, kind, s);
       check(a, `golcü ${s.toFixed(2)} s`);
       if (ACTS[kind].team === 'halka' || s < ACTS[kind].act) continue;
-      matePose(a, kind, s);
-      check(a, `arkadaş ${s.toFixed(2)} s`);
+      for (const who of kind === 'guller' ? [1, 2, 3, 4] : [1]) {
+        matePose(a, kind, s, who);
+        check(a, `arkadaş ${who} ${s.toFixed(2)} s`);
+      }
     }
+  });
+
+  it("Kırşehir'in gülleri: kollar kalkar, takım çömelir, dipte golcüye döner, ayağa kalkıp biter", () => {
+    const at = (s: number, who = 0) => {
+      if (who) matePose(a, 'guller', s, who);
+      else partyPose(a, b, 'guller', s);
+      a.fk();
+      return { hips: a.pos[0]!.y, hand: a.pos[Rig.id('handR')]!.y - a.pos[Rig.id('upperArmR')]!.y, foot: a.pos[Rig.id('footR')]!.z - a.pos[Rig.id('footL')]!.z };
+    };
+    const [up, low, end] = [at(1.85), at(3.1), at(4.9)];
+    expect(up.hand).toBeGreaterThan(0.1);
+    expect(up.hips - low.hips).toBeGreaterThan(0.3);
+    expect(end.hips).toBeGreaterThan(low.hips + 0.3);
+    expect(end.foot).toBeGreaterThan(0.25);
+    for (const who of [1, 2, 3, 4]) expect(at(3.1, who).hips).toBeLessThan(at(1.85, who).hips - 0.25);
+    expect(turnIn(3.1, 0)).toBeGreaterThan(turnIn(1.85, 0) + 0.4);
+    // Son vuruş, ayağın yere indiği ana denk gelir
+    expect(BEATS.at(-1)![1]).toBe('vur');
+    expect(at(BEATS.at(-1)![0] + 0.02).foot).toBeGreaterThan(0.25);
+  });
+
+  it('omuzun kolla kalkması elleri ve dirseğin yönünü bozmaz', () => {
+    for (const kind of PARTIES)
+      for (const s of [1, 1.5, 2.2, 3]) {
+        partyPose(a, b, kind, s);
+        a.fk();
+        const want = ['L', 'R'].map((x) => a.pos[Rig.id('hand' + x)]!.clone());
+        const local = a.local.map((q) => q.clone());
+        a.apply();
+        a.local.forEach((q, i) => expect(q.angleTo(local[i]!), 'duruş değişmiş').toBeLessThan(1e-3));
+        a.bones.forEach((x, i) => a.local[i]!.copy(x.quaternion));
+        a.fk();
+        ['L', 'R'].forEach((x, i) => expect(a.pos[Rig.id('hand' + x)]!.distanceTo(want[i]!), `${kind} ${s} el kaymış`).toBeLessThan(0.03));
+      }
   });
 
   it('ayakta duran yere düz basar', () => {

@@ -116,10 +116,17 @@ export class CameraRig {
       // Sevinç: her hareketin kendi açısı var; yazılar üstte kalsın diye oyuncu alta yakın durur
       const { cam } = star;
       const a = star.yaw + (cam.a + cam.orbit * star.s) * Math.sign(Math.sin(star.yaw) || 1);
-      const far = cam.far * (tall ? 0.93 : 1) * (tall && cam.wide ? 1.3 : 1);
-      p.set(star.x + Math.sin(a) * far, cam.y, star.z + Math.cos(a) * far);
-      l.set(star.x, tall ? 1.5 : 1.25, star.z);
+      const { dip } = cam;
+      const near = dip ? smooth(dip.from - 0.55, dip.from + 0.35, star.s) * (1 - smooth(dip.to - 0.1, dip.to + 0.6, star.s)) : 0;
+      const far = (cam.far - near * (dip?.far ?? 0)) * (tall ? 0.93 : 1) * (tall && cam.wide ? 1.3 : 1);
+      p.set(star.x + Math.sin(a) * far, cam.y - near * (dip?.y ?? 0), star.z + Math.cos(a) * far);
+      l.set(star.x, (tall ? 1.5 : 1.25) - 0.25 * near, star.z);
       if (cam.back) l.addScaledVector(new Vector3(Math.sin(star.yaw), 0, Math.cos(star.yaw)), -cam.back);
+      if (cam.aside && !tall) {
+        const off = new Vector3(-Math.cos(a), 0, Math.sin(a)).multiplyScalar(cam.aside);
+        p.add(off);
+        l.add(off);
+      }
       fov = tall ? 50 : 36;
       rate = 14;
     } else if (intro !== null && !low) {

@@ -184,6 +184,24 @@ export class Sound {
     if (streak >= 3 && s % 2) this.burst('highpass', 6000, 0.035 * g, 0.001, 0.03);
   }
 
+  /** Kırşehir oyununun sesleri: davulun tokmağı ve çubuğu, kaşık, alkış, sondaki topuk */
+  drum(kind: 'dum' | 'tek' | 'kasik' | 'alkis' | 'vur'): void {
+    if (this.ctx?.state !== 'running') return;
+    if (kind === 'dum' || kind === 'vur') {
+      const k = kind === 'vur' ? 1.35 : 1;
+      this.tone('sine', 112, 54, 0.13, this.env(0.9 * k, 0.003, 0.26));
+      this.burst('lowpass', 420, 0.6 * k, 0.002, 0.06);
+      if (kind === 'vur') this.burst('bandpass', 1500, 1.4, 0.002, 0.1);
+    } else if (kind === 'tek') {
+      this.burst('bandpass', 2100, 1.6, 0.001, 0.05);
+      this.tone('triangle', 260, 190, 0.05, this.env(0.5, 0.002, 0.08));
+    } else if (kind === 'kasik') {
+      const f = 1750 + Math.random() * 250;
+      this.tone('triangle', f, f * 0.93, 0.03, this.env(0.6, 0.001, 0.045));
+      this.burst('bandpass', 3300, 0.9, 0.001, 0.02);
+    } else for (const f of [1150, 1700]) this.burst('bandpass', f, 2, 0.002, 0.07);
+  }
+
   /** Ayağın havayı yaran savruluşu; power 0..1 */
   swing(power: number): void {
     if (this.ctx?.state === 'running') this.burst('bandpass', 500 + 700 * power, 0.1 + 0.16 * power, 0.05, 0.06);

@@ -41,6 +41,7 @@ export class Character {
   /** Seçilmiş saç; modelin kendi saçının yerine geçer */
   private wig: SkinnedMesh | null = null;
   private own: Material[] = [];
+  private face: SkinnedMesh | null = null;
 
   /** size: forma dokusunun kenarı; uzaktan görünenlere küçüğü yeter */
   constructor(private readonly assets: Assets, look: Look, kit: Kit, private readonly size = 1024) {
@@ -115,6 +116,12 @@ export class Character {
     wig.castShadow = true;
     wig.bind(new Skeleton(from.skeleton.bones.map((b) => this.model.getObjectByName(b.name) as Bone), from.skeleton.boneInverses), from.bindMatrix);
     base.parent!.add(wig);
+  }
+
+  /** Gülümseme, 0..1; yalnızca golcünün modelinde var */
+  smile(k: number): void {
+    const m = (this.face ??= this.model.getObjectByName('skin') as SkinnedMesh).morphTargetInfluences;
+    if (m?.length) m[0] = k;
   }
 
   place(x: number, z: number, yaw: number): void {

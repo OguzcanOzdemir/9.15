@@ -111,6 +111,13 @@ describe('spikerin sırası', () => {
     expect(talk({ top: true })).toBe(12);
   });
 
+  it("Kırşehir'in gülleri oynanırken her seferinde söyler", () => {
+    const { s, said } = make();
+    for (let i = 0; i < 6; i++) s.result(shot('goal'), game(), false, true);
+    expect(said.length).toBe(6);
+    for (const t of said) expect(LINES.guller).toContain(t[1]);
+  });
+
   it('kaçana çoğu zaman takılır, her seferinde değil', () => {
     const { s, said } = make(true, 0.9);
     s.result(shot('wall'), game(), false);

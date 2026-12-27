@@ -10,7 +10,7 @@ import { clamp, lerp, smooth, sub, type Vec3 } from '../physics/vec';
 import type { Character } from './character';
 import { dodge, fadeIn, RUN_SPEED, spotAt, type Spot } from './field';
 import { arms, gait, lift, plant, put, settle, travel, type Mood } from './moves';
-import { ACTS, cheer, gatherAt, matePose, partyPose, partyRun, type Party, type Cheer } from './party';
+import { ACTS, cheer, facing, gatherAt, matePose, partyPose, partyRun, turnIn, type Party, type Cheer } from './party';
 import { Rig } from './rig';
 
 const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
@@ -323,7 +323,7 @@ export class FieldMan {
       const from = spotAt(spot, f!.decided);
       const D = Math.hypot(g.x - from.x, g.z - from.z);
       // Kamera golcüye kesilince golcünün arkasından girerler: önünü kapatmaz, sevince yetişirler
-      const far = cut ? 4.4 + rank * 0.8 : D;
+      const far = cut ? (team === 'hilal' ? 2.3 + rank * 0.25 : 4.4 + rank * 0.8) : D;
       const go = travel(far, RUN_SPEED + 0.9, s - 0.05 - rank * 0.04 - (cut ? Math.max(0, act + stop - 1.6) : 0));
       const m = fadeIn(s);
       if (cut) {
@@ -343,7 +343,7 @@ export class FieldMan {
       if (team !== 'halka') {
         // Golcünün yanına dizilip onunla aynı hareketi yaparlar
         join = near;
-        face = star.yaw;
+        face = star.yaw - (team === 'hilal' ? g.side * turnIn(s, rank) : 0);
         w = smooth(0.05, 0.3, s) * (1 - near);
       } else {
         const then: Mood = rank % 2 ? 'alkis' : 'kollar';
@@ -383,13 +383,13 @@ export class FieldMan {
       if (moving < 1) plant(rig, up * (1 - moving));
     }
     if (join > 0) {
-      matePose(temp, star!.kind, s);
+      matePose(temp, star!.kind, s, rank + 1);
       rig.blend(temp, join);
     }
     rig.fk();
     if (join > 0) lift(rig);
     if (w > 0) arms(rig, mood, clock + i * 0.37, w);
-    const look = join > 0.5 ? eye.clone() : star && this.home && s > 0.3 ? V(star.x, 1.4, star.z) : ball.clone();
+    const look = join > 0.5 && !(star!.kind === 'guller' && facing(s)) ? eye.clone() : star && this.home && s > 0.3 ? V(star.x, join > 0.5 ? 1 : 1.4, star.z) : ball.clone();
     lookAt(rig, look.sub(group.position).applyAxisAngle(Y, -group.rotation.y), mood === 'bas' && w > 0.5 ? 0.2 : join > 0.5 ? ACTS[star!.kind].look : 0.7);
     rig.apply();
   }

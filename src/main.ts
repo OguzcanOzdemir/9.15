@@ -1,5 +1,6 @@
 import './style.css';
 import { Color, DirectionalLight, HemisphereLight, PerspectiveCamera, Scene } from 'three';
+import { ACTS } from './actors/party';
 import { Sound } from './core/audio';
 import { Game, type Mode } from './core/game';
 import { daySeed, shotsIn } from './core/rules';
@@ -90,6 +91,7 @@ async function boot(): Promise<void> {
     return fail('Dosyalar yüklenemedi. Bağlantını kontrol edip sayfayı yenile.');
   }
   const world = new World(stage, assets, calm);
+  world.beat = (b) => sound.drum(b);
   const skin = () => BALLS.find((b) => b.id === saved.ball)!;
   /** Formayı, kramponu ve görünüşü sahnedeki oyuncuya giydirir. */
   const wear = (full = true) => world.wear(saved.look, saved.name, full);
@@ -155,7 +157,9 @@ async function boot(): Promise<void> {
       for (let i = 0; goal && i < n; i++) setTimeout(() => sound.chime(i, game.streak), 90 + i * 85);
       const passed = hud.record(game.total);
       const record = passed && game.mode !== 'duello';
-      spiker.result(r, game, record);
+      const act = goal && game.mode !== 'sure' ? world.act : null;
+      game.encore = (act && ACTS[act].extra) || 0;
+      spiker.result(r, game, record, act === 'guller');
       if (passed) {
         if (record) hud.toast('Yeni rekor!', 'Bundan sonrası bonus');
         else hud.toast('Öne geçtin!', 'Farkı aç');
@@ -408,7 +412,7 @@ async function boot(): Promise<void> {
     world.opening(on ? s : null);
     opening = on ? s : -1;
   };
-  /** Sarı perde kalkınca tarayıcının çubuğu da geceye döner. */
+  /** Açılış perdesi kalkınca tarayıcının çubuğu da geceye döner. */
   const lift = () => document.querySelector('meta[name=theme-color]')!.setAttribute('content', '#060b18');
   /** Menü gelir. */
   const enter = () => {

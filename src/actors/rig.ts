@@ -13,6 +13,8 @@ interface ClipInfo {
   landing?: number;
 }
 
+const ARMS = BONES.flatMap((b, i) => (/^(shoulder|upperArm|foreArm|hand)/.test(b) ? [i] : []));
+
 /** tools/build_clips.py çıktısı: hareket yakalama kareleri */
 export class Clips {
   readonly fps: number;
@@ -83,7 +85,7 @@ export class Rig {
   readonly scale: number;
   /** Taban yere düz basarken bileğin yüksekliği */
   readonly sole: number;
-  private readonly bones: Object3D[];
+  readonly bones: Object3D[];
 
   constructor(model: Object3D) {
     const byName = new Map<string, Object3D>();
@@ -226,10 +228,42 @@ export class Rig {
     this.fk(f);
   }
 
+  /**
+   * Omuz kolla birlikte çalışır: kol inince düşer, kalkınca yükselir, öne uzanınca öne gelir.
+   * Kliplerde omuz kemiği hiç oynamaz; duruşun omuza verdiği dönüş bunun üstüne eklenir. El ve dirseğin yönü yerinde kalır.
+   */
+  private shoulders(): void {
+    this.fk();
+    const chest = this.world[Rig.id('upperChest')]!;
+    for (const s of ['L', 'R'] as const) {
+      const [sh, up, fore, hand] = ['shoulder', 'upperArm', 'foreArm', 'hand'].map((n) => Rig.id(n + s)) as [number, number, number, number];
+      const g = s === 'L' ? 1 : -1;
+      const dir = this.pos[fore]!.clone().sub(this.pos[up]!).normalize().applyQuaternion(_p2.copy(chest).invert());
+      const goal = this.pos[hand]!.clone();
+      const turn = this.world[hand]!.clone();
+      const arm = this.world[up]!.clone();
+      const pole = this.pos[fore]!.clone().addScaledVector(goal, -0.5).addScaledVector(this.pos[up]!, -0.5);
+      const extra = this.local[sh]!.clone();
+      const rise = dir.y < 0 ? 0.1 - 0.19 * dir.y * dir.y : 0.1 + 0.3 * dir.y;
+      const swing = 0.16 * Math.max(-0.4, dir.z);
+      this.setWorld(sh, new Quaternion().setFromAxisAngle(_a.set(0, 0, 1), g * rise).premultiply(_q.setFromAxisAngle(_b.set(0, 1, 0), -g * swing)).premultiply(chest).multiply(extra));
+      this.fk(sh);
+      this.setWorld(up, arm);
+      this.fk(up);
+      this.limb('arm', s, goal, pole.normalize());
+      this.setWorld(hand, turn);
+      this.fk(hand);
+    }
+  }
+
   apply(): void {
+    // Omuzun payı yalnızca kemiklere yazılır; duruşun kendisi değişmez
+    const keep = ARMS.map((i) => this.local[i]!.clone());
+    this.shoulders();
     this.bones.forEach((b, i) => {
       b.quaternion.copy(this.local[i]!);
       if (i === 0) b.position.copy(this.root);
     });
+    ARMS.forEach((i, k) => this.local[i]!.copy(keep[k]!));
   }
 }

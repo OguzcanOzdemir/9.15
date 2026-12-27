@@ -10,7 +10,7 @@ const Z = V(0, 0, 1);
 const q = new Quaternion();
 const TAU = Math.PI * 2;
 
-export type Party = 'kayma' | 'takla' | 'dans' | 'gobek' | 'okcu' | 'bebek' | 'sicrama' | 'kulak' | 'kurek' | 'ucak' | 'kalp' | 'heykel';
+export type Party = 'kayma' | 'takla' | 'dans' | 'gobek' | 'okcu' | 'bebek' | 'sicrama' | 'kulak' | 'kurek' | 'ucak' | 'kalp' | 'heykel' | 'guller';
 
 /** Golcüye bakan kamera. a: önden yana açı, orbit: saniyede dönüş (rad), wide: yan yana dizilen takım sığsın */
 export interface PartyCam {
@@ -19,8 +19,12 @@ export interface PartyCam {
   y: number;
   orbit: number;
   wide?: boolean;
+  /** Yatay ekranda takımın soldaki yazıların altında kalmaması için sağa kayması, m */
+  aside?: number;
   /** Bakışın golcünün arkasına kayması, m */
   back?: number;
+  /** Bu saniyeler arasında kamera y kadar alçalır, far kadar yaklaşır */
+  dip?: { from: number; to: number; y: number; far: number };
 }
 
 interface Act {
@@ -29,18 +33,23 @@ interface Act {
   stop: number;
   /** Koşarken başlayan hareketlerde duruşa geçiş süresi; yoksa oyuncu yavaşladıkça geçer */
   ease?: number;
-  /** Arkadaşların toplanma düzeni. yan ve arka düzeninde aynı hareketi birlikte yaparlar */
-  team: 'halka' | 'yan' | 'arka';
+  /** Arkadaşların toplanma düzeni. Halka dışındakilerde aynı hareketi birlikte yaparlar */
+  team: 'halka' | 'yan' | 'arka' | 'hilal';
   /** Yere vurduğu an (act'ten sonra) ve yerde sürüklendiği süre */
   thud?: number;
   drag?: number;
   /** Başını kameraya çevirme payı */
   look: number;
   cam: PartyCam;
+  /** Bütün sevinçlere ayrılan süreden fazlası, s */
+  extra?: number;
 }
 
 const AIR = 0.62;
 const FLIP = 0.7;
+/** Kırşehir'in gülleri: oyunun başladığı an ve yazılı saniyelerinin gerçek süreye oranı */
+const DANCE_AT = 1.2;
+const DANCE = 1.12;
 const FRONT: PartyCam = { a: 0.3, far: 5.8, y: 0.95, orbit: 0 };
 
 export const ACTS: Record<Party, Act> = {
@@ -56,6 +65,10 @@ export const ACTS: Record<Party, Act> = {
   ucak: { act: 1.75, stop: 0.75, team: 'halka', look: 0.6, cam: { a: 0.25, far: 5.8, y: 0.8, orbit: 0.1 } },
   kalp: { act: 0.75, stop: 0.8, team: 'halka', look: 0.8, cam: { a: 0.2, far: 4.9, y: 1.15, orbit: -0.1 } },
   heykel: { act: 0.85, stop: 0.8, team: 'halka', look: 0.5, cam: { a: -0.55, far: 5, y: 0.55, orbit: 0.42 } },
+  guller: {
+    act: 0.6, stop: 0.6, team: 'hilal', look: 0.75, extra: 1.6,
+    cam: { a: 0.16, far: 6.2, y: 1.15, orbit: 0, wide: true, aside: 0.7, dip: { from: DANCE_AT + 1.0 * DANCE, to: DANCE_AT + 2.1 * DANCE, y: 0.4, far: 1.4 } },
+  },
 };
 export const PARTIES = Object.keys(ACTS) as Party[];
 const TOP = 6;
@@ -106,6 +119,61 @@ function tuck(rig: Rig, k: number): void {
   rig.fk();
 }
 
+const bump = (a: number, b: number, d: number) => Math.sin(Math.PI * clamp((d - a) / (b - a), 0, 1));
+/** Oyunun dibindeki an, 0..1 */
+const bottom = (d: number): number => smooth(1.32, 1.5, d) * (1 - smooth(1.98, 2.14, d));
+
+/** Kırşehir'in gülleri. Yazılı saniyeler: 0 kollar kalkar, 0.6 iki kademede çöker, 1.4 dipte alkış ve omuz, 2.0 iki yaylanmayla kalkar, 2.8 sağ topuğunu vurur. */
+function guller(rig: Rig, u: number, who: number): void {
+  // Yandakiler iki üç kare geriden gelir, kimse ötekinin kopyası olmaz
+  const lag = [0, 0.045, 0.03, 0.06, 0.05][who]!;
+  const d = (u + ACTS.guller.act - DANCE_AT - lag) / DANCE;
+  const mid = bottom(d);
+  const end = smooth(2.64, 2.8, d);
+  const down =
+    0.5 * (smooth(0.6, 0.84, d) + smooth(1, 1.24, d) - smooth(2, 2.22, d) - smooth(2.4, 2.62, d)) -
+    0.1 * (bump(0.84, 1, d) + bump(1.24, 1.4, d)) + 0.09 * (bump(2.22, 2.4, d) + bump(2.62, 2.8, d)) + 0.12 * bump(2.79, 2.98, d) -
+    0.07 * mid * Math.abs(Math.sin(((d - 1.4) * Math.PI) / 0.2));
+  const k = down * (who % 2 ? 0.94 : 1);
+  reset(rig, 0, 0.91 - 0.4 * k - 0.03 * end, -0.05 * k + 0.08 * end);
+  turn(rig, 'hips', Y, [0, 0.07, -0.06, 0.05, -0.08][who]!);
+  turn(rig, 'hips', X, 0.08 * k);
+  turn(rig, 'spine', X, -0.02 * k - 0.07 * end);
+  turn(rig, 'chest', X, -0.07 * end);
+  // Omuzlar oyun boyunca titrer; golcü dipte onları iyice silker
+  const shiver = smooth(0.5, 0.7, d) * (1 - smooth(2.5, 2.7, d));
+  const shrug = 0.11 * shiver * Math.sin(d * TAU * 5 + who) + (who ? 0 : 0.3 * mid * Math.abs(Math.sin(((d - 1.4) * Math.PI) / 0.2)));
+  rig.local[Rig.id('shoulderL')]!.setFromAxisAngle(Z, shrug);
+  rig.local[Rig.id('shoulderR')]!.setFromAxisAngle(Z, -shrug);
+  rig.fk();
+  const step = smooth(2.5, 2.64, d) * (1 - smooth(2.7, 2.8, d));
+  for (const s of SIDES) {
+    const g = s === 'L' ? 1 : -1;
+    const right = s === 'R';
+    // Çömelince topuklar kalkar; sonda sağ ayak öne çıkıp topuğunun üstüne iner
+    const heel = 0.075 * Math.max(0, k);
+    const y = rig.sole + heel + (right ? 0.2 * step + 0.012 * end : 0);
+    rig.leg(s, V(g * (0.19 + 0.02 * k), y, g * 0.03 + (right ? 0.36 * smooth(2.56, 2.79, d) : -0.06 * end)), V(g * (0.12 + 0.35 * k), 0.1, 1), 0.55 * Math.max(0, k) + (right ? 0.35 * step - 0.3 * end : 0));
+  }
+  // Kollar dirsekten kırık, eller omuz hizasının üstünde; bilekler içe dışa döner
+  const up = smooth(0, 0.42, d);
+  const snap = Math.sin(d * TAU * 2.5);
+  const open = Math.abs(Math.sin(((d - 1.4) * Math.PI) / 0.2));
+  for (const s of SIDES) {
+    const g = s === 'L' ? 1 : -1;
+    const side = who % 2 === 1;
+    const [o, h, f] = [lerp(lerp(0.08, 0.17, up), side ? 0.46 : 0.26, end), lerp(lerp(-0.44, 0.2 + 0.03 * g * snap, up), side ? 0.2 : 0.45, end), lerp(lerp(0.12, 0.16, up), 0.03, end)];
+    reach(rig, s, o, h, f, [1, lerp(-0.2, -0.5, 1 - up), lerp(-1, -0.15, up)]);
+    if (who && mid > 0) {
+      if (side) reach(rig, s, -0.15 + 0.13 * open, 0.02, 0.33, [1, -0.8, 0], mid);
+      else rig.limb('arm', s, rig.pos[Rig.id('lowerLeg' + s)]!.clone().add(V(0, 0.09 + 0.12 * open, -0.03)), V(g, 0.2, -0.5), mid);
+    }
+    const hand = Rig.id('hand' + s);
+    rig.local[hand]!.setFromAxisAngle(rig.offset[hand]!.clone().normalize(), g * 0.75 * snap * up * (1 - end) * (who ? 1 - mid : 1));
+  }
+  rig.fk();
+}
+
 /** Tek dizinin üstünde yay gerer, bırakır. */
 function archer(rig: Rig, u: number): void {
   reset(rig, 0, 0.55, 0);
@@ -127,8 +195,9 @@ function archer(rig: Rig, u: number): void {
   turn(rig, 'neck', X, -0.3);
 }
 
-/** u: hareketin saniyesi. Duruşu model uzayında kurar; yön +z. */
-const POSE: Partial<Record<Party, (rig: Rig, u: number) => void>> = {
+/** u: hareketin saniyesi, who: 0 golcü, sonrası arkadaşları. Duruşu model uzayında kurar; yön +z. */
+const POSE: Partial<Record<Party, (rig: Rig, u: number, who: number) => void>> = {
+  guller,
   okcu: archer,
   kayma(rig, u) {
     // Dizlerinin üstüne iner, geriye yaslanıp kollarını açar, sonra yumruklarını sıkıp öne kapanır
@@ -281,7 +350,7 @@ export function partyPose(rig: Rig, temp: Rig, kind: Party, s: number): number {
   // Koşarken bir yumruğunu havada sallar
   reach(rig, 'R', 0.14, 0.42 + 0.07 * Math.sin(s * 9), 0.12, [1, -0.2, -0.4], smooth(0.1, 0.35, s) * (1 - smooth(-0.15, 0.1, u)));
   if (u <= 0) return 0;
-  POSE[kind]!(temp, u);
+  POSE[kind]!(temp, u, 0);
   rig.blend(temp, ease ? smooth(0, ease, u) : 1 - smooth(0.5, 3.4, v));
   rig.fk();
   if (kind === 'takla' && u < FLIP) {
@@ -294,9 +363,23 @@ export function partyPose(rig: Rig, temp: Rig, kind: Party, s: number): number {
 }
 
 /** Arkadaşlarının golcüyle aynı anda yaptığı hareket */
-export function matePose(rig: Rig, kind: Party, s: number): void {
-  POSE[kind]!(rig, Math.max(0, s - ACTS[kind].act));
+export function matePose(rig: Rig, kind: Party, s: number, who = 1): void {
+  POSE[kind]!(rig, Math.max(0, s - ACTS[kind].act), who);
 }
+
+/** Hilaldeki arkadaşın golcüye dönüklüğü, rad: çömelince iyice ona dönerler */
+export const turnIn = (s: number, rank: number): number => (0.4 + 0.55 * bottom((s - DANCE_AT) / DANCE)) * (rank < 2 ? 1 : 0.6);
+/** Oyunun dibinde golcüye mi bakıyorlar */
+export const facing = (s: number): boolean => bottom((s - DANCE_AT) / DANCE) > 0.5;
+
+export type Beat = 'dum' | 'tek' | 'kasik' | 'alkis' | 'vur';
+/** Kırşehir'in gülleri oyununun davul, kaşık ve alkışı; saniyeler golden sonra */
+export const BEATS: [at: number, beat: Beat][] = (
+  [
+    [0, 'dum'], [0.2, 'kasik'], [0.3, 'kasik'], [0.4, 'tek'], [0.6, 'dum'], [0.7, 'kasik'], [0.8, 'kasik'], [0.9, 'tek'], [1, 'dum'], [1.1, 'kasik'], [1.2, 'kasik'], [1.3, 'tek'], [1.4, 'dum'],
+    [1.6, 'alkis'], [1.7, 'kasik'], [1.8, 'alkis'], [1.9, 'kasik'], [2, 'dum'], [2, 'alkis'], [2.1, 'kasik'], [2.2, 'kasik'], [2.3, 'tek'], [2.4, 'dum'], [2.5, 'kasik'], [2.6, 'kasik'], [2.8, 'vur'],
+  ] as [number, Beat][]
+).map(([t, b]) => [DANCE_AT + t * DANCE, b]);
 
 export type Cheer = 'zipla' | 'adim' | 'diz';
 
@@ -345,7 +428,11 @@ export function gatherAt(star: { x: number; z: number; yaw: number }, kind: Part
   const n = i + 1;
   let side = 0;
   let back = 0;
-  if (team === 'arka') back = 0.88 * n;
+  if (team === 'hilal') {
+    // Yarım ay: ikisi golcünün iki yanında, ötekiler aralarda ve daha geride
+    side = (i % 2 ? -1 : 1) * (i < 2 ? 1.3 : 0.68);
+    back = i < 2 ? 0.7 : 1.3;
+  } else if (team === 'arka') back = 0.88 * n;
   else if (team === 'yan') {
     side = (i % 2 ? 1 : -1) * 1.05 * Math.ceil(n / 2);
     back = 0.12 * n;
@@ -361,7 +448,7 @@ export function gatherAt(star: { x: number; z: number; yaw: number }, kind: Part
   return { x: star.x + side * c - back * k, z: star.z - side * k - back * c, side: Math.sign(side) };
 }
 
-/** Hepsi görülmeden hiçbiri yinelenmez; yeni tur bir öncekinin sonuncusuyla başlamaz. */
+/** Hepsi görülmeden hiçbiri yinelenmez (Kırşehir'in gülleri dışında); yeni tur bir öncekinin sonuncusuyla başlamaz. */
 export class Deck {
   private left: Party[] = [];
   private last: Party | null = null;
@@ -370,12 +457,14 @@ export class Deck {
 
   get next(): Party {
     if (!this.left.length) {
-      this.left = [...PARTIES];
+      this.left = PARTIES.filter((k) => k !== 'guller');
       for (let i = this.left.length - 1; i > 0; i--) {
         const j = Math.floor(this.random() * (i + 1));
         [this.left[i], this.left[j]] = [this.left[j]!, this.left[i]!];
       }
       if (this.left[0] === this.last) this.left.push(this.left.shift()!);
+      // Kırşehir'in gülleri her turda iki kez oynanır: biri başlarda, biri sonlara doğru
+      for (const at of [1, 8]) this.left.splice(at + Math.floor(this.random() * 2.99), 0, 'guller');
     }
     return this.left[0]!;
   }

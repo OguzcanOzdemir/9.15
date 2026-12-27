@@ -1,7 +1,7 @@
 import { Frustum, Matrix4, Quaternion, Raycaster, Vector2, Vector3, type Texture } from 'three';
 import { Character, type Look } from '../actors/character';
 import { fieldSpots } from '../actors/field';
-import { ACTS, Deck } from '../actors/party';
+import { ACTS, BEATS, Deck, type Beat, type Party } from '../actors/party';
 import { arrive, FieldMan, Keeper, Kicker, WallMan, type Celebration } from '../actors/players';
 import { clash, RIVALS, rivalsFor } from '../actors/teams';
 import type { Game } from '../core/game';
@@ -10,7 +10,7 @@ import type { BallSkin } from '../core/progress';
 import { BALL_R } from '../physics/constants';
 import type { Setup } from '../physics/setup';
 import { goalDir } from '../physics/strike';
-import { clamp, type Vec3 } from '../physics/vec';
+import { clamp, smooth, type Vec3 } from '../physics/vec';
 import type { View } from '../input/stroke';
 import { FIRE } from '../core/scoring';
 import { sampleFlight, type Flight, type FlightEvent } from '../physics/simulate';
@@ -52,6 +52,8 @@ export class World {
   private readonly rivals: { c: Character; keeper: boolean; number: number }[];
   /** Kamera golcüye döndü mü */
   private starred = false;
+  /** Kırşehir oyununun davulu ve kaşığı */
+  beat: (b: Beat) => void = () => {};
   private readonly deck = new Deck();
   /** Sevincin geçen karedeki saniyesi; yere vurma anı bununla yakalanır */
   private partyAt = 0;
@@ -116,6 +118,11 @@ export class World {
     scene.add(this.guide.group, this.target.mesh, this.trail.mesh, this.confetti.mesh, this.wind.mesh, this.bits.points);
     this.rig = new CameraRig(stage.camera, calm);
     this.stadium.away(RIVALS[0]!.fans);
+  }
+
+  /** Sıradaki gol sevinci */
+  get act(): Party {
+    return this.deck.next;
   }
 
   dress(skin: BallSkin): void {
@@ -363,6 +370,7 @@ export class World {
     const party: Celebration | null = scored && phase !== 'replay' ? {
       kind: this.deck.next, s: t - f.decided, decided: f.decided, yaw: Math.atan2(d.x * 0.42 - d.z * side * 0.9, d.z * 0.42 + d.x * side * 0.9),
     } : null;
+    this.kicker.c.smile(party ? smooth(0.2, 0.7, party.s) : 0);
     if (party) this.kicker.celebrate(t, clock, party, eye);
     else if (f) this.kicker.update(t, clock, phase === 'replay', phase === 'replay');
     else this.kicker.aim(game.armed, dt, clock);
@@ -386,6 +394,14 @@ export class World {
         this.bits.burst('grass', at, 24, { x: 0, y: 0.8, z: 0 });
         this.rig.kick(0.05);
       }
+      if (party!.kind === 'guller')
+        for (const [at, beat] of BEATS)
+          if (this.partyAt + act < at && u + act >= at) {
+            this.beat(beat);
+            if (beat !== 'vur') continue;
+            this.bits.burst('grass', { x: star.x + Math.sin(star.yaw) * 0.35, y: 0.04, z: star.z + Math.cos(star.yaw) * 0.35 }, 24, { x: 0, y: 0.8, z: 0 });
+            this.rig.kick(0.05);
+          }
       this.partyAt = u;
     } else {
       if (this.starred) this.deck.shown();

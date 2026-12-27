@@ -96,6 +96,9 @@ export class Game implements Tally {
     return this.phase === 'flight' && this.drama !== null && this.t > this.drama - DRAMA_LEAD && this.t < this.drama + DRAMA_TAIL;
   }
 
+  /** Uzun sevinçlerin fazladan süresi, s; sonuç bildirilirken verilir */
+  encore = 0;
+
   /** Kamera golcünün sevincinde mi. Süreli oyunda tempo bölünmesin diye kaleden ayrılmaz. */
   get party(): boolean {
     return this.phase === 'flight' && this.shown && this.mode !== 'sure' && this.flight!.outcome === 'goal' && this.wait > PARTY_AT;
@@ -216,7 +219,7 @@ export class Game implements Tally {
       if (!this.shown) return sdt;
       this.wait += dt;
       const quick = this.mode === 'sure';
-      if (this.wait < (goal ? (quick ? 0.85 : PARTY_END) : quick ? 0.6 : 0.95)) return sdt;
+      if (this.wait < (goal ? (quick ? 0.85 : PARTY_END + this.encore) : quick ? 0.6 : 0.95)) return sdt;
       if (goal && !quick && this.special(this.results[this.results.length - 1]!)) {
         this.t = -0.1;
         this.cursor = 0;

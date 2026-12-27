@@ -1,6 +1,7 @@
 """MakeHuman (CC0) verisinden oyuncu GLB dosyalarını üretir.
 
 Kullanım: python3 tools/build_characters.py <makehuman/data> <sistem-varlıkları> <çıktı-klasörü>
+Gerekenler: numpy, scipy
 Kaynaklar ve lisanslar: public/assets/LICENSES.md
 """
 import json, struct, sys, os
@@ -134,7 +135,7 @@ def normals(pos, faces):
 
 
 def soup(pos, nrm, wei, vt, faces, keep=lambda f: True):
-    """Üçgen çorbası: (n, 3, 3 konum + 3 normal + 2 uv + kemikler)"""
+    """Üçgen çorbası: (n, 3, 3 konum + 3 normal + 2 uv + kemikler + varsa gülümsemenin kayması)"""
     full = np.concatenate([pos, nrm], 1)
     out = []
     for f in faces:
@@ -256,8 +257,133 @@ def wardrobe(name, styles, race, extra, height, muscle):
     print(name, {n: len(t) for n, t in prims})
 
 
-def build(name, race, skin, hair, brow, extra=(), keeper=False, height=1.82, muscle=0.6):
+def neighbours(faces, n):
+    """Köşe komşulukları; açık kenardaki (yaka, kol ağzı, etek) köşenin komşusu yalnızca kenar köşeleridir"""
+    count = {}
+    for f in faces:
+        i = [c[0] for c in f]
+        for a, b in zip(i, i[1:] + i[:1]):
+            count[(min(a, b), max(a, b))] = count.get((min(a, b), max(a, b)), 0) + 1
+    rim = {x for e, c in count.items() if c == 1 for x in e}
+    near = [[] for _ in range(n)]
+    for (a, b), c in count.items():
+        if c == 1 or a not in rim:
+            near[a].append(b)
+        if c == 1 or b not in rim:
+            near[b].append(a)
+    return near
+
+
+def smooth(p, near, mask, turns, k=0.5):
+    idx = [i for i in range(len(p)) if mask[i] > 0 and near[i]]
+    for _ in range(turns):
+        mean = np.array([p[near[i]].mean(0) for i in idx])
+        p = p.copy()
+        p[idx] += k * mask[idx].reshape((-1,) + (1,) * (p.ndim - 1)) * (mean - p[idx])
+    return p
+
+
+def hang(J):
+    """Kolları gövdenin yanına inmiş duruşun kemik dönüşümleri; omuz da kolla birlikte biraz iner"""
+    M = np.tile(np.eye(4), (len(BONES), 1, 1))
+    for S, g in (("L", 1), ("R", -1)):
+        sh, up, fore = (IDX[b + S] for b in ("shoulder", "upperArm", "foreArm"))
+
+        def about(p, R):
+            A = np.eye(4)
+            A[:3, :3], A[:3, 3] = R, p - R @ p
+            return A
+
+        M[sh] = about(J[sh], rodrigues(np.array([0, 0, 1.0]), -g * np.radians(5)))
+        d = M[sh][:3, :3] @ (J[fore] - J[up])
+        d /= np.linalg.norm(d)
+        to = np.array([g * 0.16, -1, 0.0])
+        to /= np.linalg.norm(to)
+        turn = rodrigues(np.cross(d, to), np.arccos(d @ to))
+        M[up] = about((M[sh] @ [*J[up], 1])[:3], turn) @ M[sh]
+        for b in ("foreArm", "hand"):
+            M[IDX[b + S]] = M[up]
+    return M
+
+
+def skin_to(p, w, M, back=False):
+    A = np.einsum("vb,bij->vij", w, M)
+    if back:
+        A = np.linalg.inv(A)
+    return np.einsum("vij,vj->vi", A[:, :3, :3], p) + A[:, :3, 3]
+
+
+def tailor(sp, sw, faces, on, v, bodyF, J):
+    """Forma omuzunu ve kolunu, kol aşağıdayken biçer. Kol yana açıkken biçilen kumaş kol inince omuzda balon yapar."""
+    from scipy.spatial import cKDTree
+    M = hang(J)
+    arm = sw[:, [IDX[x + s] for x in ("shoulder", "upperArm", "foreArm") for s in "LR"]].sum(1)
+    near = neighbours(faces, len(sp))
+    # Omuz ile kol arasındaki geçiş yumuşar, kumaş tek yerden kırılmaz
+    region = np.clip(arm * 3, 0, 1) * on
+    region = np.maximum(region, smooth(region, near, on.astype(float), 6))
+    sw = smooth(sw, near, region, 10)
+    sw = sw / sw.sum(1, keepdims=True)
+    body_near = neighbours(bodyF, len(v))
+    barm = np.clip(WEIGHTS[:, [IDX[x + s] for x in ("shoulder", "upperArm") for s in "LR"]].sum(1) * 2, 0, 1)
+    barm = barm * (v[:, 1] > J[IDX["foreArmL"], 1])
+    b = smooth(skin_to(v, WEIGHTS, M), body_near, barm, 4)
+    bn = normals(b, bodyF)
+    used = np.array(sorted({c[0] for f in bodyF for c in f}))
+    tree = cKDTree(b[used])
+    p = smooth(skin_to(sp, sw, M), near, region, 12)
+    # Kol boyu dirseğe doğru uzar
+    for S in "LR":
+        a = (M[IDX["upperArm" + S]] @ [*J[IDX["upperArm" + S]], 1])[:3]
+        m = (np.sign(p[:, 0]) == np.sign(a[0])) & (sw[:, IDX["upperArm" + S]] > 0.5) & on
+        p[m, 1] -= 0.2 * np.clip(a[1] - 0.03 - p[m, 1], 0, None)
+    for turn in range(4):
+        dist, k = tree.query(p, 4)
+        k, wk = used[k], 1 / np.maximum(dist, 1e-4)
+        wk = (wk / wk.sum(1, keepdims=True))[..., None]
+        q, n = (b[k] * wk).sum(1), (bn[k] * wk).sum(1)
+        n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+        gap = ((p - q) * n).sum(1)
+        # Omuz başında kumaş tene yakın, kol ağzında biraz bol
+        up = np.array([M[IDX["upperArm" + S]][:3] @ [*J[IDX["upperArm" + S]], 1] for S in "LR"])
+        down = np.clip((up[0][1] - p[:, 1]) / 0.17, 0, 1) * np.clip(arm * 1.5, 0, 1)
+        want = np.clip(gap, 0.008 + 0.01 * down, 0.012 + 0.014 * down)
+        p = p + n * ((want - gap) * region)[:, None]
+        if turn < 3:
+            p = smooth(p, near, region, 2, 0.4)
+    # Kumaşın örttüğü ten çizilmez; yalnızca yaka ve kol ağzının kenarındaki pay kalır
+    ids = np.nonzero(on)[0]
+    count = {}
+    for f in faces:
+        i = [c[0] for c in f]
+        for e in zip(i, i[1:] + i[:1]):
+            e = tuple(sorted(e))
+            count[e] = count.get(e, 0) + 1
+    rim = np.concatenate([np.linspace(p[a], p[b], 5) for (a, b), c in count.items() if c == 1])
+    b = skin_to(v, WEIGHTS, M)
+    edge, at = cKDTree(rim).query(b)
+    collar = p[ids][np.abs(p[ids][:, 0]) < 0.07][:, 1].max()
+    on_arm = WEIGHTS[:, [IDX[x + s] for x in ("upperArm", "foreArm", "hand") for s in "LR"]].sum(1) > 0.5
+    # Kol ağzının altı ve yakanın üstü görünür
+    open_ = np.where(on_arm, b[:, 1] < rim[at][:, 1] + 0.03, (b[:, 1] > collar - 0.02) | (edge < 0.015))
+    under = (cKDTree(p[ids]).query(b)[0] < 0.05) & ~open_
+    return skin_to(p, sw, M, True), sw, under
+
+
+def grin(v, joints):
+    """Kapalı ağızla gülümseme: ağız köşeleri dışa ve yukarı, yanaklar yukarı"""
+    d = np.zeros_like(v)
+    for S, g in (("L", 1), ("R", -1)):
+        corner = joints[f"levator05.{S}____tail"]
+        cheek = corner + [g * 0.13, 0.32, -0.08]
+        for at, move, size in ((corner, [g * 0.085, 0.1, -0.05], 0.13), (cheek, [g * 0.02, 0.05, 0.035], 0.17)):
+            d += np.exp(-((v - at) ** 2).sum(1) / (2 * size**2))[:, None] * np.array(move)
+    return d
+
+
+def build(name, race, skin, hair, brow, extra=(), keeper=False, height=1.82, muscle=0.6, smile=False):
     v, joints = shape(race, extra, keeper, muscle)
+    joy = grin(v, joints)
 
     d = f"{AS}/clothes"
     suit = "male_casualsuit02" if keeper else "male_casualsuit04"
@@ -287,7 +413,6 @@ def build(name, race, skin, hair, brow, extra=(), keeper=False, height=1.82, mus
     hand = WEIGHTS[:, IDX["handL"]] + WEIGHTS[:, IDX["handR"]]
 
     # --- forma ve şort
-    sn = normals(sp, sf)
     armw = sw[:, [IDX[x + s] for x in ("shoulder", "upperArm", "foreArm", "hand") for s in "LR"]].sum(1)
     is_sleeve = lambda f: keeper and np.mean([armw[c[0]] for c in f]) > 0.6 and np.mean([abs(sp[c[0], 0]) for c in f]) > 0.2
     is_shirt = lambda f: np.mean([st[c[1]][1] for c in f]) > 0.6 or is_sleeve(f)
@@ -298,17 +423,20 @@ def build(name, race, skin, hair, brow, extra=(), keeper=False, height=1.82, mus
     for f in sf:
         if is_shirt(f):
             shirt_v[[c[0] for c in f]] = True
-    flat = sn * [1, 0, 1]
-    sp = sp + flat * (0.006 + 0.02 * loose[:, None]) * shirt_v[:, None]
-    # kol ağzını genişlet
-    for S in "LR":
-        a, b = J[IDX["upperArm" + S]], J[IDX["foreArm" + S]]
-        d = (b - a) / np.linalg.norm(b - a)
-        along = (sp - a) @ d
-        radial = sp - a - along[:, None] * d
-        m = shirt_v & (sw[:, IDX["upperArm" + S]] > 0.5) & (np.sign(sp[:, 0]) == np.sign(a[0]))
-        g = (0.10 if keeper else 0.22) * np.clip(along / 0.16, 0, 1)
-        sp[m] += (radial * g[:, None])[m]
+    flat = normals(sp, sf) * [1, 0, 1]
+    sp = sp + flat * (0.006 + 0.011 * loose[:, None]) * shirt_v[:, None]
+    if keeper:
+        # uzun kolun ağzı biraz açılır
+        for S in "LR":
+            a, b = J[IDX["upperArm" + S]], J[IDX["foreArm" + S]]
+            d = (b - a) / np.linalg.norm(b - a)
+            along = (sp - a) @ d
+            radial = sp - a - along[:, None] * d
+            m = shirt_v & (sw[:, IDX["upperArm" + S]] > 0.5) & (np.sign(sp[:, 0]) == np.sign(a[0]))
+            sp[m] += (radial * (0.10 * np.clip(along / 0.16, 0, 1))[:, None])[m]
+    else:
+        sp, sw, under = tailor(sp, sw, [f for f in sf if is_shirt(f)], shirt_v, v, bodyF, J)
+    sn = normals(sp, sf)
     shirt = soup(sp, sn, sw, st, sf, lambda f: is_shirt(f) and not is_sleeve(f))
     sleeve = soup(sp, sn, sw, st, sf, is_sleeve)
     if len(sleeve):
@@ -362,7 +490,10 @@ def build(name, race, skin, hair, brow, extra=(), keeper=False, height=1.82, mus
     hidden |= (legw > 0.5) & ((v[:, 1] > hem + 0.075) | (v[:, 1] < sockTop - 0.012))
     if keeper:
         hidden |= hand > 0.6
-    skin_t = soup(v, n, WEIGHTS, BASE_T, bodyF, lambda f: not all(hidden[c[0]] for c in f))
+    else:
+        hidden |= under
+    joy = joy * k * (np.linalg.norm(joy, axis=1, keepdims=True) > 0.004)
+    skin_t = soup(v, n, np.concatenate([WEIGHTS, joy], 1) if smile else WEIGHTS, BASE_T, bodyF, lambda f: not all(hidden[c[0]] for c in f))
     if keeper:
         pass
 
@@ -405,7 +536,7 @@ def write_glb(path, prims, J):
         key = np.round(np.concatenate([v[:, :3] * 1e5, v[:, 3:6] * 50, v[:, 6:8] * 8192], 1)).astype(np.int64)
         _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
         u, inv = v[first], inv.reshape(-1)
-        w = u[:, 8:]
+        w, joy = u[:, 8:8 + len(BONES)], u[:, 8 + len(BONES):]
         ji = np.argsort(-w, axis=1)[:, :4]
         jw = np.take_along_axis(w, ji, 1)
         jw = np.round(jw / jw.sum(1, keepdims=True) * 255).astype(int)
@@ -419,7 +550,8 @@ def write_glb(path, prims, J):
             "WEIGHTS_0": add(jw.astype("u1"), 5121, "VEC4", 34962, norm=True),
         }
         mats.append({"name": name})
-        meshes.append({"name": name, "primitives": [{"attributes": at, "indices": add(inv.astype("<u2" if len(u) < 65535 else "<u4"), 5123 if len(u) < 65535 else 5125, "SCALAR", 34963), "material": len(mats) - 1}]})
+        morph = {"targets": [{"POSITION": add(joy.astype("<f4"), 5126, "VEC3", 34962, mm=True)}]} if joy.shape[1] else {}
+        meshes.append({"name": name, "primitives": [{**morph, "attributes": at, "indices": add(inv.astype("<u2" if len(u) < 65535 else "<u4"), 5123 if len(u) < 65535 else 5125, "SCALAR", 34963), "material": len(mats) - 1}]})
         nodes.append({"name": name, "mesh": len(meshes) - 1, "skin": 0})
         roots.append(len(nodes) - 1)
     blob += b"\0" * (-len(blob) % 4)
@@ -436,6 +568,6 @@ os.makedirs(OUT, exist_ok=True)
 build("player-a", {"caucasian": 1.0}, "light1", ["short04"], "eyebrow006", [("head/head-rectangular", 0.5)], height=1.83)
 build("player-b", {"african": 1.0}, "dark", [], "eyebrow001", [("head/head-oval", 0.5)], height=1.86, muscle=0.75)
 C = dict(race={"caucasian": 0.5, "asian": 0.5}, extra=[("head/head-square", 0.4)], height=1.79, muscle=0.5)
-build("player-c", skin="light2", hair=["short02"], brow="eyebrow006", **C)
+build("player-c", skin="light2", hair=["short02"], brow="eyebrow006", smile=True, **C)
 wardrobe("hair", ["short01", "short02", "short03", "short04", "afro01", "bob02", "ponytail01"], **C)
 build("keeper", {"caucasian": 0.8, "african": 0.2}, "light1", ["short01"], "eyebrow001", [("head/head-oval", 0.4)], keeper=True, height=1.91)
