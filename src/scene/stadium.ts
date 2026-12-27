@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from '../physics/rng';
 import { makeCrowd, type Seat } from './crowd';
 import { dim, LIT, show } from './show';
-import { makeBanners, makeFlares, RATIO, SLOTS, type Hanging } from './ultras';
+import { makeBanners, makeFlares, makeTurkish, RATIO, SLOTS, TURKISH, type Hanging } from './ultras';
 import { LED, RING, Shuffle } from './words';
 
 export interface Stadium {
@@ -355,7 +355,7 @@ export function makeStadium(puffs: number): Stadium {
   /** Bütün koltuklar dolu; dilim dilim durur ki görünmeyen tribün çizilmesin */
   const seats: Seat[][] = Array.from({ length: SECTORS }, () => []);
   const lamp = dim(new MeshBasicMaterial({ color: new Color(7, 7.4, 8), fog: false }), 0.004);
-  const flags: { p: Vector3; w: number; side: Seat['side'] }[] = [];
+  const flags: Flag[] = [];
   all.forEach((b, i) => {
     const mid = b.at(0.5, 0, 0);
     const side: Seat['side'] = mid.x > 18 && mid.z < 3 ? 'away' : 'home';
@@ -451,6 +451,14 @@ export function makeStadium(puffs: number): Stadium {
   for (const c of [9.5, 12.5, 15.5]) for (const g of [c, 45 - c]) inside(g, 0, 7, 1.9);
   for (const c of [0.4, 4.6, 10.8, 14, 34.2, 31]) inside(c, 1, 5, 1.7);
   const banners = makeBanners(hung);
+  // Elde sallanan Türk bayrakları: çoğu kale arkasında önlerde, birkaçı yanlarda
+  for (const [g, row] of [[0.3, 2], [0.95, 1], [1.5, 2], [1.95, 6], [2.3, 1], [2.75, 2], [3.1, 6], [3.5, 1], [4.1, 2], [4.75, 1], [6.5, 3], [8.6, 2], [11, 3], [14, 2], [38.6, 3], [36.4, 2], [34, 3], [31, 2]] as const)
+    flags.push({ p: spot(g, row * TIERS[0]!.run, TIERS[0]!.y + row * TIERS[0]!.rise + 2.7), w: 1.9, side: 'turkish' });
+  // Dev bayraklar üst katın önünden ikinci katın üstüne iner
+  const turkish = makeTurkish([1.44, 3.56, 12.4, 32.6].map((c) => {
+    const half = 3.53 / all[Math.floor(c)]!.len(17);
+    return (u, v) => spot(c + (u * 2 - 1) * half, 17.3 + 0.8 * v, 16.4 + 4.64 * v);
+  }));
   const flares = makeFlares(
     ([[1.3, 3], [1.75, 9], [2.2, 4], [2.85, 6], [3.3, 3], [3.7, 10], [0.4, 9], [6.5, 5], [10.2, 5], [38.6, 6], [34.5, 5], [12.8, 9]] as const).map(([g, row]) => spot(g, (row + 0.4) * TIERS[0]!.run, TIERS[0]!.y + row * TIERS[0]!.rise + 2.3)),
     puffs,
@@ -458,7 +466,7 @@ export function makeStadium(puffs: number): Stadium {
   const people = makeCrowd(seats);
   const cloth = makeFlags(flags);
   const screen = makeScreen(all);
-  group.add(bake(solid), people.group, banners.mesh, flares, boards.group, makeBeams(), cloth, screen.group);
+  group.add(bake(solid), people.group, banners.mesh, turkish, flares, boards.group, makeBeams(), cloth, screen.group);
 
   const wave = cloth.material as ShaderMaterial;
   return {
@@ -470,7 +478,7 @@ export function makeStadium(puffs: number): Stadium {
       people.uniforms.uHype!.value = excitement;
       wave.uniforms.uTime!.value = time;
       wave.uniforms.uHype!.value = excitement;
-      for (const m of [banners.mesh.material, flares.material]) {
+      for (const m of [banners.mesh.material, turkish.material, flares.material]) {
         m.uniforms.uTime!.value = time;
         m.uniforms.uHype!.value = excitement;
       }
@@ -625,8 +633,14 @@ function makeBeams(): Group {
   return group;
 }
 
-/** Taraftarın içinde sallanan bayraklar */
-function makeFlags(spots: { p: Vector3; w: number; side: 'home' | 'away' }[]): Mesh {
+interface Flag {
+  p: Vector3;
+  w: number;
+  side: Seat['side'] | 'turkish';
+}
+
+/** Taraftarın içinde sallanan bayraklar: takımların renkleri ve Türk bayrağı */
+function makeFlags(spots: Flag[]): Mesh {
   const r = makeRng(61);
   const geo = new InstancedBufferGeometry();
   const quad = new PlaneGeometry(1, 1, 10, 3).translate(0.5, -0.5, 0);
@@ -636,12 +650,15 @@ function makeFlags(spots: { p: Vector3; w: number; side: 'home' | 'away' }[]): M
   const size: number[] = [];
   const a: number[] = [];
   const b: number[] = [];
+  const kind: number[] = [];
   const colors = { home: ['#ffffff', '#16307c', '#e0ab2b'], away: ['#c9ced8', '#ffffff', '#20242e'] };
-  const add = (x: number, y: number, z: number, w: number, live: number, side: 'home' | 'away') => {
-    const p = colors[side];
+  const add = (x: number, y: number, z: number, w: number, live: number, side: Flag['side']) => {
+    const tr = side === 'turkish';
+    const p = colors[tr ? 'home' : side];
     const i = Math.floor(r() * 3);
     at.push(x, y, z);
-    size.push(w, w * 0.64, r() * 6.3, live);
+    size.push(w, w * (tr ? 2 / 3 : 0.64), r() * 6.3, live);
+    kind.push(tr ? 1 : 0);
     for (const [out, n] of [[a, i], [b, i + 1]] as const) out.push(...new Color(p[n % 3]!).toArray());
   };
   for (const f of spots) add(f.p.x, f.p.y, f.p.z, f.w, 1, f.side);
@@ -649,15 +666,16 @@ function makeFlags(spots: { p: Vector3; w: number; side: 'home' | 'away' }[]): M
   geo.setAttribute('size', new InstancedBufferAttribute(new Float32Array(size), 4));
   geo.setAttribute('ca', new InstancedBufferAttribute(new Float32Array(a), 3));
   geo.setAttribute('cb', new InstancedBufferAttribute(new Float32Array(b), 3));
+  geo.setAttribute('kind', new InstancedBufferAttribute(new Float32Array(kind), 1));
   geo.instanceCount = at.length / 3;
   const m = new Mesh(geo, new ShaderMaterial({
     side: DoubleSide,
     uniforms: { ...show, uTime: { value: 0 }, uHype: { value: 0 } },
     vertexShader: /* glsl */ `
-      attribute vec3 at; attribute vec4 size; attribute vec3 ca, cb; uniform float uTime, uHype, uCloth; ${LIT}
-      varying vec2 vP; varying vec3 vA, vB; varying float vL, vS;
+      attribute vec3 at; attribute vec4 size; attribute vec3 ca, cb; attribute float kind; uniform float uTime, uHype, uCloth; ${LIT}
+      varying vec2 vP; varying vec3 vA, vB; varying float vL, vS, vKind;
       void main(){
-        vS = floor(fract(size.z * 3.7) * 4.); vA = ca; vB = cb; vP = vec2(position.x, -position.y);
+        vS = floor(fract(size.z * 3.7) * 4.); vA = ca; vB = cb; vKind = kind; vP = vec2(position.x, -position.y);
         float t = uTime * 3.1 + size.z; float k = position.x;
         // Taraftarın elindeki bayrak, coşkuyla sağa sola sallanır
         float sw = size.w * sin(uTime * (1.4 + uHype * 1.6) + size.z) * (.25 + .5 * uHype);
@@ -670,12 +688,12 @@ function makeFlags(spots: { p: Vector3; w: number; side: 'home' | 'away' }[]): M
         gl_Position = projectionMatrix * viewMatrix * vec4(at + p, 1.);
       }`,
     fragmentShader: /* glsl */ `
-      varying vec2 vP; varying vec3 vA, vB; varying float vL, vS;
+      varying vec2 vP; varying vec3 vA, vB; varying float vL, vS, vKind; ${TURKISH}
       void main(){
         // Dört desen: orta bant, dikey bant, dama, çapraz
         vec2 q = step(.5, vP);
         float k = vS < .5 ? step(.34, vP.y) * step(vP.y, .66) : vS < 1.5 ? step(.36, vP.x) * step(vP.x, .64) : vS < 2.5 ? abs(q.x - q.y) : step(vP.x, vP.y);
-        vec3 c = mix(vA, vB, k);
+        vec3 c = mix(mix(vA, vB, k), turkish(vec2(vP.x * 1.5, .5 - vP.y)), step(.5, vKind));
         gl_FragColor = vec4(c * vL * .34, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

@@ -3,7 +3,7 @@ import {
 } from 'three';
 import { makeRng } from '../physics/rng';
 import { LIT, show } from './show';
-import { Shuffle, WORDS } from './words';
+import { FUN, Shuffle, WORDS } from './words';
 
 /** Aynı anda asılı farklı söz sayısı */
 export const SLOTS = 24;const COLS = 2;
@@ -23,7 +23,13 @@ function cloths(): { map: CanvasTexture; paint: () => void; change: () => void }
   c.height = ROWS * H;
   const g = c.getContext('2d')!;
   const r = makeRng(1903);
-  const bag = new Shuffle(WORDS);
+  const main = new Shuffle(WORDS);
+  const fun = new Shuffle(FUN);
+  // Yan yana üç bezden biri şakadır; böylece kale arkasında hep en az bir tane görünür
+  const take = () => {
+    const [a, b] = [fun.take(SLOTS / 3), main.take((SLOTS * 2) / 3)];
+    return Array.from({ length: SLOTS }, (_, i) => (i % 3 === 1 ? a : b).pop()!);
+  };
   let wait: string[] | null = null;
   let shift = 0;
   const looks = [['#f4f1e8', '#15161b'], ['#15161b', '#f4f1e8'], ['#f4f1e8', '#c4121f'], ['#13225a', '#ffffff'], ['#b3101c', '#ffffff'], ['#15161b', '#e8b32f']] as const;
@@ -51,20 +57,26 @@ function cloths(): { map: CanvasTexture; paint: () => void; change: () => void }
     g.fillStyle = ink;
     g.strokeStyle = ink;
     g.textBaseline = 'alphabetic';
-    let px = 102;
+    const lines = text.split('\n');
+    const tall = lines.length > 1 ? 47 : 102;
+    let px = tall;
     const font = () => (g.font = `900 ${px}px "Sofia Sans Extra Condensed Variable", "Arial Narrow", sans-serif`);
     font();
     const gap = 3;
-    const width = () => [...text].reduce((a, ch) => a + g.measureText(ch).width + gap, 0);
-    while (width() > W - 52 && px > 44) {
+    const width = (t: string) => [...t].reduce((a, ch) => a + g.measureText(ch).width + gap, 0);
+    while (Math.max(...lines.map(width)) > W - 52 && px > 40) {
       px -= 2;
       font();
     }
     // Kısa söz bezi doldursun diye harfler genişler
-    const wide = Math.min(1.75, (W - 52) / width());
-    let x = (W - width() * wide) / 2;
-    const base = H / 2 + px * 0.34;
-    for (const ch of text) {
+    const wide = Math.min(lines.length > 1 ? 1.6 : 1.75, (W - 52) / Math.max(...lines.map(width)));
+    let x = 0;
+    let base = 0;
+    for (const [n, line] of lines.entries()) for (const [j, ch] of [...line].entries()) {
+      if (!j) {
+        x = (W - width(line) * wide) / 2;
+        base = H / 2 + px * 0.34 + (n - (lines.length - 1) / 2) * 49;
+      }
       const w = g.measureText(ch).width;
       g.save();
       g.translate(x, base + (r() - 0.5) * 5);
@@ -83,12 +95,12 @@ function cloths(): { map: CanvasTexture; paint: () => void; change: () => void }
     }
     g.restore();
   };
-  bag.take(SLOTS).forEach(draw);
+  take().forEach(draw);
   const t = new CanvasTexture(c);
   t.colorSpace = SRGBColorSpace;
   t.anisotropy = 8;
   t.onUpdate = () => {
-    wait = bag.take(SLOTS);
+    wait = take();
     shift++;
   };
   const paint = () => {
@@ -181,6 +193,72 @@ export function makeBanners(list: Hanging[]): Banners {
       }`,
   }));
   return { mesh: m, paint, change };
+}
+
+/**
+ * Türk bayrağı, kanundaki ölçülerle. p.x uçkurdan 0..1.5, p.y ortadan yukarı -.5...5; birim bayrağın eni.
+ * Ayın dış çapı 1/2, iç çapı 2/5, merkezleri arası 1/16; yıldız ucu iç çemberin kenarından 1/3 ötede, çapı 1/4.
+ */
+export const TURKISH = /* glsl */ `
+  vec3 turkish(vec2 p){
+    float w = max(fwidth(p.x), fwidth(p.y)) * .7;
+    float moon = min(.25 - length(p - vec2(.5, 0.)), length(p - vec2(.5625, 0.)) - .2);
+    // Beş kollu yıldız, bir ucu aya bakar
+    vec2 q = vec2(.8208 - p.x, abs(p.y));
+    float a = atan(q.y, q.x), step5 = 1.2566371;
+    a = abs(mod(a + step5 * .5, step5) - step5 * .5);
+    vec2 s = length(q) * vec2(cos(a), sin(a));
+    float star = dot(vec2(.125, 0.) - s, vec2(.309017, .951057));
+    return mix(vec3(.768, .003, .009), vec3(1.), smoothstep(-w, w, max(moon, star)));
+  }`;
+
+/** Üst katın önünden taraftarın üstüne açılan dev Türk bayrakları. at: u 0..1 uçkurdan uca, v 0..1 aşağıdan yukarı */
+export function makeTurkish(list: Hanging['at'][]): Mesh<BufferGeometry, ShaderMaterial> {
+  const NX = 24;
+  const NY = 10;
+  const p: number[] = [];
+  const uv: number[] = [];
+  const idx: number[] = [];
+  list.forEach((at, n) => {
+    const base = p.length / 3;
+    for (let j = 0; j <= NY; j++)
+      for (let i = 0; i <= NX; i++) {
+        p.push(...at(i / NX, j / NY).toArray());
+        uv.push(i / NX + n * 2, j / NY);
+        if (i < NX && j < NY) {
+          const a = base + j * (NX + 1) + i;
+          idx.push(a, a + 1, a + NX + 2, a, a + NX + 2, a + NX + 1);
+        }
+      }
+  });
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3));
+  g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
+  g.setIndex(idx);
+  return new Mesh(g, new ShaderMaterial({
+    side: DoubleSide,
+    uniforms: { ...show, uTime: { value: 0 }, uHype: { value: 0 } },
+    vertexShader: /* glsl */ `
+      uniform float uTime, uHype, uCloth; varying vec2 vP; varying float vL, vOpen;
+      ${LIT}
+      void main(){
+        float n = floor(uv.x * .5); vec2 k = vec2(uv.x - n * 2., uv.y); vP = vec2(k.x * 1.5, k.y - .5);
+        // Yukarıdan aşağı açılır; üst kenarı bağlıdır, dalga aşağı indikçe büyür
+        vOpen = (1. - k.y) - uCloth * 1.02;
+        float a = k.x * 9. + k.y * 3. + n * 2. - uTime * (1.6 + uHype), amp = (1. - k.y * .85) * (.16 + .1 * uHype);
+        vec3 p = position; p.y += sin(a) * amp;
+        vL = (1. + cos(a) * amp * .8) * mix(.08, 1., lit(p.z));
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
+      }`,
+    fragmentShader: /* glsl */ `
+      varying vec2 vP; varying float vL, vOpen; ${TURKISH}
+      void main(){
+        if (vOpen > 0.) discard;
+        gl_FragColor = vec4(turkish(vP) * vL * .42, 1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  }));
 }
 
 /** Tribünde yanan meşaleler: titreyen kor, üstünde kızıl duman */

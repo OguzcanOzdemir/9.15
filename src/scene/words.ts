@@ -26,6 +26,21 @@ export const WORDS = [
   'CAM KIRILIRSA AMCAM ÖDER', 'HERKES SUSAR, BİZ BAŞLARIZ', 'BİR DAHA AT, KAÇIRDIM', 'ÖRDEĞE DEĞİL, DOKSANA',
 ];
 
+/** Maça değil muhabbete gelenler. Her an tribündeki bezlerin üçte biri bunlardandır; \n iki satıra böler. */
+export const FUN = [
+  'ABİ FORMANI VERİR MİSİN', 'ABİ KRAMPON KAÇ NUMARA', 'ABİ BİR SELFİE ÇEKELİM Mİ', 'ABİ BENİ DE OYUNA AL',
+  'FORMA OLMAZSA ÇORAP DA OLUR', 'ABİ ANNEME EL SALLA', 'KALECİ ABİ, ELDİVENİ VER', 'ABİ KARDEŞİME DE FORMA',
+  'ABİ TOPU BİZE AT, KAÇALIM', 'FORMANI VER AMA ÜŞÜTME',
+  "MAÇ TV'DE İZLENİR,\nBİZİM BURDA NE İŞİMİZ VAR", 'KUMANDA EVDE KALDI,\nMECBUR GELDİK', 'EVDE KANEPE VARDI,\nBURADA AYAKTAYIZ',
+  'KONSER SANDIK, MAÇ ÇIKTI', 'EVDEKİLER BENİ MARKETTE SANIYOR', 'REKLAM ARASI YOK MU BURADA', 'ÖNDEKİ ABİ OTURUR MUSUN',
+  'SPİKERİ DUYAMIYORUZ,\nNE DİYOR', 'BİRİ BANA OFSAYTI ANLATSIN', 'TEKRARINI KİM GÖSTERECEK',
+  // "Gibi" dizisinin bilinen replikleri
+  "SEN IBAN'A AYBEN Mİ DİYORSUN?", 'ÇAY VAR. İÇİN?', 'SAAT DAHA SABAH 8,\nBÜYÜCÜLER AÇILMAMIŞTIR', 'BİR SAYGI, İKİ SAYGI, ÜÇ SAYGI',
+  'PRENSİPLİ BİR İNSAN\nOLDUĞUM İÇİN ÖZÜR DİLERİM', 'DEVEDEN BÜYÜK FİL VAR', 'SENİN EĞİTİM DURUMUN\nNE CİMCİME?', 'BENİ BU 10 LİRADAN KURTAR',
+  'HİLTİ SESİNİN BİR TAZMİNATI\nOLMASI LAZIM', 'BU NE SEMBOLİZM YA?', 'BİR ŞEYİN TAM TERSİNİ SÖYLE,\nAL SANA FARKLI BAKIŞ AÇISI',
+  'BEN YANLIŞ GELDİĞİMİ ANLADIM DA\nSİZ ÇOK YANLIŞ GÖZÜKÜYORSUNUZ',
+];
+
 /** Saha kenarındaki ve kat kuşaklarındaki ışıklı panolar. Oyuna özgüdür, sponsor adı yoktur. */
 export const LED = [
   'SAVUR · DOKSANA AS', 'BARAJ 9,15 METRE', 'SERT VUR, AF YOK', 'FALSOYU VER, GOLÜ AL',
