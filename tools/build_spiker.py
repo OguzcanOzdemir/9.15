@@ -28,9 +28,9 @@ TRIES = 3
 
 # Kadronun ses tarifleri; tasarlanıp seçilen seslerin kimlikleri tools/sesler.json dosyasında
 CAST = {
-    'S': dict(ad='Spiker', pace=1.05, tarif='A legendary over-excited male Turkish football commentator in his fifties, native Istanbul Turkish. Powerful, warm, slightly hoarse voice that explodes on goals and drops to ironic deadpan. Fast, theatrical, passionate. Real human performance, perfect audio quality.'),
+    'S': dict(ad='Spiker', pace=1.05, tarif='A wild Turkish football commentator in his forties, native Turkish. Raspy, cracking, worn-out voice from years of screaming, out of breath, jumping out of his seat, laughing while talking, goes completely mad on goals. Comedic. Real human performance, natural and spontaneous, close microphone, perfect audio quality.'),
     'B': dict(ad='Hamdi', pace=1.0, tarif='A skinny, hysterical Turkish man in his thirties from Diyarbakır with a naturally high, nasal, raspy voice. Thick Southeastern Anatolian accent, native Turkish. A brilliant sitcom comedian: constantly panicking, shouting, voice cracking, wheezing squeaky laughter. Real human performance, close microphone, perfect audio quality.'),
-    'D': dict(ad='Diva', pace=1.04, tarif='A spoiled, theatrical Turkish pop diva in her forties, native Istanbul Turkish. Husky yet shrill voice, sassy, drawn-out vowels, dramatic gasps, haughty laughter, constantly offended. A brilliant sitcom comedian. Real human performance, close microphone, perfect audio quality.'),
+    'D': dict(ad='Diva', pace=1.04, tarif='A spoiled young Turkish celebrity-gossip TV presenter, native Istanbul Turkish. Bright, nasal, sugary voice, exaggerated rich-girl drawl, eye-rolling sarcasm, squeals, fake crying and giggling. Comedy actress. Real human performance, natural and spontaneous, close microphone, perfect audio quality.'),
     'R': dict(ad='Dayı', pace=1.06, tarif="An old mustached Turkish coffeehouse uncle in his seventies, native Turkish with a soft Central Anatolian accent. Deep, gravelly smoker's voice, very slow, completely unbothered, dry deadpan humor, wheezy chuckle. Real human performance, close microphone, perfect audio quality."),
 }
 VOICE = json.loads(CHOSEN.read_text()) if CHOSEN.exists() else {}
@@ -88,13 +88,16 @@ def sec(who, i, out):
     CHOSEN.write_text(json.dumps(VOICE | {who: made['voice_id']}, indent=2) + '\n')
 
 
-def read(who, keys, seed):
-    """Sözleri tek istekte okutur, aralarındaki en sessiz yerden keser."""
+def read(out, who, keys, seed):
+    """Sözleri tek istekte okutur, aralarındaki en sessiz yerden keser. Gelen ses saklanır: iş yarıda kalırsa kredi boşa gitmez."""
     text, spans = '', []
     for k in keys:
         spans.append((len(text), len(text) + len(k) - len(spoken(k)) - 3, len(text) + len(k) - 3))
         text += k[3:] + '\n\n'
-    got = ask(f"text-to-speech/{VOICE[who]}/with-timestamps?output_format=mp3_44100_128", dict(text=text.strip(), model_id=MODEL, language_code='tr', seed=seed, voice_settings=dict(stability=0.35, similarity_boost=0.7)))
+    kept = out / f"ham-{hashlib.sha1(f'{MODEL}|{VOICE[who]}|{seed}|{text}'.encode()).hexdigest()[:12]}.json"
+    if not kept.exists():
+        kept.write_text(json.dumps(ask(f"text-to-speech/{VOICE[who]}/with-timestamps?output_format=mp3_44100_128", dict(text=text.strip(), model_id=MODEL, language_code='tr', seed=seed, voice_settings=dict(stability=0.35, similarity_boost=0.7)))))
+    got = json.loads(kept.read_text())
     raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', '-', '-ar', str(SR), '-ac', '1', '-f', 'f32le', '-'], input=base64.b64decode(got['audio_base64']), check=True, capture_output=True).stdout
     wav, at = np.frombuffer(raw, np.float32), got['alignment']
     if ''.join(at['characters']) != text.strip():
@@ -137,7 +140,7 @@ def uret(out):
                 groups.setdefault(k[0], []).append(k)
         jobs = [(who, ks[i:i + BATCH], 11 + turn) for who, ks in groups.items() for i in range(0, len(ks), BATCH)]
         with ThreadPoolExecutor(3) as pool, ThreadPoolExecutor(2) as ears:
-            for (_, ks, _), wavs in zip(jobs, pool.map(lambda j: read(*j), jobs)):
+            for (_, ks, _), wavs in zip(jobs, pool.map(lambda j: read(out, *j), jobs)):
                 list(ears.map(keep, ks, wavs, [turn] * len(ks)))
 
 
