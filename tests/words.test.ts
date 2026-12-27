@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { makeRng } from '../src/physics/rng';
-import { FUN, LED, RING, Shuffle, WORDS } from '../src/scene/words';
+import { FUN, LED, RING, Shuffle, STAR, WORDS } from '../src/scene/words';
 
 describe('tribün yazıları', () => {
   it('sözler bol, birbirinden farklı, bezine sığar ve büyük harflidir', () => {
     expect(WORDS.length).toBeGreaterThanOrEqual(96);
-    for (const [list, most] of [[WORDS, 32], [FUN, 32], [LED, 21], [RING, 18]] as const) {
+    for (const [list, most] of [[WORDS, 32], [FUN, 32], [[STAR], 32], [LED, 21], [RING, 18]] as const) {
       expect(new Set(list).size).toBe(list.length);
       for (const w of list) {
         const lines = w.split('\n');

@@ -29,7 +29,7 @@ export const WORDS = [
 /** Maça değil muhabbete gelenler. Her an tribündeki bezlerin üçte biri bunlardandır; \n iki satıra böler. */
 export const FUN = [
   'ABİ FORMANI VERİR MİSİN', 'ABİ KRAMPON KAÇ NUMARA', 'ABİ BİR SELFİE ÇEKELİM Mİ', 'ABİ BENİ DE OYUNA AL',
-  'FORMA OLMAZSA ÇORAP DA OLUR', 'ABİ ANNEME EL SALLA', 'KALECİ ABİ, ELDİVENİ VER', 'ABİ KARDEŞİME DE FORMA',
+  'FORMA OLMAZSA ÇORAP DA OLUR', 'ABİ GOLÜ BANA ARMAĞAN ET', 'KALECİ ABİ, ELDİVENİ VER', 'ABİ KARDEŞİME DE FORMA',
   'ABİ TOPU BİZE AT, KAÇALIM', 'FORMANI VER AMA ÜŞÜTME',
   "MAÇ TV'DE İZLENİR,\nBİZİM BURDA NE İŞİMİZ VAR", 'KUMANDA EVDE KALDI,\nMECBUR GELDİK', 'EVDE KANEPE VARDI,\nBURADA AYAKTAYIZ',
   'KONSER SANDIK, MAÇ ÇIKTI', 'EVDEKİLER BENİ MARKETTE SANIYOR', 'REKLAM ARASI YOK MU BURADA', 'ÖNDEKİ ABİ OTURUR MUSUN',
@@ -40,6 +40,9 @@ export const FUN = [
   'HİLTİ SESİNİN BİR TAZMİNATI\nOLMASI LAZIM', 'BU NE SEMBOLİZM YA?', 'BİR ŞEYİN TAM TERSİNİ SÖYLE,\nAL SANA FARKLI BAKIŞ AÇISI',
   'BEN YANLIŞ GELDİĞİMİ ANLADIM DA\nSİZ ÇOK YANLIŞ GÖZÜKÜYORSUNUZ',
 ];
+
+/** Hiç eksik olmayan pankart: her atışta başka yerlerde, hep büyük bezlerde açılır */
+export const STAR = 'SEN Mİ VURACAKSIN ABİ';
 
 /** Saha kenarındaki ve kat kuşaklarındaki ışıklı panolar. Oyuna özgüdür, sponsor adı yoktur. */
 export const LED = [

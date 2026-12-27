@@ -425,9 +425,9 @@ export function makeStadium(puffs: number): Stadium {
   const hung: Hanging[] = [];
   const hang = (from: number, to: number, o: number, y: number, h: number, held: number) =>
     hung.push({ word: hung.length % SLOTS, held, at: (u, v) => spot(from + (to - from) * u, o, y + h * v) });
-  /** Ortası c diliminde, h boyunda pankart; eni oranından çıkar */
-  const span = (c: number, o: number, y: number, h: number, held: number) => {
-    const half = (h * RATIO) / 2 / all[Math.floor(c)]!.len(o);
+  /** Ortası c diliminde, h boyunda pankart; eni oranından çıkar; tight onu daraltır */
+  const span = (c: number, o: number, y: number, h: number, held: number, tight: number) => {
+    const half = (h * RATIO * tight) / 2 / all[Math.floor(c)]!.len(o);
     hang(c - half, c + half, o, y, h, held);
   };
   const far = (g: number) => spot(g, 0, 0).z > 78;
@@ -440,20 +440,31 @@ export function makeStadium(puffs: number): Stadium {
     } else if (!far(i + 0.5)) hang(i + 0.04, i + 0.96, -0.08, 0.72, 1.46, 0);
   }
   // Tribünün içinde açılan büyük pankartlar
-  const inside = (c: number, tier: number, row: number, h: number) => {
+  const big: number[] = [];
+  const inside = (c: number, tier: number, row: number, h: number, tight = 1) => {
     const t = TIERS[tier]!;
-    span(c, t.o + row * t.run, t.y + row * t.rise + 1.5, h, 1);
+    big.push(hung.length % SLOTS);
+    span(c, t.o + row * t.run, t.y + row * t.rise + 1.5, h, 1, tight);
   };
-  inside(2.5, 0, 4, 1.9);
+  // Kalenin tam arkasındaki, dik telefon ekranına sığacak kadar dardır
+  inside(2.56, 0, 8.6, 2.1, 0.62);
   inside(0.62, 0, 8, 1.5);
   inside(4.3, 0, 8, 1.5);
   inside(2.5, 1, 4, 1.8);
   for (const c of [9.5, 12.5, 15.5]) for (const g of [c, 45 - c]) inside(g, 0, 7, 1.9);
   for (const c of [0.4, 4.6, 10.8, 14, 34.2, 31]) inside(c, 1, 5, 1.7);
-  const banners = makeBanners(hung);
-  // Elde sallanan Türk bayrakları: çoğu kale arkasında önlerde, birkaçı yanlarda
-  for (const [g, row] of [[0.3, 2], [0.95, 1], [1.5, 2], [1.95, 6], [2.3, 1], [2.75, 2], [3.1, 6], [3.5, 1], [4.1, 2], [4.75, 1], [6.5, 3], [8.6, 2], [11, 3], [14, 2], [38.6, 3], [36.4, 2], [34, 3], [31, 2]] as const)
-    flags.push({ p: spot(g, row * TIERS[0]!.run, TIERS[0]!.y + row * TIERS[0]!.rise + 2.7), w: 1.9, side: 'turkish' });
+  const banners = makeBanners(hung, big);
+  // Elde sallanan Türk bayrakları, yüzleri sahaya dönük. Büyüklerin direğini bir taraftar iki eliyle savurur
+  const wave = (g: number, row: number, w: number) => {
+    const [a, b] = [spot(g, 0, 0), spot(g + 0.02, 0, 0)];
+    const p = spot(g, row * TIERS[0]!.run, TIERS[0]!.y + row * TIERS[0]!.rise + (w > 3 ? 1.55 : 1.2) + w * 0.8);
+    flags.push({ p, w, side: 'turkish', yaw: Math.atan2(a.z - b.z, b.x - a.x) });
+  };
+  for (const [g, row] of [[0.95, 1], [1.85, 3], [3.15, 1], [4.4, 2], [6.5, 3], [11.4, 3], [38.6, 3], [33.6, 3]] as const) wave(g, row, 1.9);
+  for (const [g, row] of [[0.15, 4], [1.4, 1], [3.45, 2], [3.7, 10], [4.85, 5], [7.4, 4], [9, 2], [10.9, 5], [13.8, 3], [37.4, 4], [35.8, 2], [33.9, 5], [31.2, 3]] as const) wave(g, row, 4.2);
+  // Kalenin arkasındaki ikisi, üstlerindeki pankartı kapatmayacak boydadır
+  wave(2.1, 0, 3.6);
+  wave(2.58, 0, 3.6);
   // Dev bayraklar üst katın önünden ikinci katın üstüne iner
   const turkish = makeTurkish([1.44, 3.56, 12.4, 32.6].map((c) => {
     const half = 3.53 / all[Math.floor(c)]!.len(17);
@@ -468,7 +479,7 @@ export function makeStadium(puffs: number): Stadium {
   const screen = makeScreen(all);
   group.add(bake(solid), people.group, banners.mesh, turkish, flares, boards.group, makeBeams(), cloth, screen.group);
 
-  const wave = cloth.material as ShaderMaterial;
+  const waving = cloth.material as ShaderMaterial;
   return {
     group,
     board: screen.show,
@@ -476,8 +487,8 @@ export function makeStadium(puffs: number): Stadium {
     update(time, excitement) {
       people.uniforms.uTime!.value = time;
       people.uniforms.uHype!.value = excitement;
-      wave.uniforms.uTime!.value = time;
-      wave.uniforms.uHype!.value = excitement;
+      waving.uniforms.uTime!.value = time;
+      waving.uniforms.uHype!.value = excitement;
       for (const m of [banners.mesh.material, turkish.material, flares.material]) {
         m.uniforms.uTime!.value = time;
         m.uniforms.uHype!.value = excitement;
@@ -637,13 +648,15 @@ interface Flag {
   p: Vector3;
   w: number;
   side: Seat['side'] | 'turkish';
+  /** Bezin baktığı yön; verilmezse kaleden sahaya */
+  yaw?: number;
 }
 
 /** Taraftarın içinde sallanan bayraklar: takımların renkleri ve Türk bayrağı */
 function makeFlags(spots: Flag[]): Mesh {
   const r = makeRng(61);
   const geo = new InstancedBufferGeometry();
-  const quad = new PlaneGeometry(1, 1, 10, 3).translate(0.5, -0.5, 0);
+  const quad = new PlaneGeometry(1, 1, 16, 5).translate(0.5, -0.5, 0);
   geo.index = quad.index;
   geo.setAttribute('position', quad.getAttribute('position'));
   const at: number[] = [];
@@ -652,39 +665,54 @@ function makeFlags(spots: Flag[]): Mesh {
   const b: number[] = [];
   const kind: number[] = [];
   const colors = { home: ['#ffffff', '#16307c', '#e0ab2b'], away: ['#c9ced8', '#ffffff', '#20242e'] };
-  const add = (x: number, y: number, z: number, w: number, live: number, side: Flag['side']) => {
+  const add = (x: number, y: number, z: number, w: number, live: number, side: Flag['side'], yaw = 0) => {
     const tr = side === 'turkish';
     const p = colors[tr ? 'home' : side];
     const i = Math.floor(r() * 3);
-    at.push(x, y, z);
-    size.push(w, w * (tr ? 2 / 3 : 0.64), r() * 6.3, live);
-    kind.push(tr ? 1 : 0);
-    for (const [out, n] of [[a, i], [b, i + 1]] as const) out.push(...new Color(p[n % 3]!).toArray());
+    const phase = r() * 6.3;
+    // Önce bez, sonra direği; ikisi aynı sallanır
+    for (const pole of [0, 1]) {
+      at.push(x, y, z);
+      size.push(w, w * (tr ? 2 / 3 : 0.64), phase, live);
+      kind.push(pole ? 2 : tr ? 1 : 0, yaw);
+      for (const [out, n] of [[a, i], [b, i + 1]] as const) out.push(...new Color(p[n % 3]!).toArray());
+    }
   };
-  for (const f of spots) add(f.p.x, f.p.y, f.p.z, f.w, 1, f.side);
+  for (const f of spots) add(f.p.x, f.p.y, f.p.z, f.w, 1, f.side, f.yaw);
   geo.setAttribute('at', new InstancedBufferAttribute(new Float32Array(at), 3));
   geo.setAttribute('size', new InstancedBufferAttribute(new Float32Array(size), 4));
   geo.setAttribute('ca', new InstancedBufferAttribute(new Float32Array(a), 3));
   geo.setAttribute('cb', new InstancedBufferAttribute(new Float32Array(b), 3));
-  geo.setAttribute('kind', new InstancedBufferAttribute(new Float32Array(kind), 1));
+  geo.setAttribute('kind', new InstancedBufferAttribute(new Float32Array(kind), 2));
   geo.instanceCount = at.length / 3;
   const m = new Mesh(geo, new ShaderMaterial({
     side: DoubleSide,
     uniforms: { ...show, uTime: { value: 0 }, uHype: { value: 0 } },
     vertexShader: /* glsl */ `
-      attribute vec3 at; attribute vec4 size; attribute vec3 ca, cb; attribute float kind; uniform float uTime, uHype, uCloth; ${LIT}
+      attribute vec3 at; attribute vec4 size; attribute vec3 ca, cb; attribute vec2 kind; uniform float uTime, uHype, uCloth; ${LIT}
       varying vec2 vP; varying vec3 vA, vB; varying float vL, vS, vKind;
       void main(){
-        vS = floor(fract(size.z * 3.7) * 4.); vA = ca; vB = cb; vKind = kind; vP = vec2(position.x, -position.y);
+        vS = floor(fract(size.z * 3.7) * 4.); vA = ca; vB = cb; vKind = kind.x; vP = vec2(position.x, -position.y);
         float t = uTime * 3.1 + size.z; float k = position.x;
         // Taraftarın elindeki bayrak, coşkuyla sağa sola sallanır
-        float sw = size.w * sin(uTime * (1.4 + uHype * 1.6) + size.z) * (.25 + .5 * uHype);
+        float large = smoothstep(2.5, 4., size.x);
+        float turn = uTime * mix(1.4 + uHype * 1.6, 1.5 + uHype * .5, large) + size.z;
+        float sw = size.w * sin(turn) * mix(.25 + .5 * uHype, .5 + .25 * uHype, large);
         vec3 p = vec3(position.xy * size.xy, 0.);
+        if (kind.x > 1.5) {
+          // Direk: bezin üstünden elin altına
+          p = vec3((position.x - 1.) * .05 * (1. + large), .06 + position.y * size.y * 1.45, 0.);
+          k = 0.;
+        }
+        // Büyük bez rüzgârla dolar: uca doğru büyüyen dalga, savrulduğu yönün gerisinde kalan uç
+        p.y += large * k * (sin(k * 7. - t * 1.5 + position.y) * .1 - cos(turn) * .1 * k) * size.y;
+        p.x -= large * k * k * .06 * size.x * (1. + sin(t));
         p.z += sin(k * 6. - t) * .16 * k * size.x; p.y -= k * k * .1 * size.y + sin(k * 5. - t) * .05 * k;
-        vL = .86 + .22 * cos(k * 6. - t) * min(1., k * 3.); vL *= mix(.08, 1., lit(at.z));
+        vL = .86 + mix(.22 * cos(k * 6. - t), .24 * cos(k * 7. - t * 1.5 + position.y), large) * min(1., k * 3.); vL *= mix(.08, 1., lit(at.z));
         p *= smoothstep(0., .3, uCloth - .7 * fract(size.z * 1.7));
         float c = cos(sw), s = sin(sw); vec2 q = vec2(p.x, p.y + size.y * 1.2 * size.w);
         p.xy = mix(p.xy, mat2(c, -s, s, c) * q - vec2(0., size.y * 1.2), size.w);
+        p.xz = vec2(cos(kind.y) * p.x + sin(kind.y) * p.z, cos(kind.y) * p.z - sin(kind.y) * p.x);
         gl_Position = projectionMatrix * viewMatrix * vec4(at + p, 1.);
       }`,
     fragmentShader: /* glsl */ `
@@ -694,6 +722,7 @@ function makeFlags(spots: Flag[]): Mesh {
         vec2 q = step(.5, vP);
         float k = vS < .5 ? step(.34, vP.y) * step(vP.y, .66) : vS < 1.5 ? step(.36, vP.x) * step(vP.x, .64) : vS < 2.5 ? abs(q.x - q.y) : step(vP.x, vP.y);
         vec3 c = mix(mix(vA, vB, k), turkish(vec2(vP.x * 1.5, .5 - vP.y)), step(.5, vKind));
+        if (vKind > 1.5) c = vec3(.55, .57, .6);
         gl_FragColor = vec4(c * vL * .34, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

@@ -3,7 +3,7 @@ import {
 } from 'three';
 import { makeRng } from '../physics/rng';
 import { LIT, show } from './show';
-import { FUN, Shuffle, WORDS } from './words';
+import { FUN, Shuffle, STAR, WORDS } from './words';
 
 /** Aynı anda asılı farklı söz sayısı */
 export const SLOTS = 24;const COLS = 2;
@@ -17,7 +17,7 @@ export const RATIO = W / H;
  * Boyalı bezler: harfler hafif eğri, boya yer yer akmış.
  * Sıradaki takım, öncekiler ekrana gittikten sonra kare kare boyanır; değişme anı böylece oyunu takıltmaz.
  */
-function cloths(): { map: CanvasTexture; paint: () => void; change: () => void } {
+function cloths(big: number[]): { map: CanvasTexture; paint: () => void; change: () => void } {
   const c = document.createElement('canvas');
   c.width = COLS * W;
   c.height = ROWS * H;
@@ -28,10 +28,18 @@ function cloths(): { map: CanvasTexture; paint: () => void; change: () => void }
   // Yan yana üç bezden biri şakadır; böylece kale arkasında hep en az bir tane görünür
   const take = () => {
     const [a, b] = [fun.take(SLOTS / 3), main.take((SLOTS * 2) / 3)];
-    return Array.from({ length: SLOTS }, (_, i) => (i % 3 === 1 ? a : b).pop()!);
+    const all = Array.from({ length: SLOTS }, (_, i) => (i % 3 === 1 ? a : b).pop()!);
+    // Tribündeki iki büyük bezde gezer; üç atışta bir kalenin arkasındaki en büyük bezde, birinde de öndeki teldedir
+    const n = big.length;
+    all[big[turn % n]!] = all[big[(turn + (n >> 1)) % n]!] = STAR;
+    if (turn % 3 === 1) all[big[0]!] = STAR;
+    if (turn % 3 === 2) all[1 + (turn % 4) % 3] = STAR;
+    turn++;
+    return all;
   };
   let wait: string[] | null = null;
   let shift = 0;
+  let turn = 0;
   const looks = [['#f4f1e8', '#15161b'], ['#15161b', '#f4f1e8'], ['#f4f1e8', '#c4121f'], ['#13225a', '#ffffff'], ['#b3101c', '#ffffff'], ['#15161b', '#e8b32f']] as const;
   const draw = (text: string, i: number) => {
     const [bg, ink] = looks[(i + shift) % looks.length]!;
@@ -134,9 +142,9 @@ export interface Banners {
   change: () => void;
 }
 
-/** Tellere asılan ve tribünde açılan pankartlar, tek çizimde */
-export function makeBanners(list: Hanging[]): Banners {
-  const { map, paint, change } = cloths();
+/** Tellere asılan ve tribünde açılan pankartlar, tek çizimde. big: büyük bezlerin numaraları */
+export function makeBanners(list: Hanging[], big: number[]): Banners {
+  const { map, paint, change } = cloths(big);
   const NX = 20;
   const NY = 2;
   const p: number[] = [];
