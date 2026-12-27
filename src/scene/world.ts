@@ -238,6 +238,7 @@ export class World {
   setSetup(s: Setup, mult: number): void {
     this.flight = null;
     this.meet(s.index);
+    this.stadium.change();
     this.pitch.setup(s);
     this.stage.focus(s.ball);
     this.keeper.place(s);

@@ -6,12 +6,15 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from '../physics/rng';
 import { makeCrowd, type Seat } from './crowd';
 import { dim, LIT, show } from './show';
-import { makeBanners, makeFlares, RATIO, type Hanging } from './ultras';
+import { makeBanners, makeFlares, RATIO, SLOTS, type Hanging } from './ultras';
+import { LED, RING, Shuffle } from './words';
 
 export interface Stadium {
   group: Group;
   update: (time: number, excitement: number) => void;
   board: (big: string, small: string) => void;
+  /** Taraftar pankartlarını yenileriyle değiştirir */
+  change: () => void;
   /** Panolarda dönen kutlama ışığı, 0..1 */
   party: (level: number, color: string) => void;
   /** Deplasman tribününün rengi */
@@ -421,7 +424,7 @@ export function makeStadium(puffs: number): Stadium {
   };
   const hung: Hanging[] = [];
   const hang = (from: number, to: number, o: number, y: number, h: number, held: number) =>
-    hung.push({ word: (hung.length * 5 + 1) % 14, held, at: (u, v) => spot(from + (to - from) * u, o, y + h * v) });
+    hung.push({ word: hung.length % SLOTS, held, at: (u, v) => spot(from + (to - from) * u, o, y + h * v) });
   /** Ortası c diliminde, h boyunda pankart; eni oranından çıkar */
   const span = (c: number, o: number, y: number, h: number, held: number) => {
     const half = (h * RATIO) / 2 / all[Math.floor(c)]!.len(o);
@@ -437,15 +440,14 @@ export function makeStadium(puffs: number): Stadium {
     } else if (!far(i + 0.5)) hang(i + 0.04, i + 0.96, -0.08, 0.72, 1.46, 0);
   }
   // Tribünün içinde açılan büyük pankartlar
-  const inside = (c: number, tier: number, row: number, h: number, word?: number) => {
+  const inside = (c: number, tier: number, row: number, h: number) => {
     const t = TIERS[tier]!;
     span(c, t.o + row * t.run, t.y + row * t.rise + 1.5, h, 1);
-    if (word !== undefined) hung[hung.length - 1]!.word = word;
   };
-  inside(2.5, 0, 4, 1.9, 0);
-  inside(0.62, 0, 8, 1.5, 3);
-  inside(4.3, 0, 8, 1.5, 9);
-  inside(2.5, 1, 4, 1.8, 10);
+  inside(2.5, 0, 4, 1.9);
+  inside(0.62, 0, 8, 1.5);
+  inside(4.3, 0, 8, 1.5);
+  inside(2.5, 1, 4, 1.8);
   for (const c of [9.5, 12.5, 15.5]) for (const g of [c, 45 - c]) inside(g, 0, 7, 1.9);
   for (const c of [0.4, 4.6, 10.8, 14, 34.2, 31]) inside(c, 1, 5, 1.7);
   const banners = makeBanners(hung);
@@ -456,22 +458,24 @@ export function makeStadium(puffs: number): Stadium {
   const people = makeCrowd(seats);
   const cloth = makeFlags(flags);
   const screen = makeScreen(all);
-  group.add(bake(solid), people.group, banners, flares, boards.group, makeBeams(), cloth, screen.group);
+  group.add(bake(solid), people.group, banners.mesh, flares, boards.group, makeBeams(), cloth, screen.group);
 
   const wave = cloth.material as ShaderMaterial;
   return {
     group,
     board: screen.show,
+    change: banners.change,
     update(time, excitement) {
       people.uniforms.uTime!.value = time;
       people.uniforms.uHype!.value = excitement;
       wave.uniforms.uTime!.value = time;
       wave.uniforms.uHype!.value = excitement;
-      for (const m of [banners.material, flares.material]) {
+      for (const m of [banners.mesh.material, flares.material]) {
         m.uniforms.uTime!.value = time;
         m.uniforms.uHype!.value = excitement;
       }
-      boards.uniforms.uTime.value = time;
+      banners.paint();
+      boards.update(time);
     },
     party(level, color) {
       boards.uniforms.uParty.value = level;
@@ -483,33 +487,54 @@ export function makeStadium(puffs: number): Stadium {
   };
 }
 
-/** Saha kenarındaki ve katların önündeki LED'ler: kayan yazı, golde ışık dalgası. Yazılar oyuna özgüdür, sponsor adı yoktur. */
+/** Panodaki yazılar bu kadar saniyede bir döner; dönüşün kendisi TURN sürer */
+const HOLD = 7;
+const TURN = 0.7;
+
+/** Saha kenarındaki ve katların önündeki LED'ler: kayan ve sık sık yenisiyle değişen yazı, golde ışık dalgası. */
 function makeBoards() {
   const W = 2048;
   const H = 64;
-  const strip = (items: [string, string, string][]) => {
-    const [c, g] = canvas(W, H);
-    items.forEach(([t, bg, fg], i) => {
-      const x = (i * W) / 4;
-      g.fillStyle = bg;
-      g.fillRect(x, 0, W / 4, H);
-      g.fillStyle = fg;
-      g.font = `850 48px ${TALL}`;
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.fillText(t, x + W / 8, H / 2 + 3);
-    });
-    return texture(c);
+  type Look = [bg: string, ink: string];
+  const own: Look = ['#d8ff3e', '#0a0f1a'];
+  const cell = (g: CanvasRenderingContext2D, text: string, [bg, ink]: Look, x: number, y: number) => {
+    g.fillStyle = bg;
+    g.fillRect(x, y, W / 4, H);
+    g.fillStyle = ink;
+    g.font = `850 48px ${TALL}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(text, x + W / 8, y + H / 2 + 3, W / 4 - 24);
   };
-  const uniforms = { uTime: { value: 0 }, uParty: { value: 0 }, uTint: { value: new Color('#d8ff3e') } };
+  /** İki satırlık doku: biri görünürken öteki yeni yazılarla boyanır. looks'un null olanı oyunun adıdır */
+  const strip = (from: readonly string[], looks: (Look | null)[]) => {
+    const [c, g] = canvas(W, H * 2);
+    const bag = new Shuffle(from);
+    const t = texture(c);
+    const paint = (row: number) => {
+      const words = bag.take(looks.filter(Boolean).length);
+      looks.forEach((look, i) => {
+        // Doku alttan başlar: 0. satır altta
+        cell(g, look ? words.pop()! : '9.15', look ?? own, (i * W) / 4, H * (1 - row));
+      });
+      t.needsUpdate = true;
+    };
+    paint(0);
+    paint(1);
+    return { map: t, paint };
+  };
+  const uniforms = { uTime: { value: 0 }, uRoll: { value: 0 }, uParty: { value: 0 }, uTint: { value: new Color('#d8ff3e') } };
   const led = (map: CanvasTexture, gain: number) => new ShaderMaterial({
     uniforms: { ...uniforms, uLit: show.uLit, uMap: { value: map }, uGain: { value: gain } },
     side: DoubleSide,
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: /* glsl */ `
-      uniform sampler2D uMap; uniform float uTime, uParty, uGain, uLit; uniform vec3 uTint; varying vec2 vUv;
+      uniform sampler2D uMap; uniform float uTime, uRoll, uParty, uGain, uLit; uniform vec3 uTint; varying vec2 vUv;
       void main(){
-        vec3 c = texture2D(uMap, vec2(vUv.x + uTime * .018, vUv.y)).rgb;
+        // Yazı aşağı kayar, üstünden yenisi gelir. Türevler satır sınırında sıçramasın diye elle verilir
+        vec2 q = vec2(vUv.x + uTime * .018, clamp(vUv.y, .02, .98) + uRoll);
+        vec2 d = vec2(1., .5);
+        vec3 c = textureGrad(uMap, vec2(q.x, (mod(floor(q.y), 2.) + clamp(fract(q.y), .02, .98)) * .5), dFdx(vUv) * d, dFdy(vUv) * d).rgb;
         float wave = smoothstep(.35, 1., sin(vUv.x * 26. - uTime * 15.) * .5 + .5);
         c = mix(c, uTint * (.08 + 1.5 * wave), uParty);
         // LED noktaları yakından seçilir
@@ -520,18 +545,20 @@ function makeBoards() {
         gl_FragColor = vec4(c * uGain * step(fract(vUv.x * .5), uLit * 1.6 - .5), 1.);
       }`,
   });
-  const mat = led(strip([
-    ['9.15', '#d8ff3e', '#0a0f1a'],
-    ['SAVUR · DOKSANA AS', '#0a1326', '#6fe3ff'],
-    ['BARAJ 9,15 METRE', '#0a0f1a', '#ffffff'],
-    ['SERT VUR, AF YOK', '#ff4d2e', '#ffffff'],
-  ]), 0.95);
-  const ribbon = led(strip([
-    ['FRİKİK GECESİ', '#12307c', '#ffffff'],
-    ['9.15', '#0d2460', '#d8ff3e'],
-    ['HERKES AYAĞA', '#1b4cc0', '#ffffff'],
-    ['9.15', '#0d2460', '#d8ff3e'],
-  ]), 0.9);
+  const low = strip(LED, [null, ['#0a1326', '#6fe3ff'], ['#0a0f1a', '#ffffff'], ['#ff4d2e', '#ffffff']]);
+  const high = strip(RING, [['#12307c', '#ffffff'], null, ['#1b4cc0', '#ffffff'], ['#0d2460', '#d8ff3e']]);
+  const mat = led(low.map, 0.95);
+  const ribbon = led(high.map, 0.9);
+  let turned = 0;
+  const update = (time: number) => {
+    const n = Math.floor(time / HOLD);
+    uniforms.uTime.value = time;
+    uniforms.uRoll.value = (n % 2) + Math.min(1, (time % HOLD) / TURN);
+    // Dönüş bitince arkada kalan satır yeniden yazılır
+    if (n === turned || time % HOLD < TURN) return;
+    turned = n;
+    for (const s of [low, high]) s.paint(n % 2);
+  };
   const steel = new MeshStandardMaterial({ color: 0x0c111c, roughness: 0.6 });
   const group = new Group();
   const add = (len: number, x: number, z: number, ry: number) => {
@@ -549,7 +576,7 @@ function makeBoards() {
   add(72, 0, -6.2, 0);
   add(110, -39, 49, Math.PI / 2);
   add(110, 39, 49, -Math.PI / 2);
-  return { group, uniforms, ribbon };
+  return { group, uniforms, ribbon, update };
 }
 
 /** Çatı kenarında huzmesi görünen projektör kümeleri */

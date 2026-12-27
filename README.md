@@ -112,7 +112,7 @@ Sahnede 1 birim 1 metredir.
 - Fiziksel tabanlı malzemeler (PBR), HDR işleme hattı, parlama ve ACES ton eşleme
 - Projektörlü gece maçı: ışık huzmeleri, birden çok gölge, şehir ışıkları
 - Hız bulanıklığı, renk saçılması ve ağır çekimde soğuyan renkler
-- Üç katlı kapalı çanak stat: dolu tribünler, taraftar pankartları, meşaleler, Meksika dalgası, localar, kat kuşaklarında ve çatı halkasında LED ekranlar, skor ekranları
+- Üç katlı kapalı çanak stat: dolu tribünler, her frikikte değişen taraftar pankartları (`src/scene/words.ts`), meşaleler, Meksika dalgası, localar, kat kuşaklarında ve çatı halkasında LED ekranlar, skor ekranları
 - Top izi, alev, kıvılcım, çim ve konfeti parçacıkları
 - Biçme şeritli, yakında tek tek görünen çimler
 - Topun çarpmasıyla dalgalanan file

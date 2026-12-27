@@ -3,41 +3,32 @@ import {
 } from 'three';
 import { makeRng } from '../physics/rng';
 import { LIT, show } from './show';
+import { Shuffle, WORDS } from './words';
 
-/** Taraftarın kendi eliyle boyadığı sözler. Sert ama küfürsüz; kimseyi kimliğiyle hedef almaz. */
-const WORDS = [
-  'CEHENNEME HOŞ GELDİNİZ',
-  'BURADAN ÇIKIŞ YOK',
-  'ACIMAK YOK',
-  'EZER GEÇERİZ',
-  'KORKUNUN ECELE FAYDASI YOK',
-  'KALECİ, BU GECE UYKU YOK',
-  'BARAJINIZ BİZE VIZ GELİR',
-  'GELDİĞİNİZE PİŞMAN OLACAKSINIZ',
-  'AĞLAMAK SERBEST, KAÇMAK YASAK',
-  'BURASI BİZİM, KURAL BİZİM',
-  'DİZ ÇÖKECEKSİNİZ',
-  'BU ÇİM SİZE DAR GELİR',
-  'SUSUN DA TOP KONUŞSUN',
-  'KALECİ, ELLERİN TİTRESİN',
-];
-const COLS = 2;
-const ROWS = WORDS.length / COLS;
-const W = 1024;
-const H = 146;
+/** Aynı anda asılı farklı söz sayısı */
+export const SLOTS = 24;const COLS = 2;
+const ROWS = SLOTS / COLS;
+const W = 768;
+const H = 110;
 /** Pankartın eninin boyuna oranı */
 export const RATIO = W / H;
 
-/** Boyalı bez: harfler hafif eğri, boya yer yer akmış */
-function cloths(): CanvasTexture {
+/**
+ * Boyalı bezler: harfler hafif eğri, boya yer yer akmış.
+ * Sıradaki takım, öncekiler ekrana gittikten sonra kare kare boyanır; değişme anı böylece oyunu takıltmaz.
+ */
+function cloths(): { map: CanvasTexture; paint: () => void; change: () => void } {
   const c = document.createElement('canvas');
   c.width = COLS * W;
   c.height = ROWS * H;
   const g = c.getContext('2d')!;
   const r = makeRng(1903);
+  const bag = new Shuffle(WORDS);
+  let wait: string[] | null = null;
+  let shift = 0;
   const looks = [['#f4f1e8', '#15161b'], ['#15161b', '#f4f1e8'], ['#f4f1e8', '#c4121f'], ['#13225a', '#ffffff'], ['#b3101c', '#ffffff'], ['#15161b', '#e8b32f']] as const;
-  WORDS.forEach((text, i) => {
-    const [bg, ink] = looks[(i * 5 + (i >> 1)) % looks.length]!;
+  const draw = (text: string, i: number) => {
+    const [bg, ink] = looks[(i + shift) % looks.length]!;
     g.save();
     g.translate((i % COLS) * W, Math.floor(i / COLS) * H);
     g.beginPath();
@@ -60,54 +51,80 @@ function cloths(): CanvasTexture {
     g.fillStyle = ink;
     g.strokeStyle = ink;
     g.textBaseline = 'alphabetic';
-    let px = 136;
+    let px = 102;
     const font = () => (g.font = `900 ${px}px "Sofia Sans Extra Condensed Variable", "Arial Narrow", sans-serif`);
     font();
     const gap = 3;
     const width = () => [...text].reduce((a, ch) => a + g.measureText(ch).width + gap, 0);
-    while (width() > W - 70 && px > 60) {
+    while (width() > W - 52 && px > 44) {
       px -= 2;
       font();
     }
     // Kısa söz bezi doldursun diye harfler genişler
-    const wide = Math.min(1.75, (W - 70) / width());
+    const wide = Math.min(1.75, (W - 52) / width());
     let x = (W - width() * wide) / 2;
     const base = H / 2 + px * 0.34;
     for (const ch of text) {
       const w = g.measureText(ch).width;
       g.save();
-      g.translate(x, base + (r() - 0.5) * 7);
+      g.translate(x, base + (r() - 0.5) * 5);
       g.rotate((r() - 0.5) * 0.05);
       g.scale(wide, 0.96 + r() * 0.08);
       g.fillText(ch, 0, 0);
       if (ch !== ' ' && r() < 0.22) {
-        g.lineWidth = 2.5;
+        g.lineWidth = 2;
         g.beginPath();
-        g.moveTo(w * (0.2 + r() * 0.5), -4);
-        g.lineTo(w * (0.2 + r() * 0.5), 8 + r() * 18);
+        g.moveTo(w * (0.2 + r() * 0.5), -3);
+        g.lineTo(w * (0.2 + r() * 0.5), 6 + r() * 14);
         g.stroke();
       }
       g.restore();
       x += (w + gap) * wide;
     }
     g.restore();
-  });
+  };
+  bag.take(SLOTS).forEach(draw);
   const t = new CanvasTexture(c);
   t.colorSpace = SRGBColorSpace;
   t.anisotropy = 8;
-  return t;
+  t.onUpdate = () => {
+    wait = bag.take(SLOTS);
+    shift++;
+  };
+  const paint = () => {
+    if (wait?.length) draw(wait.pop()!, wait.length);
+  };
+  return {
+    map: t,
+    paint,
+    change() {
+      if (!wait) return;
+      while (wait.length) paint();
+      t.needsUpdate = true;
+    },
+  };
 }
 
 export interface Hanging {
   /** u 0..1 pankart boyunca, v 0..1 aşağıdan yukarı */
   at: (u: number, v: number) => Vector3;
+  /** Kaçıncı bez, 0..SLOTS */
   word: number;
   /** 0 tele bağlı, 1 taraftarın elinde dalgalanır */
   held: number;
 }
 
+export interface Banners {
+  mesh: Mesh<BufferGeometry, ShaderMaterial>;
+  /** Her karede bir bez boyar */
+  paint: () => void;
+  /** Bütün sözleri yenileriyle değiştirir */
+  change: () => void;
+}
+
 /** Tellere asılan ve tribünde açılan pankartlar, tek çizimde */
-export function makeBanners(list: Hanging[]): Mesh<BufferGeometry, ShaderMaterial> {
+export function makeBanners(list: Hanging[]): Banners {
+  const { map, paint, change } = cloths();
   const NX = 20;
   const NY = 2;
   const p: number[] = [];
@@ -117,7 +134,7 @@ export function makeBanners(list: Hanging[]): Mesh<BufferGeometry, ShaderMateria
   list.forEach((b, n) => {
     const base = p.length / 3;
     const cx = b.word % COLS;
-    const cy = Math.floor((b.word % WORDS.length) / COLS);
+    const cy = Math.floor(b.word / COLS);
     for (let j = 0; j <= NY; j++)
       for (let i = 0; i <= NX; i++) {
         const q = b.at(i / NX, j / NY);
@@ -138,7 +155,7 @@ export function makeBanners(list: Hanging[]): Mesh<BufferGeometry, ShaderMateria
   g.setIndex(idx);
   const m = new Mesh(g, new ShaderMaterial({
     side: DoubleSide,
-    uniforms: { ...show, uTime: { value: 0 }, uHype: { value: 0 }, uMap: { value: cloths() } },
+    uniforms: { ...show, uTime: { value: 0 }, uHype: { value: 0 }, uMap: { value: map } },
     vertexShader: /* glsl */ `
       attribute vec3 k; uniform float uTime, uHype, uCloth; varying vec2 vUv; varying float vL, vOpen;
       ${LIT}
@@ -163,7 +180,7 @@ export function makeBanners(list: Hanging[]): Mesh<BufferGeometry, ShaderMateria
         #include <colorspace_fragment>
       }`,
   }));
-  return m;
+  return { mesh: m, paint, change };
 }
 
 /** Tribünde yanan meşaleler: titreyen kor, üstünde kızıl duman */
