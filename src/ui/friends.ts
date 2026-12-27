@@ -12,6 +12,11 @@ export interface FriendHooks {
   open: (d: HTMLDialogElement) => void;
   /** Takma ad sorar, kaydedilince then çalışır */
   askName: (then: () => void) => void;
+  /** Giriş yapmış mı; misafir yalnızca oyuncu listesine bakar */
+  member: () => boolean;
+  /** Giriş penceresini açar; giriş yolu yoksa düğmesi görünmez */
+  login: () => void;
+  canLogin: () => boolean;
   /** Arkadaşı düelloya çağırır */
   call: (p: Person) => void;
   toast: (title: string, text: string) => void;
@@ -37,6 +42,7 @@ export class FriendsUi {
     $('friends').addEventListener('click', () => this.open('arkadas'));
     $('live').addEventListener('click', () => this.open('oyuncu'));
     $('friendMore').addEventListener('click', () => void this.more());
+    $('friendsLogin').addEventListener('click', () => this.on.login());
     $('friendsClose').addEventListener('click', () => this.box.close());
     this.box.addEventListener('close', () => this.turn++);
     for (const b of $('friendTabs').querySelectorAll<HTMLElement>('button')) b.addEventListener('click', () => this.show(b.dataset.tab as Tab));
@@ -51,8 +57,12 @@ export class FriendsUi {
   }
 
   open(tab: Tab): void {
+    const member = this.on.member();
+    $('friendsTitle').textContent = member ? 'Arkadaşlar' : 'Oyuncular';
+    $('friendTabs').hidden = !member;
+    $('friendsLogin').hidden = member || !this.on.canLogin();
     this.on.open(this.box);
-    this.show(tab);
+    this.show(member ? tab : 'oyuncu');
   }
 
   private show(tab: Tab): void {
@@ -72,7 +82,7 @@ export class FriendsUi {
   /** Sunucudan düzenli gelen haber */
   hello(h: Hello): void {
     $('friendNews').textContent = h.requests ? String(h.requests) : '';
-    if (h.requests > this.told && !this.box.open) this.on.toast('Arkadaşlık isteği', 'Arkadaşlar\'dan yanıtlayabilirsin');
+    if (this.on.member() && h.requests > this.told && !this.box.open) this.on.toast('Arkadaşlık isteği', 'Arkadaşlar\'dan yanıtlayabilirsin');
     this.told = h.requests;
     // Uzun listede gezinen oyuncunun altından liste çekilmesin
     if (this.box.open && !this.picked && !this.pages && !this.query) void this.fill();
@@ -181,7 +191,7 @@ export class FriendsUi {
       this.picked = picked;
       li.replaceWith(this.row(p));
     };
-    if (p.me) return li;
+    if (p.me || !this.on.member()) return li;
     if (p.bond === 'gelen') {
       add('Kabul', 'yes', act(() => this.online.answer(p.tag, true)));
       add('Reddet', '', act(() => this.online.answer(p.tag, false)));
@@ -228,7 +238,7 @@ export class FriendsUi {
 
   /** Şu an çevrim içi olan arkadaşlar */
   async around(): Promise<Person[]> {
-    if (!this.saved.name) return [];
+    if (!this.saved.name || !this.on.member()) return [];
     return (await this.online.friends().catch(() => [])).filter((p) => p.bond === 'arkadas' && p.on);
   }
 }

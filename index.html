@@ -134,7 +134,7 @@
       </ol>
       <p><b>Hedefi vur:</b> Asıl puan kaledeki ışıklı halkada. İlk isabet golün puanını ikiye katlar; kaçırmadan vurdukça ×3, ×4, ×5 olur. Hedefi tutmayan gol de sayılır ama çarpan getirmez, kaçan atış çarpanı ×2'ye döndürür.</p>
       <p>Oyna modunda üç canın var; kaçırmadan vurduğun her iki hedef bir can geri verir. Üst üste üçüncü golde top alev alır. Süreye karşı modunda 2 dakikada toplayabildiğin kadar puan toplarsın.</p>
-      <p data-online hidden><b>Düello:</b> İki kişi aynı beş frikiği aynı anda atar, çok puan alan kazanır. Rakibi oyun bulur, çevrim içi bir arkadaşını çağırırsın ya da link gönderirsin.</p>
+      <p data-online hidden><b>Düello:</b> İki kişi aynı beş frikiği aynı anda atar, çok puan alan kazanır. Rakibi oyun bulur, çevrim içi bir arkadaşını çağırırsın ya da link gönderirsin. Düello için giriş yapman gerekir.</p>
       <p><b>Seviye atla:</b> Her oyun ve görev deneyim kazandırır. Seviye atladıkça yeni forma, krampon ve top açılır; hepsi Oyuncum'da. Saçını, tenini, numaranı da orada seçersin.</p>
       <p>Rüzgârlı atışta iz rüzgârı göstermez, payını sen bırakırsın.</p>
       <p>Spikerin sesi yapay zekâyla üretildi. Söyledikleri şakadır, alınmaca yok; andığı bütün memleketlere selam olsun.</p>
@@ -167,7 +167,7 @@
       <ol class="table" id="duelTable"></ol>
       <div class="stack" id="duelButtons"></div>
       <div class="stack or" id="duelLogin" hidden>
-        <p>Giriş yap, rakibinin karşısında kendi adınla çık. Sonuçların da kaybolmaz.</p>
+        <p>Üye değilsen hesabın kendiliğinden açılır. Seviyen ve puanların seninle gelir.</p>
         <div class="stack" data-logins></div>
         <p class="bad" data-login-bad role="alert"></p>
       </div>
@@ -179,7 +179,7 @@
     </dialog>
 
     <dialog id="friendsBox">
-      <h2>Arkadaşlar</h2>
+      <h2 id="friendsTitle"></h2>
       <div class="tabs" id="friendTabs" role="group" aria-label="Liste">
         <button data-tab="arkadas">Arkadaşlarım</button>
         <button data-tab="oyuncu">Oyuncular</button>
@@ -191,6 +191,7 @@
         <p class="note" id="friendNote" role="status"></p>
         <button class="link" id="friendMore" hidden>Daha fazla göster</button>
       </div>
+      <button class="link" id="friendsLogin" hidden>Giriş yap, arkadaş ekle</button>
       <button class="mode" id="friendsClose"><b>Kapat</b></button>
     </dialog>
 
@@ -218,7 +219,7 @@
 
     <dialog id="loginBox">
       <h2>Giriş yap</h2>
-      <p>Seviyen, formaların ve puanların kaybolmaz, her telefonda seninle gelir. Üye değilsen hesabın kendiliğinden açılır.</p>
+      <p>Düello oynar, arkadaş eklersin. Seviyen, formaların ve puanların her telefonda seninle gelir. Üye değilsen hesabın kendiliğinden açılır.</p>
       <div class="stack" data-logins></div>
       <p class="bad" data-login-bad role="alert"></p>
       <button class="mode" id="loginClose"><b>Misafir olarak devam et</b></button>

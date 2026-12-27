@@ -59,8 +59,6 @@ export class OnlineUi {
   private member: Provider | null = null;
   /** Giriş düğmesi gösterilebilir: oyuncu misafir ve en az bir giriş yolu açık */
   private canLogin = false;
-  /** who() yanıtı gelince çözülür */
-  private known: Promise<void> = Promise.resolve();
   /** Giriş sayfasına gidilirse dönüşte sürdürülecek iş */
   private back = '';
   private readonly friends: FriendsUi;
@@ -97,6 +95,12 @@ export class OnlineUi {
     this.friends = new FriendsUi(online, saved, {
       open: on.open,
       askName: (then) => this.askName(then),
+      member: () => !!this.member,
+      canLogin: () => this.canLogin,
+      login: () => {
+        this.back = 'arkadas';
+        on.open(this.loginBox);
+      },
       call: (p) => void this.call(p),
       toast: (title, text) => hud.toast(title, text),
       reason,
@@ -151,7 +155,7 @@ export class OnlineUi {
     if (!online.enabled) return;
     void this.crowd();
     // Adreste giriş kodu varsa hesabı signedIn okur
-    if (!new URLSearchParams(location.search).has('code')) void (this.known = this.who(5)).then(() => {
+    if (!new URLSearchParams(location.search).has('code')) void this.who(5).then(() => {
         if (!this.member) return;
         void online.move().catch(() => {});
         void on.sync();
@@ -192,6 +196,8 @@ export class OnlineUi {
   private label(): void {
     const { name } = this.saved;
     $('accountName').textContent = this.member ? `${name || 'Takma adın yok'} · ${LOGIN[this.member]}` : name ? `${name} · Giriş yapmadın` : 'Giriş yapmadın';
+    // Arkadaşlık üyelere açıktır
+    $('friends').hidden = !this.online.enabled || !this.member;
     const me = $('me');
     me.classList.toggle('in', !!this.member);
     me.textContent = this.member ? name || 'Hesabım' : this.canLogin ? 'Giriş yap' : name || 'Misafir';
@@ -264,9 +270,14 @@ export class OnlineUi {
     for (let i = 1; ; i++) {
       let known = true;
       try {
-        const [on, member] = await Promise.all([this.online.providers(), this.online.account()]);
-        for (const b of document.querySelectorAll<HTMLElement>('[data-provider]')) b.hidden = !on.includes(b.dataset.provider as Provider);
+        // Üyelik telefondaki oturumdan okunur, bağlantı beklemez
+        const member = await this.online.account();
+        const news = member !== this.member;
         this.member = member;
+        this.label();
+        if (news) this.news();
+        const on = await this.online.providers();
+        for (const b of document.querySelectorAll<HTMLElement>('[data-provider]')) b.hidden = !on.includes(b.dataset.provider as Provider);
         this.canLogin = !member && on.length > 0;
       } catch {
         known = false;
@@ -376,6 +387,7 @@ export class OnlineUi {
 
   /** Çıkıştan ya da silmeden sonra ekranlar misafire döner. */
   private left(): void {
+    this.member = null;
     this.saved.name = this.saved.duelSeen = '';
     this.on.save();
     this.on.changed();
@@ -427,8 +439,8 @@ export class OnlineUi {
   /** Menüdeki düğmede bekleyen sonuç varsa söyler. */
   news(): void {
     const n = $('duelNews');
-    n.textContent = 'Canlı, bire bir';
-    if (!this.online.enabled || !this.saved.duelSeen) return;
+    n.textContent = this.member ? 'Canlı, bire bir' : 'Giriş yap, bire bir oyna';
+    if (!this.member || !this.saved.duelSeen) return;
     this.online.myDuels().then((list) => {
       const c = list.filter((d) => this.unseen(d)).length;
       if (c) n.textContent = c === 1 ? 'Yeni sonuç var' : `${c} yeni sonuç var`;
@@ -468,26 +480,34 @@ export class OnlineUi {
     return ++this.turn;
   }
 
-  /** Misafire, düelloya başlamadan girişi önerir; dönüşte aynı pencere açılır. */
-  private offer(back: string): void {
+  /** Misafire düello yerine girişi gösterir; dönüşte aynı pencere açılır. */
+  private async door(back: string, title: string, text: string): Promise<void> {
+    const turn = this.scene(title, text, []);
+    if (!this.canLogin) await this.who();
+    if (turn !== this.turn) return;
+    if (this.member) return back === 'duello' ? this.openDuels() : this.showDuel(back.slice(2));
     this.back = back;
-    const { turn } = this;
-    void this.known.then(() => {
-      if (turn === this.turn) $('duelLogin').hidden = !this.canLogin;
-    });
+    if (this.canLogin) $('duelLogin').hidden = false;
+    else $('duelText').textContent = trouble('');
   }
 
   private trouble(e: unknown): void {
+    if (e instanceof OnlineError && e.code === 'uyelik_gerek') {
+      // Oturum bu arada kapanmış
+      this.member = null;
+      this.label();
+      return this.openDuels();
+    }
     this.scene('Olmadı', reason(e), [['Yeniden dene', '', () => this.openDuels()]]);
   }
 
   /** Kime karşı oynanacağı seçilir. */
   openDuels(): void {
+    if (!this.member) return void this.door('duello', 'Düello', 'İki kişi aynı 5 frikiği aynı anda atar. Çok puan alan kazanır. Oynamak için giriş yap.');
     const turn = this.scene('Düello', 'İki kişi aynı 5 frikiği aynı anda atar. Çok puan alan kazanır. Kime karşı oynamak istersin?', [
       ['Rakip bul', 'O an arayan biriyle', () => void this.seek()],
       ['Arkadaşımla', 'Çağır ya da link gönder', () => void this.pick()],
     ]);
-    this.offer('duello');
     if (!this.saved.duelSeen) return;
     this.online.myDuels().then((all) => {
       const list = all.filter((d) => d.total !== null).slice(0, 5);
@@ -537,7 +557,6 @@ export class OnlineUi {
 
   /** Çevrim içi arkadaşı varsa kimi çağıracağını sorar, yoksa doğrudan link hazırlar. */
   private async pick(): Promise<void> {
-    if (!this.saved.name) return void this.invite();
     const turn = this.scene('Düello hazırlanıyor', '', [], 'Vazgeç');
     const list = (await this.friends.around()).slice(0, 5);
     if (turn !== this.turn) return;
@@ -646,8 +665,10 @@ export class OnlineUi {
         this.scene(top ? this.verdict(me, top) : 'Rakip bekleniyor', top ? '' : 'Arkadaşın linki açıp oynayınca sonuç burada görünür.', top ? [again] : [send, again]);
       } else if (d.left <= 0) this.scene('Düello', trouble('hak_bitti'), [['Yeni düello', '', () => this.openDuels()]]);
       else {
-        this.scene(d.owner && !d.mine ? `${guest(d.owner) ? 'Arkadaşın' : d.owner} seni düelloya çağırdı` : 'Düello', `İkiniz de aynı 5 frikiği atarsınız, çok puan alan kazanır.${top ? ` Geçmen gereken puan ${int(top.total)}.` : ''}`, [[ring ? 'Kabul et' : 'Başla', '', () => void this.accept(d)]], ring ? 'Şimdi olmaz' : 'Kapat');
-        this.offer(`d:${d.code}`);
+        const title = d.owner && !d.mine ? `${guest(d.owner) ? 'Arkadaşın' : d.owner} seni düelloya çağırdı` : 'Düello';
+        const text = `İkiniz de aynı 5 frikiği atarsınız, çok puan alan kazanır.${top ? ` Geçmen gereken puan ${int(top.total)}.` : ''}`;
+        if (!this.member) return void this.door(`d:${d.code}`, title, `${text} Oynamak için giriş yap.`);
+        this.scene(title, text, [[ring ? 'Kabul et' : 'Başla', '', () => void this.accept(d)]], ring ? 'Şimdi olmaz' : 'Kapat');
         if (ring) this.calling = d.code;
       }
       this.fill($('duelTable'), d.rows);

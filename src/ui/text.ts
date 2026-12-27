@@ -63,6 +63,7 @@ export function trouble(code: string): string {
     case 'oynandi': return 'Bu düelloyu zaten oynadın.';
     case 'hak_bitti': return 'Bu düello için başlama hakkın bitti.';
     case 'ad_gerek': return 'Önce kendine bir takma ad yaz.';
+    case 'uyelik_gerek': return 'Düello ve arkadaşlık için giriş yapman gerek.';
     case 'oyuncu_yok': return 'Bu oyuncuya artık ulaşılamıyor.';
     case 'cok_istek': return 'Bekleyen çok isteğin var. Önce yanıtlanmalarını bekle.';
     case 'cagri_ret': return 'Arkadaşın şimdi oynayamıyor.';

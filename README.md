@@ -151,7 +151,7 @@ Derlenen oyunun tamamı yaklaşık 7,6 MB'dir, yani ilk yükleme iki hedefin de 
 
 ### Çevrimiçi bölüm
 
-Oyuncu ilk oyununda sessizce misafir hesabı alır; e-posta istenmez, tabloya girmek için takma ad yeter. Misafir hesabı o tarayıcıya bağlıdır; Google ya da Apple ile girilince puanlar o hesaba taşınır. Hesap oyunun içinden bütün puanlarıyla silinebilir.
+Oyuncu ilk oyununda sessizce misafir hesabı alır; e-posta istenmez, tabloya girmek için takma ad yeter. Misafir hesabı o tarayıcıya bağlıdır; Google ya da Apple ile girilince puanlar o hesaba taşınır. Hesap oyunun içinden bütün puanlarıyla silinebilir. Düello ve arkadaşlık üyelik ister: misafir oyuncu listesine bakar ama arkadaş ekleyemez, düelloya giremez; bunu sunucu da denetler.
 
 Düelloda iki oyuncu bekleme odasında buluşur, sunucunun verdiği ortak anda başlar ve oyun boyunca saniyede bir kadar birbirinin skorunu sorar. Bu canlı skor yalnızca ekran içindir; sonucu aşağıdaki doğrulama belirler.
 

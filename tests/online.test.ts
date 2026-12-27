@@ -1,6 +1,7 @@
 /**
  * Gerçek Supabase'e karşı uçtan uca deneme. Yerelde: `npx supabase start`, `npm run sunucu`, sonra
  * SUPABASE_URL ve SUPABASE_KEY (publishable) verilerek `npx vitest run tests/online.test.ts`. Adres yoksa atlanır.
+ * Düello ve arkadaşlık üyelik ister: yerelde e-postayla üye olunur; buluttaysa hazır üye oturumları SUPABASE_MEMBERS ile verilir (JSON dizisi).
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { describe, expect, it } from 'vitest';
@@ -25,6 +26,19 @@ class Memory {
 const player = () => {
   const m = new Memory();
   return Object.assign(new Online(url, key, m), { memory: m });
+};
+const clientOf = (o: Online) => (o as unknown as { client(): Promise<SupabaseClient> }).client();
+const ready = JSON.parse(env.SUPABASE_MEMBERS ?? '[]') as string[];
+/** Giriş yapmış oyuncu */
+const member = async () => {
+  const p = player();
+  const session = ready.pop();
+  if (session) p.memory.setItem('9.15/oturum', session);
+  else {
+    const { error } = await (await clientOf(p)).auth.signUp({ email: `${crypto.randomUUID()}@example.com`, password: crypto.randomUUID() });
+    if (error) throw error;
+  }
+  return p;
 };
 const wait = (s: number) => new Promise((r) => setTimeout(r, s * 1000));
 const why = (p: Promise<unknown>) => p.then(() => 'oldu', (e: OnlineError) => e.code);
@@ -78,7 +92,7 @@ describe.skipIf(!url)('sunucu', () => {
     a.begin('sure', 5, today());
     expect(await why(a.finish(Array(20).fill(miss)))).toBe('cok_hizli');
     // Tablolar ve puan yazan işlevler tarayıcıya kapalıdır
-    const c = await (a as unknown as { client(): Promise<import('@supabase/supabase-js').SupabaseClient> }).client();
+    const c = await clientOf(a);
     for (const t of ['games', 'players', 'duels']) {
       expect((await c.from(t).select('*')).error?.code).toBe('42501');
       expect((await c.from(t).insert({})).error?.code).toBe('42501');
@@ -102,7 +116,7 @@ describe.skipIf(!url)('sunucu', () => {
   }, 40000);
 
   it('canlı düello: arayan iki kişi eşleşir, birlikte başlar, birbirinin skorunu görür, rövanş yapar', async () => {
-    const [a, b, c] = [player(), player(), player()];
+    const [a, b, c] = await Promise.all([member(), member(), member()]);
     expect(await a.seek(true)).toBeNull();
     // Aynı kişi kendisiyle eşleşmez
     expect(await a.seek(false)).toBeNull();
@@ -149,11 +163,10 @@ describe.skipIf(!url)('sunucu', () => {
     const n = (await a.hello()).online;
     expect((await a.hello()).online).toBe(n);
     expect((await b.hello()).online).toBeGreaterThan(n - 1);
-    const t = await a.createDuel();
-    a.beginDuel(t);
+    a.begin('gunluk', 0, today());
     await a.setName('Taşınan');
-    await wait(3);
-    const { total } = await a.finish(duelShots(t.seed, 2));
+    await wait(7);
+    const { rank } = await a.finish([[3, 1.8, 0, 0, 1, 1], [-3, 1.8, 0, 0, 1, 1], ...Array<Shot>(8).fill(miss)]);
     // Giriş düğmesi, misafirin puanları için anahtarı saklar
     await a.signIn('google', 'http://localhost/');
     const token = a.memory.getItem('9.15/tasima')!;
@@ -163,7 +176,7 @@ describe.skipIf(!url)('sunucu', () => {
     await b.move();
     expect(b.memory.getItem('9.15/tasima')).toBeNull();
     expect(await b.myName()).toBe('Taşınan');
-    expect((await b.viewDuel(t.code))).toMatchObject({ mine: true, rows: [{ name: 'Taşınan', total, me: true }] });
+    if (rank) expect((await b.leaders('gunluk', 'hafta')).rows.find((r) => r.me)).toMatchObject({ name: 'Taşınan', rank });
     // Anahtar bir kez geçer
     const c = player();
     await c.stopSeek();
@@ -178,7 +191,7 @@ describe.skipIf(!url)('sunucu', () => {
     const [a, b] = [player(), player()];
     await a.stopSeek();
     await b.stopSeek();
-    const id = async (o: Online) => (await (o as unknown as { client(): Promise<SupabaseClient> }).client()).auth.getUser().then((r) => r.data.user!.id);
+    const id = async (o: Online) => (await clientOf(o)).auth.getUser().then((r) => r.data.user!.id);
     const [me, other] = [await id(a), await id(b)];
     // Misafirin ilerlemesi gönderilmez
     expect(await a.userId()).toBeNull();
@@ -211,15 +224,14 @@ describe.skipIf(!url)('sunucu', () => {
   }, 40000);
 
   it('arkadaşlık: arama, istek, çevrim içi listesi, düelloya çağırma', async () => {
-    const [a, b, c] = [player(), player(), player()];
+    const [a, b, c] = [await member(), await member(), player()];
     const id = Math.floor(Math.random() * 99999);
     const [na, nb] = [`Işık ${id}`, `ÇAĞRI ${id}`];
     await a.setName(na);
     await a.hello();
-    // Adı olmayan bulunur ama istek gönderemez, listede adı çıkmaz
     const [pa] = await c.find(`isik ${id}`);
     expect(pa).toMatchObject({ name: na, on: true, me: false, bond: null });
-    expect(await why(c.ask(pa!.tag))).toBe('ad_gerek');
+    expect(await why(b.ask(pa!.tag))).toBe('ad_gerek');
     await b.setName(nb);
     await b.hello();
     const all = await a.players();
@@ -254,7 +266,7 @@ describe.skipIf(!url)('sunucu', () => {
     await a.room(t.code);
     await a.callFriend(t.code, pb!.tag);
     expect((await b.hello()).invite).toEqual({ code: t.code, name: na });
-    expect(await why(c.callFriend(t.code, pb!.tag))).toBe('oyuncu_yok');
+    expect(await why(c.callFriend(t.code, pb!.tag))).toBe('uyelik_gerek');
     await b.decline(t.code);
     expect((await b.hello()).invite).toBeNull();
     expect((await a.room(t.code)).declined).toBe(true);
@@ -263,19 +275,39 @@ describe.skipIf(!url)('sunucu', () => {
     expect((await b.room(t.code)).rival).toBe(na);
     expect((await b.hello()).invite).toBeNull();
 
-    // Giriş yapınca arkadaşlar yeni hesaba geçer
-    await a.signIn('google', 'http://localhost/');
-    c.memory.setItem('9.15/tasima', a.memory.getItem('9.15/tasima')!);
-    await c.move();
-    expect(await b.friends()).toMatchObject([{ name: na, bond: 'arkadas' }]);
-    await c.unfriend(pb!.tag);
+    await a.unfriend(pb!.tag);
     expect(await b.friends()).toEqual([]);
-    await c.deleteAccount();
-    await b.deleteAccount();
+    for (const p of [a, b, c]) await p.deleteAccount();
+  }, 40000);
+
+  it('misafir düelloya giremez, arkadaş ekleyemez ve göremez; ad yazması yetmez', async () => {
+    const [a, g] = [await member(), player()];
+    const id = Math.floor(Math.random() * 99999);
+    await a.setName(`Üye ${id}`);
+    await g.setName(`Konuk ${id}`);
+    const t = await a.createDuel();
+    const [pa] = await g.find(`üye ${id}`);
+    const tries = [g.seek(true), g.createDuel(), g.joinDuel(t.code), g.rematch(t.code), g.ask(pa!.tag), g.answer(pa!.tag, true), g.unfriend(pa!.tag)];
+    expect(await Promise.all(tries.map(why))).toEqual(tries.map(() => 'uyelik_gerek'));
+    // Üyenin gönderdiği istek de misafire düşmez, giriş yapınca görünür
+    const [pg] = await a.find(`konuk ${id}`);
+    expect(await a.ask(pg!.tag)).toBe('giden');
+    expect(await g.friends()).toEqual([]);
+    expect(await g.hello()).toMatchObject({ requests: 0, invite: null });
+    // Listeyi ve düellonun kimden geldiğini görür
+    expect((await g.players()).total).toBeGreaterThanOrEqual(2);
+    expect(await g.viewDuel(t.code)).toMatchObject({ owner: `Üye ${id}`, mine: false });
+    await g.signIn('google', 'http://localhost/');
+    const next = await member();
+    next.memory.setItem('9.15/tasima', g.memory.getItem('9.15/tasima')!);
+    await next.move();
+    expect(await next.friends()).toMatchObject([{ name: `Üye ${id}`, bond: 'gelen' }]);
+    await next.deleteAccount();
+    await a.deleteAccount();
   }, 40000);
 
   it('düello: aynı beş frikik, bir hak, sıralama ve yeni sonuç haberi', async () => {
-    const [ali, veli] = [player(), player()];
+    const [ali, veli] = [await member(), await member()];
     await ali.setName('Ali');
     const t = await ali.createDuel();
     ali.beginDuel(t);
