@@ -15,6 +15,7 @@ import { guessQuality } from './scene/quality';
 import { SHOW_END, SHOW_TAIL, STEPS } from './scene/show';
 import { Stage } from './scene/stage';
 import { World } from './scene/world';
+import { Cloud } from './net/cloud';
 import { Online } from './net/online';
 import { Hud } from './ui/hud';
 import { LockerUi } from './ui/locker';
@@ -174,6 +175,7 @@ async function boot(): Promise<void> {
       const s = settle();
       hud.over(game, s.record, s.best, s.gained, saved);
       void net.over();
+      void cloud.sync();
       world.cheer(s.record ? 0.9 : 0.25);
       spiker.over(s.record);
       if (s.record) sound.fanfare();
@@ -196,8 +198,25 @@ async function boot(): Promise<void> {
       );
   };
   const online = new Online(import.meta.env.VITE_SUPABASE_URL ?? '', import.meta.env.VITE_SUPABASE_KEY ?? '');
+  /** Hesaptan gelen kıyafet oyunun ortasında değil, menüye dönünce giyilir. */
+  let arrived = false;
+  const arrive = () => {
+    arrived = game.phase !== 'menu';
+    if (arrived) return;
+    if (locker.active) locker.refresh();
+    else {
+      hud.menu(saved);
+      locker.news();
+    }
+    world.dress(skin());
+    wear();
+    if (!['dalgali', 'kel'].includes(saved.look.hair)) void assets.loadWigs(stage.renderer).then(() => wear()).catch(console.error);
+  };
+  const cloud = new Cloud(online, saved, () => save(saved), arrive);
   const net: OnlineUi = new OnlineUi(game, online, saved, hud, {
     open,
+    sync: () => cloud.sync(),
+    changed: arrive,
     share: send,
     save: () => {
       save(saved);
@@ -217,6 +236,7 @@ async function boot(): Promise<void> {
   });
   const locker: LockerUi = new LockerUi(saved, {
     change: () => {
+      saved.chosen = true;
       save(saved);
       wear(false);
       world.dress(skin());
@@ -229,7 +249,9 @@ async function boot(): Promise<void> {
     closed: () => {
       save(saved);
       wear();
+      hud.menu(saved);
       $('menu').hidden = false;
+      void cloud.sync();
     },
     toast: (a, b) => hud.toast(a, b),
   });
@@ -252,6 +274,7 @@ async function boot(): Promise<void> {
     net.news();
     locker.news();
     world.scoreboard('9.15', 'FRİKİK GECESİ');
+    if (arrived) arrive();
   };
   const click = (id: string, f: () => void) =>
     $(id).addEventListener('click', () => {
@@ -305,6 +328,7 @@ async function boot(): Promise<void> {
     settle();
     net.quit();
     toMenu();
+    void cloud.sync();
   });
   addEventListener('keydown', (e) => {
     if (e.code === 'Escape' && !blocked()) {
@@ -332,6 +356,8 @@ async function boot(): Promise<void> {
   document.addEventListener('visibilitychange', () => {
     sound.suspend(document.hidden);
     if (document.hidden) pause();
+    // Öteki telefonda kazanılanlar oyuna dönünce gelir
+    else if (game.phase === 'menu') void cloud.sync();
   });
   const resize = () => {
     stage.resize();

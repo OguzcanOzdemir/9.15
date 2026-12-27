@@ -80,7 +80,7 @@ Puanlar deneyime dönüşür. Seviye atladıkça yeni toplar açılır, üç gö
 | Geliştirme | [Vite](https://vite.dev) | Hızlı geliştirme sunucusu ve statik çıktı |
 | Fizik | Oyuna özel vuruş motoru ve çarpışmalar | Top parmağın çizdiği yolu izlesin diye |
 | Arayüz | HTML ve CSS | Her ekran boyutunda net yazı ve düğmeler |
-| Kayıt | `localStorage` | Rekor için sunucu gerekmez |
+| Kayıt | `localStorage` | Rekor için sunucu gerekmez; giriş yapan oyuncunun seviyesi ve seçimleri hesabıyla eşitlenir (`src/net/cloud.ts`) |
 | Çevrimiçi | [Supabase](https://supabase.com) | Hesap, veritabanı ve sunucu işlevi ücretsiz planda bir arada |
 
 Oyun sunucusuz da çalışır. `.env` içindeki Supabase adresi ve anahtarı boşsa düello ve lider tablosu görünmez, geri kalan her şey aynıdır.

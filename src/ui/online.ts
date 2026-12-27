@@ -1,6 +1,7 @@
 import type { Game, Mode } from '../core/game';
 import { MAX_SHOTS, packShot } from '../core/judge';
-import type { Saved } from '../core/storage';
+import { levelOf } from '../core/progress';
+import { freshProgress, NO_LINK, type Saved } from '../core/storage';
 import { OnlineError, type Duel, type DuelEntry, type DuelTicket, type Finish, type Hello, type Online, type Period, type Person, type Provider, type Rival, type Room, type Row } from '../net/online';
 import { FriendsUi } from './friends';
 import type { Hud } from './hud';
@@ -17,6 +18,10 @@ export interface OnlineHooks {
   play: (t: DuelTicket, rival: string | null, total: number) => void;
   open: (d: HTMLDialogElement) => void;
   save: () => void;
+  /** Seviyeyi ve seçimleri hesapla eşitler; olmadıysa false */
+  sync: () => Promise<boolean>;
+  /** İlerleme değişti: menü ve oyuncu yenilenir */
+  changed: () => void;
   share: (text: string, url: string) => void;
 }
 
@@ -146,7 +151,11 @@ export class OnlineUi {
     if (!online.enabled) return;
     void this.crowd();
     // Adreste giriş kodu varsa hesabı signedIn okur
-    if (!new URLSearchParams(location.search).has('code')) void (this.known = this.who(5)).then(() => this.member && online.move().catch(() => {}));
+    if (!new URLSearchParams(location.search).has('code')) void (this.known = this.who(5)).then(() => {
+        if (!this.member) return;
+        void online.move().catch(() => {});
+        void on.sync();
+      });
   }
 
   /** Sayfa görünürken çevrim içi sayısını yazar, istekleri ve çağrıyı bildirir. */
@@ -336,9 +345,9 @@ export class OnlineUi {
       this.saved.name = (await this.online.myName()) ?? '';
       this.saved.duelSeen ||= new Date().toISOString();
       this.on.save();
-      await this.who();
+      await Promise.all([this.who(), this.on.sync()]);
       this.news();
-      if (this.saved.name) this.hud.toast('Giriş yapıldı', `Hoş geldin ${this.saved.name}`);
+      if (this.saved.name) this.hud.toast('Giriş yapıldı', `Hoş geldin ${this.saved.name}, seviyen ${levelOf(this.saved.xp).level}`);
       else {
         const first = await this.online.firstName();
         this.askName(null, true);
@@ -355,15 +364,21 @@ export class OnlineUi {
   }
 
   private async signOut(): Promise<void> {
-    await this.online.signOut().catch(() => {});
-    this.left();
-    this.hud.toast('Çıkış yapıldı', 'Misafir olarak oynamaya devam edebilirsin');
+    await this.once('signOut', async () => {
+      // Son kazanılanlar hesaba yazılmadan telefondan silinmez
+      const kept = await Promise.race([this.on.sync(), sleep(5000).then(() => false)]);
+      await this.online.signOut().catch(() => {});
+      if (kept) Object.assign(this.saved, freshProgress());
+      this.left();
+      this.hud.toast('Çıkış yapıldı', kept ? 'Seviyen hesabında duruyor, girince geri gelir' : 'Misafir olarak oynamaya devam edebilirsin');
+    });
   }
 
   /** Çıkıştan ya da silmeden sonra ekranlar misafire döner. */
   private left(): void {
     this.saved.name = this.saved.duelSeen = '';
     this.on.save();
+    this.on.changed();
     this.nameBox.close();
     void this.who();
     this.news();
@@ -396,6 +411,7 @@ export class OnlineUi {
     await this.once('forget', async () => {
       try {
         await this.online.deleteAccount();
+        this.saved.link = { ...NO_LINK };
         const f = this.after;
         this.left();
         this.hud.toast('Hesabın silindi', 'Ad, puan ve düelloların kaldırıldı');

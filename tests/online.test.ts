@@ -2,11 +2,13 @@
  * Gerçek Supabase'e karşı uçtan uca deneme. Yerelde: `npx supabase start`, `npm run sunucu`, sonra
  * SUPABASE_URL ve SUPABASE_KEY (publishable) verilerek `npx vitest run tests/online.test.ts`. Adres yoksa atlanır.
  */
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { describe, expect, it } from 'vitest';
 import type { Shot } from '../src/core/judge';
 import { judge } from '../src/core/judge';
 import { DUEL_SHOTS, setupFor } from '../src/core/rules';
-import { today } from '../src/core/storage';
+import { repair, today } from '../src/core/storage';
+import { Cloud } from '../src/net/cloud';
 import { Online, OnlineError } from '../src/net/online';
 import { simulate } from '../src/physics/simulate';
 
@@ -170,6 +172,42 @@ describe.skipIf(!url)('sunucu', () => {
     expect(await c.myName()).toBeNull();
     await b.deleteAccount();
     await c.deleteAccount();
+  }, 40000);
+
+  it('seviye ve seçimler hesapla gelir, başka hesaba yazılmaz', async () => {
+    const [a, b] = [player(), player()];
+    await a.stopSeek();
+    await b.stopSeek();
+    const id = async (o: Online) => (await (o as unknown as { client(): Promise<SupabaseClient> }).client()).auth.getUser().then((r) => r.data.user!.id);
+    const [me, other] = [await id(a), await id(b)];
+    // Misafirin ilerlemesi gönderilmez
+    expect(await a.userId()).toBeNull();
+    const phone = (raw: object) => {
+      const saved = repair(raw);
+      const server = { enabled: true, userId: async () => me, syncProgress: a.syncProgress.bind(a) };
+      return { saved, cloud: new Cloud(server, saved, () => {}, () => {}) };
+    };
+    const one = phone({ xp: 5000, games: 4, rules: 3, best: { sonsuz: 640 }, look: { kit: 'karpuz', hair: 'topuz', number: 51 } });
+    const two = phone({ xp: 120 });
+    expect(await one.cloud.sync()).toBe(true);
+    expect(await two.cloud.sync()).toBe(true);
+    expect(two.saved).toMatchObject({ xp: 5120, games: 4, look: { kit: 'karpuz', hair: 'topuz', number: 51 } });
+    expect(two.saved.best.sonsuz).toBe(640);
+    two.saved.look.number = 8;
+    two.saved.chosen = true;
+    two.saved.xp += 30;
+    expect(await two.cloud.sync()).toBe(true);
+    for (let i = 0; i < 2; i++) expect(await one.cloud.sync()).toBe(true);
+    expect(one.saved).toMatchObject({ xp: 5150, look: { number: 8 } });
+
+    const { device, rev } = one.saved.link;
+    expect(await why(a.syncProgress(other, device, 0, 0, rev, one.saved))).toBe('baska_hesap');
+    expect(await why(a.syncProgress(me, device, -1, 0, rev, one.saved))).toBe('kayit_gecersiz');
+    expect(await why(a.syncProgress(me, device, 0, 0, rev, { ...one.saved, ball: 'x'.repeat(5000) }))).toBe('kayit_gecersiz');
+    // Öteki hesap bu kaydı görmez; silinen hesapla kayıt da gider
+    expect(await b.syncProgress(other, device, 0, 0, 0, one.saved)).toMatchObject({ xp: 0, rev: 1 });
+    await a.deleteAccount();
+    await b.deleteAccount();
   }, 40000);
 
   it('arkadaşlık: arama, istek, çevrim içi listesi, düelloya çağırma', async () => {

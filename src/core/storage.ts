@@ -25,7 +25,24 @@ export interface Saved {
   duelSeen: string;
   /** Fiske atmayı öğrendi */
   drawn: boolean;
+  /** Kıyafet ya da top bu telefonda değişti, hesaba daha gitmedi */
+  chosen: boolean;
+  link: Link;
 }
+
+/** Telefondaki ilerlemenin hesapla bağı */
+export interface Link {
+  /** İlerlemenin sahibi olan hesap; boşsa misafirin */
+  owner: string;
+  /** Bu telefonun hesaptaki kimliği */
+  device: string;
+  /** Hesaptaki kaydın bilinen son sürümü */
+  rev: number;
+  /** xp ve games içinde öteki telefonlardan gelen pay */
+  xp: number;
+  games: number;
+}
+export const NO_LINK: Readonly<Link> = { owner: '', device: '', rev: 0, xp: 0, games: 0 };
 
 // Puanlama v2'de değişti: eski kayıttan yalnızca ses ayarı ve oyun sayısı taşınır
 const KEY = '9.15/v2';
@@ -48,8 +65,11 @@ export function repair(raw: unknown): Saved {
     }
   const s: Saved = {
     best: { sonsuz: num(best.sonsuz), sure: num(best.sure), gunluk: num(best.gunluk), duello: 0 }, rules: RULES, day: typeof o.day === 'string' ? o.day : '', games: num(o.games), xp: num(o.xp),
-    ball: BALLS[0]!.id, look: repairLook(o.look, levelOf(num(o.xp)).level), seenLevel: Math.max(1, num(o.seenLevel)), missions, nextMission: num(o.nextMission), muted: o.muted === true, spiker: o.spiker !== false, name: typeof o.name === 'string' ? o.name.slice(0, 16) : '', duelSeen: typeof o.duelSeen === 'string' ? o.duelSeen : '', drawn: o.drawn === true,
+    ball: BALLS[0]!.id, look: repairLook(o.look, levelOf(num(o.xp)).level), seenLevel: Math.max(1, num(o.seenLevel)), missions, nextMission: num(o.nextMission), muted: o.muted === true, spiker: o.spiker !== false, name: typeof o.name === 'string' ? o.name.slice(0, 16) : '', duelSeen: typeof o.duelSeen === 'string' ? o.duelSeen : '', drawn: o.drawn === true, chosen: o.chosen === true, link: { ...NO_LINK },
   };
+  const l = (o.link && typeof o.link === 'object' ? o.link : {}) as Record<string, unknown>;
+  if (typeof l.owner === 'string' && l.owner && typeof l.device === 'string' && l.device)
+    s.link = { owner: l.owner, device: l.device, rev: num(l.rev), xp: Math.min(num(l.xp), s.xp), games: Math.min(num(l.games), s.games) };
   const ball = BALLS.find((b) => b.id === o.ball);
   if (ball && ball.level <= levelOf(s.xp).level) s.ball = ball.id;
   if (s.day !== today()) {
@@ -58,6 +78,12 @@ export function repair(raw: unknown): Saved {
   }
   s.nextMission = fillMissions(s.missions, s.nextMission);
   return s;
+}
+
+/** Hiç oynamamış oyuncunun ilerlemesi; ses gibi telefona ait ayarlar bunun dışındadır */
+export function freshProgress(): Pick<Saved, 'best' | 'games' | 'xp' | 'ball' | 'look' | 'seenLevel' | 'missions' | 'nextMission' | 'chosen' | 'link'> {
+  const { best, games, xp, ball, look, seenLevel, missions, nextMission, chosen, link } = repair({});
+  return { best, games, xp, ball, look, seenLevel, missions, nextMission, chosen, link };
 }
 
 /** Gizli sekme gibi depolamanın kapalı olduğu yerlerde bellekte çalışır. */

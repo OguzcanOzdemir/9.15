@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ENGINE, type Shot } from '../core/judge';
 import type { Mode } from '../core/rules';
+import type { CloudServer, State, Synced } from './cloud';
 
 export interface Row {
   rank: number;
@@ -123,7 +124,7 @@ const TIMEOUT = 12000;
 const MOVE = '9.15/tasima';
 
 /** Sunucuyla konuşan tek yer. Oyunu hiç bekletmez; hesap ilk gerektiğinde sessizce açılır. */
-export class Online {
+export class Online implements CloudServer {
   private made: Promise<SupabaseClient> | null = null;
   private login: Promise<void> | null = null;
   private run: Promise<string> | null = null;
@@ -318,6 +319,14 @@ export class Online {
     const { data } = await (await this.client()).auth.getSession();
     const u = data.session?.user;
     return u && !u.is_anonymous ? ((u.app_metadata.provider as Provider) ?? null) : null;
+  }
+  async userId(): Promise<string | null> {
+    const { data } = await (await this.client()).auth.getSession();
+    const u = data.session?.user;
+    return u && !u.is_anonymous ? u.id : null;
+  }
+  syncProgress(owner: string, device: string, xp: number, games: number, rev: number, state: State): Promise<Synced> {
+    return this.call('sync_progress', { p_owner: owner, p_device: device, p_xp: xp, p_games: games, p_rev: rev, p_state: state });
   }
   /** Giriş yapılan hesaptaki ilk ad; takma ad olarak yalnızca önerilir */
   async firstName(): Promise<string> {
