@@ -1,317 +1,331 @@
 {
   "basla": [
-    "İyi akşamlar sayın seyirciler! Çayınızı aldıysanız başlıyoruz!",
-    "Zemin müsait, hava müsait. Bakalım bizimki müsait mi?",
-    "Kaleci ısındı, çekirdekler çitlendi. Hadi bakalım!",
-    "Daha kadroları saymadım, adam topun başına geçti!",
-    "Stat tıklım tıklım! Kaynanalar bile gelmiş!",
-    "Şu zemine bak! Niğde'nin patates tarlası gibi!",
-    "Stat dolu! Edirne'den Hakkâri'ye herkes burada!",
-    "Kurban olduğum şuraları bi aydınlat hele!"
+    ["S: İyi akşamlar sayın seyirciler! Çayınızı aldıysanız başlıyoruz!", "B: Çayı aldık, şekeri kim yedi? Ben yemedim!"],
+    ["S: Zemin müsait, hava müsait. Bakalım bizimki müsait mi?", "D: Ben müsait değilim, manikürüm var!"],
+    "S: Kaleci ısındı, çekirdekler çitlendi. Hadi bakalım!",
+    "S: Daha kadroları saymadım, adam topun başına geçti!",
+    ["S: Stat tıklım tıklım! Kaynanalar bile gelmiş!", "D: Beni görmeye geldiler şekerim!"],
+    ["S: Şu zemine bak! Niğde'nin patates tarlası gibi!", "B: Durun, ben bir çuval kapıp geleyim!"],
+    "S: Stat dolu! Edirne'den Hakkâri'ye herkes burada!",
+    ["B: Kurban olduğum şuraları bi aydınlat hele!", "S: Hamdi, projektörler açık!", "B: Aç gözünü desene!"],
+    ["B: Alo, alo! Ses bir, ses iki!", "S: Hamdi, o mikrofon değil, sosis!", "B: Biliyorum, bitti zaten!"],
+    ["S: Yanımda Hamdi ve Diva var sayın seyirciler!", "D: Önce benim adımı söyle şekerim!"]
   ],
   "basla_sure": [
-    "İki dakikan var! Yumurta bile rafadan olmaz!",
-    "Süre başladı! Dolmuş kalkıyor, bin hadi!"
+    ["S: İki dakikan var! Yumurta bile rafadan olmaz!", "B: Yumurta mı var? Nerede?"],
+    "S: Süre başladı! Dolmuş kalkıyor, bin hadi!"
   ],
   "baraj": [
-    "Baraj da maşallah Keban Barajı! Su bile sızdırmaz!",
-    "Baraj değil Çin Seddi mübarek!",
-    "Şu baraja bak, sabah metrobüsü gibi sıkışmışlar!",
-    "Barajdakiler kol kola girmiş, halay başı kim?",
-    "Atatürk Barajı, Keban Barajı, bir de bu baraj!",
-    "Baraj kuruldu! Tapusunu da çıkarsınlar bari!",
-    "Baraj Diyarbakır surları gibi! Geçene aşk olsun!"
+    "S: Baraj da maşallah Keban Barajı! Su bile sızdırmaz!",
+    ["S: Baraj değil Çin Seddi mübarek!", "B: Ben altından geçerim, bana bilet yok!"],
+    ["S: Şu baraja bak, sabah metrobüsü gibi sıkışmışlar!", "D: Ay parfümümü sıktım, dağılın!"],
+    ["D: Barajdakiler kol kola girmiş, halay başı kim?", "B: Benim! Altı ayağım var, yetişemezler!"],
+    "S: Atatürk Barajı, Keban Barajı, bir de bu baraj!",
+    ["S: Baraj kuruldu! Tapusunu da çıkarsınlar bari!", "B: Bir oda da bana yazın!"],
+    "S: Baraj Diyarbakır surları gibi! Geçene aşk olsun!"
   ],
   "dev_baraj": [
-    "Altı kişilik baraj! Minibüs dolmuş, şoför nerede?",
-    "Barajda altı kişi! Okey masası kurulur, ikisi de yedek kalır!"
+    "S: Altı kişilik baraj! Minibüs dolmuş, şoför nerede?",
+    "S: Barajda altı kişi! Okey masası kurulur, ikisi de yedek kalır!"
   ],
   "uzak": [
-    "Buradan kaleye dolmuş kalkıyor, iki kişi eksik!",
-    "Kaleye gitmek için aktarma lazım sayın seyirciler!",
-    "O kadar uzak ki kaleci bizi dürbünle izliyor!",
-    "Buradan kaleye gitmek, Edirne'den Kars'a gitmek gibi!"
+    "S: Buradan kaleye dolmuş kalkıyor, iki kişi eksik!",
+    ["S: Kaleye gitmek için aktarma lazım sayın seyirciler!", "B: Kartımda bakiye yok, sen bas!"],
+    ["S: O kadar uzak ki kaleci bizi dürbünle izliyor!", "D: Sol tarafımdan izlesin, orası daha güzel!"],
+    "S: Buradan kaleye gitmek, Edirne'den Kars'a gitmek gibi!"
   ],
   "yakin": [
-    "Buradan bunu babaannem terlikle atar!",
-    "Buradan da kaçırırsan eve yürüyerek dönersin!",
-    "Bu da kaçar mı? Kaçarsa ben bu işi bırakırım!",
-    "Kale burnunun dibinde! Eskişehir'de Porsuk'u geçmekten kolay!"
+    ["S: Buradan bunu babaannem terlikle atar!", "B: Terlik deme bana! Terlik deme!"],
+    "D: Buradan da kaçırırsan eve yürüyerek dönersin!",
+    ["S: Bu da kaçar mı? Kaçarsa ben bu işi bırakırım!", "D: Kaçır canım kaçır, mikrofon bana kalsın!"],
+    "S: Kale burnunun dibinde! Eskişehir'de Porsuk'u geçmekten kolay!"
   ],
   "aci": [
-    "Açı yok, açı! Geometri öğretmenim görse ağlardı!",
-    "Bu açıdan kaleyi bulmak için falcıya gitmek lazım!",
-    "Bu açı Safranbolu sokağı gibi, daracık!"
+    ["S: Açı yok, açı! Geometri öğretmenim görse ağlardı!", "B: Açım dedin, ben de açım!"],
+    "S: Bu açıdan kaleyi bulmak için falcıya gitmek lazım!",
+    "S: Bu açı Safranbolu sokağı gibi, daracık!"
   ],
   "ruzgar": [
-    "Öyle bir rüzgâr var ki balkondaki çamaşırlar stada indi!",
-    "Lodos var lodos! Kalecinin peruğu tribünde!",
-    "Rüzgâr var! Topu sıkı giydirin, üşütmesin!",
-    "Bu rüzgâr İzmir'in imbatı! Yanına bir de gevrek ver!"
+    ["S: Öyle bir rüzgâr var ki balkondaki çamaşırlar stada indi!", "D: Pembe olan benim, kimse dokunmasın!"],
+    ["D: Lodos var lodos! Kalecinin peruğu tribünde!", "B: Şapka sandım, içine yerleştim!"],
+    "S: Rüzgâr var! Topu sıkı giydirin, üşütmesin!",
+    "S: Bu rüzgâr İzmir'in imbatı! Yanına bir de gevrek ver!"
   ],
   "gezen": [
-    "Hedef yerinde durmuyor, düğünde çocuk gibi!",
-    "Hedef gezmeye çıkmış, akşama gelir!",
-    "Hedef Tuz Gölü'ndeki flamingo gibi, yerinde durmuyor!"
+    "S: Hedef yerinde durmuyor, düğünde çocuk gibi!",
+    ["S: Hedef gezmeye çıkmış, akşama gelir!", "B: Gelirken ekmek alsın!"],
+    "S: Hedef Tuz Gölü'ndeki flamingo gibi, yerinde durmuyor!"
   ],
   "altin": [
-    "Altın top bu! Düğünde taksan gelin ağlar!",
-    "Altın top geldi! Kuyumcular statta alarma geçti!"
+    ["D: Altın top bu! Düğünde taksan gelin ağlar!", "B: Dişimle bir bakayım, hakiki mi?"],
+    "S: Altın top geldi! Kuyumcular statta alarma geçti!"
   ],
   "usta": [
-    "Kalede usta var! Çırağı da çay getiriyor!",
-    "Bu kaleci sinek bile geçirmez, vize ister!"
+    ["S: Kalede usta var! Çırağı da çay getiriyor!", "B: Bana da bir tane, dört şekerli!"],
+    "S: Bu kaleci sinek bile geçirmez, vize ister!"
   ],
   "son_can": [
-    "Son can! Bilet tek yön, dönüşü yok!",
-    "Son hakkın evladım! Annen gözünü kapattı!"
+    ["S: Son can! Bilet tek yön, dönüşü yok!", "B: Duktur çağırın! Yedek can getirsin!"],
+    ["S: Son hakkın evladım! Annen gözünü kapattı!", "D: Ben de kapattım, rimelim aksın istemem!"]
   ],
   "bekle": [
-    "Vuracak mısın, çay mı demleyelim?",
-    "Vur artık be kardeşim, son otobüs kaçacak!",
-    "Topla bakışıyorlar sayın seyirciler. Nikâh ne zaman?",
-    "Bu kadar düşünmeyi üniversite sınavında yapsaydın!",
-    "Top küstü, eve gidiyor, haberin olsun!",
-    "Rize'nin çayı demlendi, sen hâlâ vuracaksın!",
-    "Kars'ın kaşarı bile bu kadar beklemez, vur artık!",
-    "Telsiz arızalı galiba.",
-    "Cipsi bırak!",
-    "Aç lan son sekmeyi!"
+    ["B: Vuracak mısın, çay mı demleyelim?", "D: Bana sade kahve, köpüğü bol olsun!"],
+    ["B: Vur artık be kardeşim, son otobüs kaçacak!", "S: Sen otobüse kaçak biniyorsun Hamdi!"],
+    ["D: Topla bakışıyorlar sayın seyirciler. Nikâh ne zaman?", "B: Takı merasimi var mı? Pasta var mı?"],
+    ["S: Bu kadar düşünmeyi üniversite sınavında yapsaydın!", "B: Ben üç üniversitede yaşadım, hep kantinde!"],
+    "D: Top küstü, eve gidiyor, haberin olsun!",
+    "S: Rize'nin çayı demlendi, sen hâlâ vuracaksın!",
+    "S: Kars'ın kaşarı bile bu kadar beklemez, vur artık!",
+    ["B: Telsiz arızalı galiba.", "S: Hamdi, elindeki kumanda!"],
+    ["B: Cipsi bırak!", "D: Bırakmam! Son paket benim!"],
+    ["B: Aç lan son sekmeyi!", "S: Yayındayız Hamdi, yayındayız!"],
+    ["D: Ay yaşlandım burada!", "B: Ben üç kere kabuk değiştirdim!"],
+    ["B: Işığı kapatın, belki öyle vurur!", "S: Kapatırsak seni bulamayız Hamdi!"]
   ],
   "hazir": [
-    "Topun başında! Mahalledeki camcının en sevdiği isim!",
-    "Vurur mu? Vurur. Girer mi? Allah bilir!",
-    "Kaleci ellerini ovuşturuyor, kış geldi zannediyor!",
-    "Herkes nefesini tuttu! Yan komşu da dahil!",
-    "Hadi aslanım! Annen izliyor, rezil etme bizi!",
-    "Bu gol olursa lahmacunlar benden!",
-    "Bunu ben gözüm kapalı atarım diyordu. Görelim!",
-    "Kendi işimizi kendimiz görelim."
+    "S: Topun başında! Mahalledeki camcının en sevdiği isim!",
+    ["S: Vurur mu? Vurur. Girer mi? Allah bilir!", "B: Ben her yere girerim, bana sorun!"],
+    "S: Kaleci ellerini ovuşturuyor, kış geldi zannediyor!",
+    "S: Herkes nefesini tuttu! Yan komşu da dahil!",
+    ["S: Hadi aslanım! Annen izliyor, rezil etme bizi!", "D: Annesi beni izliyor canım!"],
+    ["B: Bu gol olursa lahmacunlar benden!", "S: Geçen haftanınkini de ödemedin!"],
+    "S: Bunu ben gözüm kapalı atarım diyordu. Görelim!",
+    ["B: Kendi işimizi kendimiz görelim.", "S: Sen otur Hamdi, sen otur!"],
+    ["S: Diva, tahminin nedir?", "D: Tahminim çok güzelim!"],
+    ["B: Bahse girelim! Bir ekmeğe!", "S: Neyine güveniyorsun Hamdi?", "B: Bizim çöp tenekesine!"]
   ],
   "memleket": [
-    "Zemin Niğde'nin patates tarlası gibi! Toptan önce patates çıkacak!",
-    "Tokat'tan, Muğla'dan, Artvin'den selam var! Vur da sevinsinler!",
-    "Köyden aradılar! Traktörü bırakmışlar, bizi izliyorlar!",
-    "Bir gol at, Giresun'dan bir çuval fındık benden!",
-    "Atarsan Malatya'dan kayısı, atamazsan kendi cebinden!"
+    ["S: Zemin Niğde'nin patates tarlası gibi! Toptan önce patates çıkacak!", "B: Kızartmasını da isterim!"],
+    "S: Tokat'tan, Muğla'dan, Artvin'den selam var! Vur da sevinsinler!",
+    "B: Köyden aradılar! Traktörü bırakmışlar, bizi izliyorlar!",
+    ["S: Bir gol at, Giresun'dan bir çuval fındık benden!", "B: Çuvalın dibi delikse ben yapmadım!"],
+    "S: Atarsan Malatya'dan kayısı, atamazsan kendi cebinden!",
+    ["S: Hamdi, sen nerelisin?", "B: Mutfaklıyım! Buzdolabı arkasından!"]
   ],
   "seride": [
-    "Ayağı ısındı! Üstünde yumurta kırılır!",
-    "Bu çocuğa biri dur desin! Ya da demesin!",
-    "Nükleer başlıklar aktif edildi."
+    "S: Ayağı ısındı! Üstünde yumurta kırılır!",
+    ["S: Bu çocuğa biri dur desin! Ya da demesin!", "B: Dur! Yok, durma! Dur!"],
+    ["B: Nükleer başlıklar aktif edildi.", "S: Hamdi, bırak o düğmeyi!"]
   ],
   "nida": [
-    "Vurdu ve gol!",
-    "İşte gol bu!",
-    "Ve top ağlarda!",
-    "Yazdı golünü!",
-    "Gol! Gol geldi!",
-    "Lülülülülülüüü!"
+    "S: Vurdu ve gol!",
+    "S: İşte gol bu!",
+    "S: Ve top ağlarda!",
+    "S: Yazdı golünü!",
+    "S: Gol! Gol geldi!",
+    "B: Lülülülülülüüü!"
   ],
   "gol": [
-    "Kim attı? Bizim oğlan attı!",
-    "Ampul gibi astı, stat aydınlandı!",
-    "Haşırt dedi fileler, haşırt!",
-    "Çocuğu mektebe yazdırdı, öğretmenine teslim etti!",
-    "Kaleci bu topu ancak akşam haberlerinde görür!",
-    "Kaleciye kargo geldi, imza bile istemedi!",
-    "Buz gibi gol! Yanına bir de karpuz kes!",
-    "Vay anasını sayın seyirciler!",
-    "Kaleci hâlâ trafikte, yoldayım diyor!",
-    "Tapusuyla, anahtarıyla teslim!",
-    "Ayağına sağlık usta! Üstü kalsın!",
-    "Fileleri havalandırdı, bütün mahalle serinledi!",
-    "Kaleci bakakaldı, müzede heykel gibi!",
-    "Maraş dondurması gibi! Kaleci uzandı, uzandı, alamadı!",
-    "Antep baklavası gibi gol! Kat kat, çıtır çıtır!",
-    "Mersin tantunisi gibi gol! Üstüne de limon sık!",
-    "Afyon kaymağı gibi aktı, ağlarla buluştu!",
-    "Denizli horozu öttü, golün müjdesi geldi!",
-    "Kaleciyi de paketleyip ağlara yolladık!",
-    "Kaleciye bez bağlayın!",
-    "Otur aşağı, futbol izle!",
-    "Kaleci değil, elektrik direği!",
-    "Adamın futbol hayatını bitirdik!",
-    "Kaleciye kariyerinde başarılar… başka meslekte!",
-    "Bu golün ardından kaleci istifa eder!",
-    "Kaleciye konum atın, topu bulamıyor!",
-    "Ağla kaleci, belki top çıkar!",
-    "Ay ben divayım şekerim, sarı bezi uzatma!",
-    "Tabağa bak tabağa!"
+    ["S: Kim attı? Bizim oğlan attı!", "B: Ben büyüttüm onu! Lavabonun altında!"],
+    ["S: Ampul gibi astı, stat aydınlandı!", "B: Kapatın ışığı, yakalandık!"],
+    "S: Haşırt dedi fileler, haşırt!",
+    "S: Çocuğu mektebe yazdırdı, öğretmenine teslim etti!",
+    "S: Kaleci bu topu ancak akşam haberlerinde görür!",
+    ["S: Kaleciye kargo geldi, imza bile istemedi!", "B: Kutusunu bana verin, ev yapacağım!"],
+    ["S: Buz gibi gol! Yanına bir de karpuz kes!", "B: Kabuğu bana kalsın!"],
+    ["S: Vay anasını sayın seyirciler!", "B: Lülülülü! Sırtüstü düştüm, çevirin beni!"],
+    ["S: Kaleci hâlâ trafikte, yoldayım diyor!", "D: Yoldayım diyen evden çıkmamıştır şekerim!"],
+    ["S: Tapusuyla, anahtarıyla teslim!", "B: Mutfak hangi tarafta?"],
+    "S: Ayağına sağlık usta! Üstü kalsın!",
+    "S: Fileleri havalandırdı, bütün mahalle serinledi!",
+    "S: Kaleci bakakaldı, müzede heykel gibi!",
+    ["S: Maraş dondurması gibi! Kaleci uzandı, uzandı, alamadı!", "D: Ay ben diyetteyim, iki top alayım!"],
+    ["S: Antep baklavası gibi gol! Kat kat, çıtır çıtır!", "B: Bir katına ben yerleştim bile!"],
+    "S: Mersin tantunisi gibi gol! Üstüne de limon sık!",
+    "S: Afyon kaymağı gibi aktı, ağlarla buluştu!",
+    "S: Denizli horozu öttü, golün müjdesi geldi!",
+    "S: Kaleciyi de paketleyip ağlara yolladık!",
+    ["D: Kaleciye bez bağlayın!", "B: Sarı bez olmasın, travmam var!"],
+    "D: Otur aşağı, futbol izle!",
+    ["S: Kaleci değil, elektrik direği!", "B: Çarpılmayalım, uzak durun!"],
+    "S: Adamın futbol hayatını bitirdik!",
+    "S: Kaleciye kariyerinde başarılar… başka meslekte!",
+    ["S: Bu golün ardından kaleci istifa eder!", "D: Eldivenleri bana bıraksın, çantama uyuyor!"],
+    "B: Kaleciye konum atın, topu bulamıyor!",
+    "D: Ağla kaleci, belki top çıkar!",
+    ["D: Ay ben divayım şekerim, sarı bezi uzatma!", "B: Ben uzattım, özür dilerim divam!"],
+    ["B: Tabağa bak tabağa!", "S: Hamdi, maçtayız! Hangi tabak?"],
+    ["S: Hamdi, bu golü nasıl anlatırsın?", "B: Lülülülü! Başka lafım yok!"],
+    ["B: Gol oldu, sevinçten altı ayağım birbirine girdi!", "D: Üstüme düşme, elbise yeni!"],
+    ["D: Bu golü bana armağan etti!", "B: Bana göz kırptı, sana değil!"]
   ],
   "doksan": [
-    "Örümcek ağını aldı, bayram temizliği yaptı!",
-    "Çatala astı! Palto mu bu, top mu?",
-    "Tam doksan! Örümcek ev sahibini mahkemeye veriyor!",
-    "Doksandan girdi! Kuş yuvasını bozdun be vicdansız!",
-    "Şapka çıkarın, şapka! Şapkası olmayan satın alsın!",
-    "Isparta halısını doksana serdi! İlmek ilmek!",
-    "Kalecinin gururunu da doksana astık!",
-    "İsmi ne bu çocuğun maşallah!"
+    ["B: Örümcek ağını aldı, bayram temizliği yaptı!", "S: Örümcek komşundu Hamdi!", "B: Kirayı ödemiyordu zaten!"],
+    "S: Çatala astı! Palto mu bu, top mu?",
+    ["S: Tam doksan! Örümcek ev sahibini mahkemeye veriyor!", "B: Şahit benim! Her şeyi gördüm!"],
+    "S: Doksandan girdi! Kuş yuvasını bozdun be vicdansız!",
+    "D: Şapka çıkarın, şapka! Şapkası olmayan satın alsın!",
+    "S: Isparta halısını doksana serdi! İlmek ilmek!",
+    "S: Kalecinin gururunu da doksana astık!",
+    ["B: İsmi ne bu çocuğun maşallah!", "D: Yaz kızım, damat adayı!"]
   ],
   "alt": [
-    "Barajın altından! Bodrum katından giriş yaptı!",
-    "Kapının altından fatura atar gibi attı!",
-    "Baraj zıpladı, top alttan geçti! Metro mübarek!",
-    "Alttan geçti! Derinkuyu yeraltı şehrinden yol bulmuş!",
-    "Ferhat, yatağın altında biri var!"
+    ["B: Barajın altından! Bodrum katından giriş yaptı!", "S: Senin eve uğramış Hamdi!"],
+    "B: Kapının altından fatura atar gibi attı!",
+    "S: Baraj zıpladı, top alttan geçti! Metro mübarek!",
+    "S: Alttan geçti! Derinkuyu yeraltı şehrinden yol bulmuş!",
+    ["B: Ferhat, yatağın altında biri var!", "D: Ay o benim kuaförüm!"]
   ],
   "direk_gol": [
-    "Direğe çarptı girdi! Önce kapıyı çaldı, sonra buyurdu!",
-    "Direk dedi ki, buyur geç kardeşim!",
-    "Çorum leblebisi gibi direkten sekti, girdi!"
+    ["S: Direğe çarptı girdi! Önce kapıyı çaldı, sonra buyurdu!", "B: Biz hiç çalmayız, direkt gireriz!"],
+    "S: Direk dedi ki, buyur geç kardeşim!",
+    "S: Çorum leblebisi gibi direkten sekti, girdi!"
   ],
   "sert": [
-    "Ne vurdun be! Topun sahibi şikâyetçi olacak!",
-    "Radardan ceza gelecek! Hem de tebligatla!",
-    "Öyle bir vurdu ki topun ömrü kısaldı!",
-    "Adana'nın acılısı gibi vurdu! Kaleden duman çıktı!",
-    "Divalar ehliyet göstermez salak şey!"
+    "B: Ne vurdun be! Topun sahibi şikâyetçi olacak!",
+    ["S: Radardan ceza gelecek! Hem de tebligatla!", "B: Adresim yok, süpürgelik arkası yazın!"],
+    "S: Öyle bir vurdu ki topun ömrü kısaldı!",
+    "B: Adana'nın acılısı gibi vurdu! Kaleden duman çıktı!",
+    ["D: Divalar ehliyet göstermez salak şey!", "S: Radara girdin hanımefendi!"]
   ],
   "hedef": [
-    "Tam isabet! Lunaparkta büyük ayıyı kaptı!",
-    "On ikiden vurdu! Göz doktoruna gerek yok!"
+    ["S: Tam isabet! Lunaparkta büyük ayıyı kaptı!", "D: Ayıyı bana verin, arabada otursun!"],
+    "S: On ikiden vurdu! Göz doktoruna gerek yok!"
   ],
   "seri": [
-    "Bir daha attı! Kaleci istifa dilekçesini yazıyor!",
-    "Yine attı! Bu maçın faturası kalecinin adına!",
-    "Durdurun bunu! Yangın var, itfaiye nerede?",
-    "Peş peşe atıyor! Fırından ekmek çıkar gibi!",
-    "Aydın inciri gibi golleri ipe diziyor!",
-    "Tamam kardeş, bişey demedik."
+    ["S: Bir daha attı! Kaleci istifa dilekçesini yazıyor!", "B: Kalemi bana bıraksın, kemireceğim!"],
+    "S: Yine attı! Bu maçın faturası kalecinin adına!",
+    "B: Durdurun bunu! Yangın var, itfaiye nerede?",
+    "S: Peş peşe atıyor! Fırından ekmek çıkar gibi!",
+    "S: Aydın inciri gibi golleri ipe diziyor!",
+    ["B: Tamam kardeş, bişey demedik.", "D: Dedin Hamdi, hepsini duydum!"]
   ],
   "can": [
-    "Bir can geldi! Bakkaldan para üstü gibi!",
-    "Promosyon olanı yedim ama seninkine dokanmadım!"
+    ["S: Bir can geldi! Bakkaldan para üstü gibi!", "B: Sakız mı verdi, can mı?"],
+    "B: Promosyon olanı yedim ama seninkine dokanmadım!"
   ],
   "kurtardi": [
-    "Kaleci aldı! Topu kucağına verdin, bari bezini de değiştirsin!",
-    "Kaleci uçtu! Biletini bile kesmediler!",
-    "Kurtardı! Adam kaleci değil, ahtapot!",
-    "Kaleciye pas attı! Aynı takımdalar mı acaba?",
-    "Kurtardı! Kendi evinin kapısını böyle korumaz!",
-    "Kaleci topa Adana dürümü gibi sarıldı, bırakmıyor!",
-    "Kaleci topu Amasya elması gibi daldan topladı!",
-    "Burası kale, babanın çiftliği değil!",
-    "Hadi başka kapıya!",
-    "O şutla anca sinek öldürürsün!",
-    "Boşuna artistlik yapma!",
-    "Gol hayalini de kurtardık!",
-    "Ağlayarak tekrar deneyebilirsin!",
-    "Yetersiz bakiye, işlem reddedildi!",
-    "Komşuluk ölmüş!"
+    ["S: Kaleci aldı! Topu kucağına verdin, bari bezini de değiştirsin!", "D: Ay ben yapamam, tırnaklarım yeni!"],
+    "S: Kaleci uçtu! Biletini bile kesmediler!",
+    ["S: Kurtardı! Adam kaleci değil, ahtapot!", "B: Sekiz kolu varmış, bende altı var!"],
+    ["S: Kaleciye pas attı! Aynı takımdalar mı acaba?", "B: Akrabadır akraba, düğünde gördüm!"],
+    "S: Kurtardı! Kendi evinin kapısını böyle korumaz!",
+    "S: Kaleci topa Adana dürümü gibi sarıldı, bırakmıyor!",
+    "S: Kaleci topu Amasya elması gibi daldan topladı!",
+    "S: Burası kale, babanın çiftliği değil!",
+    "B: Hadi başka kapıya!",
+    "S: O şutla anca sinek öldürürsün!",
+    "D: Boşuna artistlik yapma!",
+    "S: Gol hayalini de kurtardık!",
+    "D: Ağlayarak tekrar deneyebilirsin!",
+    ["S: Yetersiz bakiye, işlem reddedildi!", "D: Benim kart hep böyle yapıyor!"],
+    ["B: Komşuluk ölmüş!", "S: Kaleci sana gol mü verecekti Hamdi?"],
+    ["B: Kaleci beni ezecek sandım!", "S: Topu tuttu Hamdi, çık çantadan!"]
   ],
   "yavas": [
-    "Bu şutla mı? Kaleci araya bir çay sıkıştırdı!",
-    "Top kaleye yürüyerek gitti, yolda simit aldı!",
-    "Erzurum'un cağ kebabı bile bundan hızlı döner!"
+    ["D: Bu şutla mı? Kaleci araya bir çay sıkıştırdı!", "B: Yanında bisküvi var mıydı?"],
+    "S: Top kaleye yürüyerek gitti, yolda simit aldı!",
+    "S: Erzurum'un cağ kebabı bile bundan hızlı döner!"
   ],
   "barajda": [
-    "Baraja çarptı! Keban Barajı izin vermiyor!",
-    "Baraj geçit vermedi! Köprü parasını mı ödemedin?",
-    "Baraja vurdu! Adamın suçu neydi be?",
-    "Barajda kaldı! Elektrik üretiyoruz sayın seyirciler!",
-    "Baraj tuttu! Kapaklar kapalı, su yok!",
-    "Barajdakinin kulağı çınlıyor, hem de harbiden!",
-    "Baraja takıldı! Bolu Dağı gibi, geçit vermiyor!",
-    "Duktur yok mu duktur, adam ölüyor!",
-    "Duktur duktur lülülülü, duktur gözleri lülülülü!"
+    ["S: Baraja çarptı! Keban Barajı izin vermiyor!", "B: Elektrik gitti! Tam yemek yiyordum!"],
+    "S: Baraj geçit vermedi! Köprü parasını mı ödemedin?",
+    "S: Baraja vurdu! Adamın suçu neydi be?",
+    "S: Barajda kaldı! Elektrik üretiyoruz sayın seyirciler!",
+    "S: Baraj tuttu! Kapaklar kapalı, su yok!",
+    ["S: Barajdakinin kulağı çınlıyor, hem de harbiden!", "D: Alo? Bana mı çalıyor?"],
+    "S: Baraja takıldı! Bolu Dağı gibi, geçit vermiyor!",
+    ["B: Duktur yok mu duktur, adam ölüyor!", "S: Baraja top geldi Hamdi, sakin ol!"],
+    "B: Duktur duktur lülülülü, duktur gözleri lülülülü!"
   ],
   "ustten": [
-    "Astronotu vurdu! Uzay istasyonu şikâyetçi!",
-    "Top stattan çıktı! Otoparkta bir araba alarm veriyor!",
-    "Havaya dikti! Top inene kadar mevsim değişir!",
-    "Tribüne gönderdi! Amcanın biri topu eve götürüyor!",
-    "Üstten gitti! Karga sürüsü yön değiştirdi!",
-    "Top Kapadokya'da balonlara karıştı, el sallıyor!",
-    "Nerede lan ooo?"
+    ["S: Astronotu vurdu! Uzay istasyonu şikâyetçi!", "B: Bizim dayıoğlu orada, iyi mi acaba?"],
+    "S: Top stattan çıktı! Otoparkta bir araba alarm veriyor!",
+    "S: Havaya dikti! Top inene kadar mevsim değişir!",
+    ["S: Tribüne gönderdi! Amcanın biri topu eve götürüyor!", "B: Beni de götürsün, mutfağı varsa!"],
+    "S: Üstten gitti! Karga sürüsü yön değiştirdi!",
+    "S: Top Kapadokya'da balonlara karıştı, el sallıyor!",
+    ["B: Nerede lan ooo?", "S: Top otoparkta Hamdi, otoparkta!"]
   ],
   "yandan": [
-    "Auta gitti! Kale orada değil, öbür tarafta!",
-    "Dışarı! Korner direği kendini zor kurtardı!",
-    "Yandan gitti! Navigasyon rotayı yeniden hesaplıyor!",
-    "Dışarı! Kaleci zahmet edip bakmadı bile!",
-    "Kale Konya Ovası kadar geniş, sen yine dışarı attın!",
-    "Top Van kahvaltısına gitti! İki saatten önce dönmez!",
-    "Ondan koyma cano!"
+    "S: Auta gitti! Kale orada değil, öbür tarafta!",
+    "S: Dışarı! Korner direği kendini zor kurtardı!",
+    "S: Yandan gitti! Navigasyon rotayı yeniden hesaplıyor!",
+    ["D: Dışarı! Kaleci zahmet edip bakmadı bile!", "B: Ben baktım, keşke bakmasaydım!"],
+    "S: Kale Konya Ovası kadar geniş, sen yine dışarı attın!",
+    "S: Top Van kahvaltısına gitti! İki saatten önce dönmez!",
+    ["B: Ondan koyma cano!", "D: Koy canım koy, ben yerim!"]
   ],
   "kacti": [
-    "Bunu Ezel'in kör annesi Meliha bile atardı be oğlum!",
-    "Bu da kaçar mı? Meliha Teyze gözü kapalı atardı!",
-    "Babaannem atardı bunu! Hem de terlikle!",
-    "Yapma be, yapma! Televizyonu yeni almıştık!",
-    "Vay anasını, bu da kaçtı sayın seyirciler!",
-    "Ramiz Dayı bile buna söyleyecek söz bulamaz!",
-    "Bunu kaçıran, anahtarı da evde unutur!",
-    "Sen en iyisi masa tenisine yazıl!",
-    "Kırşehir Kaman'ın cevizinden hiç yemedin mi? Zekâyı artırır!",
-    "Nee diyoğğn oğluumm!"
+    "S: Bunu Ezel'in kör annesi Meliha bile atardı be oğlum!",
+    ["S: Bu da kaçar mı? Meliha Teyze gözü kapalı atardı!", "B: Meliha Teyze terlikle beni de vurdu!"],
+    ["B: Babaannem atardı bunu! Hem de terlikle!", "S: Sen terliği iyi bilirsin Hamdi!"],
+    "B: Yapma be, yapma! Televizyonu yeni almıştık!",
+    "S: Vay anasını, bu da kaçtı sayın seyirciler!",
+    "S: Ramiz Dayı bile buna söyleyecek söz bulamaz!",
+    ["S: Bunu kaçıran, anahtarı da evde unutur!", "B: Kapıya gerek yok, altından geçsin!"],
+    "S: Sen en iyisi masa tenisine yazıl!",
+    "S: Kırşehir Kaman'ın cevizinden hiç yemedin mi? Zekâyı artırır!",
+    ["B: Nee diyoğğn oğluumm!", "S: Kaçtı diyorum Hamdi, kaçtı!"],
+    ["B: Ben atsam gol olurdu!", "S: Senin top hakkın yok Hamdi!", "B: Ayak var altı tane!"]
   ],
   "rezil": [
-    "Ayağını seveyim, o nasıl şut?",
-    "Beyninle ayağın küs mü?",
-    "Sen futbolu bırak, halı yıka!",
-    "Kaleyi vursan zaten mucizeydi!",
-    "Futbola hakaretten tutuklayın şunu!",
-    "Bu yeteneksizlik doğuştan mı?",
-    "Top senden kurtulduğuna sevindi!",
-    "Senin ayağını kim güncelleyecek?",
-    "Ayağını kiraya ver, boş durmasın!",
-    "Bu şutu gören futbol topu istifa etti!",
-    "Yürü git, kumda oyna!",
-    "Kazmanın bile senden iyi vuruşu var!"
+    "B: Ayağını seveyim, o nasıl şut?",
+    "D: Beyninle ayağın küs mü?",
+    "D: Sen futbolu bırak, halı yıka!",
+    ["S: Kaleyi vursan zaten mucizeydi!", "B: Mucize dedi! Lülülülü!"],
+    ["S: Futbola hakaretten tutuklayın şunu!", "B: Ben bir şey görmedim memur bey!"],
+    "S: Bu yeteneksizlik doğuştan mı?",
+    "D: Top senden kurtulduğuna sevindi!",
+    "D: Senin ayağını kim güncelleyecek?",
+    ["S: Ayağını kiraya ver, boş durmasın!", "B: Bende altı tane var, toptan veririm!"],
+    "S: Bu şutu gören futbol topu istifa etti!",
+    "B: Yürü git, kumda oyna!",
+    ["S: Kazmanın bile senden iyi vuruşu var!", "D: Ay çok ayıp! Devam et!"],
+    ["D: Ay gözlerim! Bu şutu görmeyecektim!", "B: Benim gözler zaten yanda!"]
   ],
   "kil_payi": [
-    "Kıl payı! Berber bile bu kadar ince almaz!",
-    "Az daha giriyordu! Ama az dahaya puan yok!",
-    "Direği yalayıp geçti! Tadı nasılmış bakalım?",
-    "Kıl payı! Kayseri mantısı kadar küçük farkla kaçtı!"
+    ["S: Kıl payı! Berber bile bu kadar ince almaz!", "D: Berberin numarası var mı?"],
+    "S: Az daha giriyordu! Ama az dahaya puan yok!",
+    "S: Direği yalayıp geçti! Tadı nasılmış bakalım?",
+    "S: Kıl payı! Kayseri mantısı kadar küçük farkla kaçtı!"
   ],
   "direk": [
-    "Direk! Kalecinin en iyi arkadaşı!",
-    "Direkten döndü! Direk bu akşam maçın adamı!",
-    "Direğe vurdu! Direk de ekmek parası peşinde!"
+    "S: Direk! Kalecinin en iyi arkadaşı!",
+    ["S: Direkten döndü! Direk bu akşam maçın adamı!", "D: Röportajı ben yaparım, uzun boylu!"],
+    ["S: Direğe vurdu! Direk de ekmek parası peşinde!", "B: Ekmek mi dedin?"]
   ],
   "kisa": [
-    "Top kaleye varamadı, yolda mola verdi!",
-    "Topun benzini bitti sayın seyirciler!",
-    "Topu Diyarbakır karpuzu sandı, kaldıramadı!",
-    "Ayyyh ayağam kırıldı!"
+    ["S: Top kaleye varamadı, yolda mola verdi!", "B: Mola yerinde tost iyidir!"],
+    "B: Topun benzini bitti sayın seyirciler!",
+    "S: Topu Diyarbakır karpuzu sandı, kaldıramadı!",
+    ["D: Ayyyh ayağam kırıldı!", "B: Duktur! Divanın topuğu gitti!"]
   ],
   "bozuldu": [
-    "Seri bitti! Büyü bozuldu, araba kabak oldu!",
-    "Nazar değdi! Kim maşallah demedi?"
+    ["S: Seri bitti! Büyü bozuldu, araba kabak oldu!", "B: Kabağı yedim, kusura bakmayın!"],
+    "D: Nazar değdi! Kim maşallah demedi?"
   ],
   "yine_kacti": [
-    "Yine kaçtı! Kaleci uyuyakalacak, yazık!",
-    "Bir daha kaçtı! Kramponları ters mi giydin?",
-    "Yine olmadı! Kaleyi biraz büyütelim mi?",
-    "Yine kaçtı! Git biraz Kaman cevizi ye, zekâya iyi gelir!",
-    "Yine olmadı! Bir tepsi Hatay künefesi yesek düzelir mi?",
-    "Vallah ben de kâbus görmüşem!"
+    "S: Yine kaçtı! Kaleci uyuyakalacak, yazık!",
+    "D: Bir daha kaçtı! Kramponları ters mi giydin?",
+    ["S: Yine olmadı! Kaleyi biraz büyütelim mi?", "B: Yıkın duvarı, bana da yer açılır!"],
+    "S: Yine kaçtı! Git biraz Kaman cevizi ye, zekâya iyi gelir!",
+    "S: Yine olmadı! Bir tepsi Hatay künefesi yesek düzelir mi?",
+    ["B: Vallah ben de kâbus görmüşem!", "S: Kâbus değil Hamdi, canlı yayın!"]
   ],
   "bitti": [
-    "Maç bitti! Kramponlar duvara, ayaklar leğene!",
-    "Olsun çocuklar, önümüzdeki maçlara bakacağız!",
-    "Maç bitti! Meliha Teyze soyunma odasında ısınıyor!",
-    "Maç bitti! Urfa'da çiğ köfte yoğruluyor, herkes davetli!"
+    ["S: Maç bitti! Kramponlar duvara, ayaklar leğene!", "B: Işığı açık bırakmayın, ayıp oluyor!"],
+    ["S: Olsun çocuklar, önümüzdeki maçlara bakacağız!", "B: Ben önümdeki kırıntıya bakıyorum!"],
+    "S: Maç bitti! Meliha Teyze soyunma odasında ısınıyor!",
+    ["S: Maç bitti! Urfa'da çiğ köfte yoğruluyor, herkes davetli!", "D: Ben arabada yerim, adım çıkmasın!"],
+    ["S: Hamdi, son sözün?", "B: Artan çekirdek var mı?"]
   ],
   "rekor": [
-    "Rekor kırdı! Muhtarlıktan plaket geliyor!",
-    "Yeni rekor! Ağrı Dağı'nın tepesine bayrağı dikti!"
+    ["S: Rekor kırdı! Muhtarlıktan plaket geliyor!", "D: Plaketi ben vereyim, saçım hazır!"],
+    ["S: Yeni rekor! Ağrı Dağı'nın tepesine bayrağı dikti!", "B: Lülülülü! Tarihe geçtik kardeş!"]
   ],
   "guller": [
-    "Kırşehir'in gülleri oyununu oynuyorlar, düğün yerine döndü!"
+    ["S: Kırşehir'in gülleri oyununu oynuyorlar, düğün yerine döndü!", "D: Gül mü? Bana mı almışlar?"]
   ],
   "kolbasti": [
-    "Kolbastı başladı! Trabzon ayakta, hamsiler bile oynuyor!"
+    ["S: Kolbastı başladı! Trabzon ayakta, hamsiler bile oynuyor!", "B: Altı ayakla kolbastı bir başka!"]
   ],
   "topal": [
-    "Topal oyun havası çalıyor! Kaşığını kapan meydana gelsin!"
+    ["S: Topal oyun havası çalıyor! Kaşığını kapan meydana gelsin!", "B: Kaşık kaptım! Pilav nerede?"]
   ],
   "halay": [
-    "Bunlar halay çekiyorlar! Halayın başı sahada, sonu otoparkta!",
-    "Halay çekiyorlar! Hakem bile serçe parmağını uzattı!",
-    "Halay çekiyorlar! Kaleci küstü ama ayağı tempo tutuyor!"
+    ["S: Bunlar halay çekiyorlar! Halayın başı sahada, sonu otoparkta!", "D: Beni ortaya alın, elbisem parlasın!"],
+    ["S: Halay çekiyorlar! Hakem bile serçe parmağını uzattı!", "B: Mendil bende! Başa ben geçerim!"],
+    "S: Halay çekiyorlar! Kaleci küstü ama ayağı tempo tutuyor!"
   ]
 }

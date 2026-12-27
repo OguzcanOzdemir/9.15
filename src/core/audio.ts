@@ -7,6 +7,8 @@ type Clip = [number, number, number];
 const BOOTH = 1.1;
 /** Sesi bu kadar geciken sözden vazgeçilir, ms */
 const LATE = 2500;
+/** Kabinde sözü alan, öncekinin son hecesine bu kadar biner, s */
+const BUTT_IN = 0.14;
 /** Bu kadar yoklamada sessiz bulunan motor bozuktur */
 const DEAD = 3;
 
@@ -14,7 +16,7 @@ const DEAD = 3;
 export type Voice = number | 'yolda' | 'bitti' | 'kapali';
 
 interface Line {
-  texts: string[];
+  texts: readonly string[];
   muted: boolean;
   /** Sözün istendiği ve çalmaya başladığı an, ms */
   asked: number;
@@ -222,7 +224,7 @@ export class Sound {
   }
 
   /** Sözleri art arda söyler, öncekini keser. Dönen süreler ses kapalıyken altyazıyı yürütür. */
-  speak(texts: string[]): number[] {
+  speak(texts: readonly string[]): number[] {
     this.hush();
     this.line = { texts, muted: this.muted, asked: performance.now(), busy: false, marks: null, end: 0, since: 0 };
     this.begin(this.line);
@@ -242,7 +244,8 @@ export class Sound {
       if (turn !== this.turn) return;
       let at = c.currentTime + 0.01;
       line.since = performance.now();
-      line.marks = bufs.map((b) => {
+      line.marks = bufs.map((b, i) => {
+        if (i && line.texts[i]![0] !== line.texts[i - 1]![0]) at -= BUTT_IN;
         const s = c.createBufferSource();
         s.buffer = b;
         s.connect(this.booth);

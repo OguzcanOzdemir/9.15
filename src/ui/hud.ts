@@ -1,6 +1,7 @@
 import { LIVES, type Game, type Phase, type ShotResult } from '../core/game';
 import { unlocksAt } from '../core/locker';
 import { levelOf, missionOf, type MissionSpec } from '../core/progress';
+import { CAST, type Who } from '../core/spiker';
 import { FIRE, kmh, multFor } from '../core/scoring';
 import type { Saved } from '../core/storage';
 import { shotsIn } from '../core/rules';
@@ -51,12 +52,16 @@ export class Hud {
     for (const b of all('[data-spiker]')) b.textContent = on ? 'Spikeri sustur' : 'Spikeri aç';
   }
 
-  /** Spikerin o an söylediği söz */
+  /** Kabinde o an söylenen söz; başındaki harf konuşanı söyler */
   subtitle(text: string | null): void {
     const p = $('booth');
     p.hidden = !text;
     if (!text) return;
-    p.textContent = text;
+    const who = text[0] as Who;
+    const name = document.createElement('b');
+    name.textContent = CAST[who];
+    p.dataset.who = who;
+    p.replaceChildren(name, text.slice(3));
     p.getAnimations().forEach((a) => (a.currentTime = 0));
   }
 

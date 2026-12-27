@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { Game, ShotResult } from '../src/core/game';
 import type { Voice } from '../src/core/audio';
 import type { BonusId } from '../src/core/scoring';
-import { Bag, LINES, resultCue, setupCue, Spiker, type Cue } from '../src/core/spiker';
+import { Bag, CAST, LINES, resultCue, setupCue, Spiker, type Cue } from '../src/core/spiker';
 import { makeSetup, type Setup } from '../src/physics/setup';
 import type { Outcome } from '../src/physics/simulate';
 
@@ -57,12 +57,23 @@ describe('spikerin sözleri', () => {
 
   it('hepsi söylenmeden hiçbir söz yinelenmez', () => {
     const bag = new Bag();
-    let last = '';
+    let last: readonly string[] = [];
     for (let round = 0; round < 5; round++) {
       const heard = LINES.gol.map(() => bag.draw('gol'));
       expect(new Set(heard).size).toBe(LINES.gol.length);
       expect(heard[0]).not.toBe(last);
       last = heard.at(-1)!;
+    }
+  });
+
+  it('her cümlenin sahibi bellidir, kimse kendi lafına cevap vermez', () => {
+    for (const talk of Object.values(LINES).flat()) {
+      expect(talk.length).toBeLessThanOrEqual(3);
+      talk.forEach((t, i) => {
+        expect(t).toMatch(/^[SBD]: \S/);
+        expect(CAST).toHaveProperty(t[0]!);
+        expect(t[0]).not.toBe(talk[i - 1]?.[0]);
+      });
     }
   });
 
@@ -72,7 +83,7 @@ describe('spikerin sözleri', () => {
     const b = readFileSync(file);
     const n = b.readUInt32LE(0);
     const clips = JSON.parse(b.subarray(4, 4 + n).toString()) as Record<string, [number, number, number]>;
-    expect(Object.keys(clips).sort()).toEqual(Object.values(LINES).flat().sort());
+    expect(Object.keys(clips).sort()).toEqual(Object.values(LINES).flat(2).sort());
     for (const [from, size, sec] of Object.values(clips)) {
       expect(4 + n + from + size).toBeLessThanOrEqual(b.length);
       expect(sec).toBeGreaterThan(0.5);
@@ -83,7 +94,7 @@ describe('spikerin sözleri', () => {
 
 describe('spikerin sırası', () => {
   const make = (on = true, luck = 0.5) => {
-    const said: string[][] = [];
+    const said: (readonly string[])[] = [];
     const seen: (string | null)[] = [];
     const s = new Spiker({ speak: (t) => (said.push(t), t.map(() => 2)), hush: () => {}, voice: () => voice.now }, (t) => seen.push(t), on, () => luck);
     /** Ses kapalıyken altyazı süresiyle yürür */
@@ -97,10 +108,17 @@ describe('spikerin sırası', () => {
   it('güzel golde önce bağırır, sonra şakasını yapar, altyazı ikisini izler', () => {
     const { s, said, seen, run } = make();
     s.result(shot('goal', { top: true }), game({ streak: 1 }), false);
-    expect(LINES.nida).toContain(said[0]![0]);
-    expect(LINES.doksan).toContain(said[0]![1]);
-    run(4.1);
-    expect(seen).toEqual([said[0]![0], said[0]![1], null]);
+    expect(LINES.nida).toContainEqual([said[0]![0]]);
+    expect(LINES.doksan).toContainEqual(said[0]!.slice(1));
+    run(2 * said[0]!.length + 0.1);
+    expect(seen).toEqual([...said[0]!, null]);
+  });
+
+  it('süreye karşı oyunda sohbet ilk sözde kesilir', () => {
+    const { s, said } = make(true, 0.4);
+    for (let i = 0; i < 40; i++) s.result(shot('wall'), game({ mode: 'sure' }), false);
+    for (const t of said) expect(t.length).toBe(1);
+    expect(said.length).toBe(40);
   });
 
   it('her gole konuşmaz: sıradanın üçte birine, hedefin yarısına, güzel golün hepsine', () => {
@@ -118,7 +136,7 @@ describe('spikerin sırası', () => {
     const { s, said } = make();
     for (let i = 0; i < 6; i++) s.result(shot('goal'), game(), false, dance);
     expect(said.length).toBe(6);
-    for (const t of said) expect(LINES[dance]).toContain(t[1]);
+    for (const t of said) expect(LINES[dance]).toContainEqual(t.slice(1));
   });
 
   it('kaçana çoğu zaman takılır, her seferinde değil', () => {
@@ -154,7 +172,7 @@ describe('spikerin sırası', () => {
     expect(said.length).toBe(1);
     expect(seen.at(-1)).toBe(null);
     run(0.3);
-    expect(LINES.bitti).toContain(said[1]![0]);
+    expect(LINES.bitti).toContainEqual(said[1]);
   });
 
   it('altyazı sesi izler: ses gelmezse yazı da çıkmaz, yarıda kesilirse kalkar', () => {
@@ -183,7 +201,7 @@ describe('spikerin sırası', () => {
     run(10);
     expect(said.length).toBe(0);
     run(6.2, true);
-    expect(LINES.bekle).toContain(said[0]![0]);
+    expect(LINES.bekle).toContainEqual(said[0]);
   });
 
   it('susturulunca ne ses ne yazı çıkar', () => {

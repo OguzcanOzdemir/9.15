@@ -1,11 +1,18 @@
 import type { Dance } from '../actors/party';
 import type { Game, ShotResult } from './game';
 import type { Voice } from './audio';
-import LINES from './lines.json';
+import RAW from './lines.json';
 import { nearMiss } from './scoring';
 
-export type Cue = keyof typeof LINES;
-export { LINES };
+export type Cue = keyof typeof RAW;
+
+/** Kabindekiler: maçı ciddiye alan spiker, hamam böceği Hamdi ve Diva */
+export const CAST = { S: 'Spiker', B: 'Hamdi', D: 'Diva' } as const;
+export type Who = keyof typeof CAST;
+
+/** Bir sohbet: sırayla söylenen, başında konuşanın harfi olan cümleler. Dosyada tek cümlelikler düz yazılır. */
+export type Talk = readonly string[];
+export const LINES = Object.fromEntries(Object.entries(RAW).map(([cue, talks]) => [cue, talks.map((t) => (typeof t === 'string' ? [t] : t))])) as unknown as Record<Cue, readonly Talk[]>;
 
 /** Oyuncu bu kadar oyalanınca spiker söylenir, s */
 const IDLE = 6;
@@ -82,11 +89,11 @@ export function resultCue(r: ShotResult, g: Pick<Game, 'streak' | 'results'>, re
 
 /** Her durumun sözleri karışık gelir, hepsi söylenmeden hiçbiri yinelenmez. */
 export class Bag {
-  private left = new Map<Cue, string[]>();
-  private last = new Map<Cue, string>();
+  private left = new Map<Cue, Talk[]>();
+  private last = new Map<Cue, Talk>();
   constructor(private readonly rnd: Rnd = Math.random) {}
 
-  draw(cue: Cue): string {
+  draw(cue: Cue): Talk {
     let left = this.left.get(cue);
     if (!left?.length) {
       left = [...LINES[cue]];
@@ -94,21 +101,21 @@ export class Bag {
     }
     // Torba yeni dolduysa az önce söylenen söz hemen geri gelmez
     const fresh = left.length > 1 ? left.filter((x) => x !== this.last.get(cue)) : left;
-    const text = one(fresh, this.rnd);
-    left.splice(left.indexOf(text), 1);
-    this.last.set(cue, text);
-    return text;
+    const talk = one(fresh, this.rnd);
+    left.splice(left.indexOf(talk), 1);
+    this.last.set(cue, talk);
+    return talk;
   }
 }
 
 export interface Mouth {
   /** Sözleri art arda söyler, öncekini keser. Dönen: her sözün süresi, s */
-  speak(texts: string[]): number[];
+  speak(texts: readonly string[]): number[];
   voice(): Voice;
   hush(): void;
 }
 
-/** Maçı anlatan alaycı spiker. Oyunu hiç bekletmez: yeni sonuç eski sözü keser. */
+/** Maçı anlatıp aralarında atışan alaycı kadro. Oyunu hiç bekletmez: yeni sonuç eski sözü keser. */
 export class Spiker {
   private bag = new Bag();
   private queue: { text: string; time: number }[] = [];
@@ -138,19 +145,25 @@ export class Spiker {
     if (!this.on) return;
     if (dance) {
       this.quiet = 0;
-      return this.say([this.bag.draw('nida'), this.bag.draw(dance)]);
+      return this.say([...this.bag.draw('nida'), ...this.bag.draw(dance)]);
     }
     const cue = resultCue(r, g, record);
-    if (r.flight.outcome !== 'goal') return this.rnd() < TEASE ? this.say([this.bag.draw(cue)]) : this.stop();
+    if (r.flight.outcome !== 'goal') return this.rnd() < TEASE ? this.say(this.reply(g, cue)) : this.stop();
     // Her gole konuşmaz: güzel golü kaçırmaz, sıradanlarda arada bir söze girer
     if (!GREAT.includes(cue) && this.quiet < (cue === 'hedef' ? 1 : QUIET - 1)) {
       this.quiet++;
       return this.stop();
     }
     this.quiet = 0;
-    // Süreye karşı oyunda sonraki atış hemen gelir, nida ile şaka birlikte sığmaz
-    if (g.mode === 'sure') return this.say([this.bag.draw(this.rnd() < 0.35 ? 'nida' : cue)]);
-    this.say([this.bag.draw('nida'), this.bag.draw(cue)]);
+    // Süreye karşı oyunda nida ile şaka birlikte sığmaz
+    if (g.mode === 'sure') return this.say(this.reply(g, this.rnd() < 0.35 ? 'nida' : cue));
+    this.say([...this.bag.draw('nida'), ...this.bag.draw(cue)]);
+  }
+
+  /** Süreye karşı oyunda sonraki atış hemen gelir, sohbetin yalnızca ilk sözü sığar. */
+  private reply(g: Game, cue: Cue): Talk {
+    const talk = this.bag.draw(cue);
+    return g.mode === 'sure' ? talk.slice(0, 1) : talk;
   }
 
   /** Son sözün bitmesini bekler, sonra kapanışı yapar. */
@@ -176,17 +189,17 @@ export class Spiker {
       if (n.until < 0) this.next = null;
       else if (n.at <= 0 && !this.talking) {
         this.next = null;
-        this.say([this.bag.draw(n.cue)]);
+        this.say(this.bag.draw(n.cue));
       }
     }
     this.idle = waiting && !this.talking ? this.idle + dt : 0;
     if (this.idle > IDLE * (1 + this.nags)) {
       this.nags++;
-      this.say([this.bag.draw('bekle')]);
+      this.say(this.bag.draw('bekle'));
     }
   }
 
-  private say(texts: string[]): void {
+  private say(texts: Talk): void {
     if (!this.on) return;
     const times = this.mouth.speak(texts);
     this.queue = texts.map((text, i) => ({ text, time: times[i]! }));
