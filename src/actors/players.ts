@@ -9,7 +9,7 @@ import { sampleKeeper, type Flight } from '../physics/simulate';
 import { clamp, lerp, smooth, sub, type Vec3 } from '../physics/vec';
 import type { Character } from './character';
 import { dodge, fadeIn, RUN_SPEED, spotAt, type Spot } from './field';
-import { arms, gait, lift, put, travel, type Mood } from './moves';
+import { arms, gait, lift, put, settle, travel, type Mood } from './moves';
 import { ACTS, gatherAt, matePose, partyPose, partyRun, type Party } from './party';
 import { Rig } from './rig';
 
@@ -364,7 +364,8 @@ export class FieldMan {
     }
     rig.root.x *= 0.25;
     rig.root.z *= 0.25;
-    if (w > 0.5 && mood !== 'bas' && mood !== 'bel') rig.root.y += 0.12 * Math.abs(Math.sin(clock * 7 + i)) * (1 - moving) * (w - 0.5) * 2;
+    const hop = w > 0.5 && mood !== 'bas' && mood !== 'bel' ? (1 - moving) * (w - 0.5) * 2 : 0;
+    settle(rig, 0.12 * Math.abs(Math.sin(clock * 7 + i)) * hop, hop);
     if (moving > 0) {
       gait(temp, p + i * 0.26, v);
       rig.blend(temp, moving);

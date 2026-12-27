@@ -1,4 +1,4 @@
-import { Quaternion, Vector3, type Bone, type Object3D } from 'three';
+import { Matrix4, Quaternion, Vector3, type Bone, type Object3D } from 'three';
 
 const BONES = [
   'hips', 'spine', 'chest', 'upperChest', 'neck', 'head',
@@ -60,9 +60,11 @@ export class Clips {
 
 const _q = new Quaternion();
 const _p = new Quaternion();
+const _p2 = new Quaternion();
 const _a = new Vector3();
 const _b = new Vector3();
 const _c = new Vector3();
+const _m = new Matrix4();
 const REF_LEG = 0.4545 + 0.4375;
 
 /**
@@ -79,6 +81,8 @@ export class Rig {
   readonly pos = BONES.map(() => new Vector3());
   readonly root = new Vector3();
   readonly scale: number;
+  /** Taban yere düz basarken bileğin yüksekliği */
+  readonly sole: number;
   private readonly bones: Object3D[];
 
   constructor(model: Object3D) {
@@ -91,6 +95,9 @@ export class Rig {
     this.offset = this.bones.map((b) => b.position.clone());
     const leg = this.offset[Rig.id('lowerLegL')]!.length() + this.offset[Rig.id('footL')]!.length();
     this.scale = leg / REF_LEG;
+    let sole = 0;
+    for (let i = Rig.id('footL'); i >= 0; i = this.parent[i]!) sole += this.offset[i]!.y;
+    this.sole = sole;
   }
 
   static id(name: string): number {
@@ -106,10 +113,7 @@ export class Rig {
   straighten(k: number): void {
     for (const q of this.local) q.slerp(IDENTITY, k);
     this.fk();
-    const f = Rig.id('footL');
-    let rest = 0;
-    for (let i = f; i >= 0; i = this.parent[i]!) rest += this.offset[i]!.y;
-    this.root.y += rest - Math.min(this.pos[f]!.y, this.pos[Rig.id('footR')]!.y);
+    this.root.y += this.sole - Math.min(this.pos[Rig.id('footL')]!.y, this.pos[Rig.id('footR')]!.y);
   }
 
   /** İki ayağı da zemine düz bastırır. */
@@ -117,15 +121,13 @@ export class Rig {
     this.fk();
     const feet = (['L', 'R'] as const).map((side) => {
       const f = Rig.id('foot' + side);
-      let rest = 0;
-      for (let i = f; i >= 0; i = this.parent[i]!) rest += this.offset[i]!.y;
-      return { side, f, t: Rig.id('toe' + side), rest, p: this.pos[f]!.clone() };
+      return { side, f, t: Rig.id('toe' + side), p: this.pos[f]!.clone() };
     });
-    this.root.y -= Math.max(0, ...feet.map((x) => x.p.y - x.rest));
+    this.root.y -= Math.max(0, ...feet.map((x) => x.p.y - this.sole));
     this.fk();
     for (const x of feet) {
       const fwd = new Vector3(0, 0, 1).applyQuaternion(this.world[x.f]!);
-      this.limb('leg', x.side, x.p.setY(x.rest), new Vector3(0, 0, 1));
+      this.limb('leg', x.side, x.p.setY(this.sole), new Vector3(0, 0, 1));
       this.setWorld(x.f, _q.setFromAxisAngle(_a.set(0, 1, 0), Math.atan2(fwd.x, fwd.z)));
       this.local[x.t]!.identity();
       this.fk(x.f);
@@ -196,6 +198,32 @@ export class Rig {
     const tip = A.clone().addScaledVector(d, len);
     this.aim(u, l, mid.clone().sub(A).normalize());
     this.aim(l, e, tip.sub(this.pos[l]!).normalize());
+  }
+
+  /**
+   * Bacağı hedefe uzatır ve dizi menteşe gibi büker: uyluk ile baldır, dizin baktığı düzlemde kalır.
+   * limb yalnızca kemiği hedefe çevirir; diz kalçaya göre döndüğünde bacak kendi ekseninde burkulur.
+   * pitch: ayak ucunun yere eğimi (+ aşağı), out: dizin baktığı yönden dışa açıklık. Ayağın yönü döner.
+   */
+  leg(side: 'L' | 'R', target: Vector3, pole: Vector3, pitch = 0, out = 0.08): void {
+    const [u, l, f, t] = ['upperLeg', 'lowerLeg', 'foot', 'toe'].map((n) => Rig.id(n + side)) as [number, number, number, number];
+    this.limb('leg', side, target, pole);
+    const [hip, knee, ankle] = [this.pos[u]!, this.pos[l]!, this.pos[f]!].map((p) => p.clone()) as [Vector3, Vector3, Vector3];
+    const line = ankle.clone().sub(hip).normalize();
+    const front = pole.clone().addScaledVector(line, -pole.dot(line)).normalize();
+    // Menteşenin ekseni: bacak düzleminin dikmesi
+    const axis = front.clone().cross(line).normalize();
+    for (const [bone, child, a, b] of [[u, l, hip, knee], [l, f, knee, ankle]] as const) {
+      const up = a.clone().sub(b).normalize();
+      this.setWorld(bone, _q.setFromRotationMatrix(_m.makeBasis(axis, up, _c.crossVectors(axis, up))));
+      this.fk(bone);
+      this.aim(bone, child, up.negate());
+    }
+    this.local[t]!.identity();
+    // Diz yukarı ya da yere bakarken ayağın yönü yine bacağın düzleminden gelir
+    const yaw = Math.atan2(-axis.z, axis.x) + (side === 'L' ? out : -out);
+    this.setWorld(f, _q.setFromAxisAngle(_a.set(0, 1, 0), yaw).multiply(_p2.setFromAxisAngle(_b.set(1, 0, 0), pitch)));
+    this.fk(f);
   }
 
   apply(): void {

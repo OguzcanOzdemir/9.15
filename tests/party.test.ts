@@ -1,0 +1,75 @@
+import { Bone, Group, Quaternion } from 'three';
+import { describe, expect, it } from 'vitest';
+import { settle } from '../src/actors/moves';
+import { ACTS, matePose, PARTIES, partyPose } from '../src/actors/party';
+import { Rig } from '../src/actors/rig';
+
+// Projede Node tipleri yok
+const { readFileSync } = (await import('node:fs' as string)) as { readFileSync(u: URL): Uint8Array };
+
+/** Oyuncu modelinin iskeleti; ağı ve dokusu okunmaz */
+function rig(): Rig {
+  const buf = readFileSync(new URL('../public/assets/player-c.glb', import.meta.url));
+  const { nodes } = JSON.parse(new TextDecoder().decode(buf.subarray(20, 20 + new DataView(buf.buffer, buf.byteOffset).getUint32(12, true)))) as { nodes: { name?: string; children?: number[]; translation?: [number, number, number] }[] };
+  const bones = nodes.map((n) => {
+    const b = new Bone();
+    b.name = n.name ?? '';
+    if (n.translation) b.position.set(...n.translation);
+    return b;
+  });
+  nodes.forEach((n, i) => n.children?.forEach((c) => bones[i]!.add(bones[c]!)));
+  const g = new Group();
+  g.add(...bones.filter((b) => !b.parent));
+  return new Rig(g);
+}
+
+const DEG = 180 / Math.PI;
+/** Eklemin öne arkaya bükümü ve bunun dışına sapması, derece */
+function split(q: Quaternion): [bend: number, aside: number] {
+  const n = Math.hypot(q.x, q.w) || 1;
+  const a = 2 * Math.atan2(q.x, q.w);
+  return [Math.atan2(Math.sin(a), Math.cos(a)) * DEG, 2 * Math.acos(Math.min(1, n)) * DEG];
+}
+
+function check(r: Rig, what: string): void {
+  r.fk();
+  for (const s of ['L', 'R']) {
+    const [knee, kneeAside] = split(r.local[Rig.id('lowerLeg' + s)]!);
+    const [ankle, ankleAside] = split(r.local[Rig.id('foot' + s)]!);
+    expect(kneeAside, `${what} diz yana kırık`).toBeLessThan(15);
+    expect(knee, `${what} diz tersine`).toBeGreaterThan(-4);
+    expect(ankleAside, `${what} bilek yana kırık`).toBeLessThan(28);
+    expect(ankle, `${what} ayak ucu fazla yukarıda`).toBeGreaterThan(-42);
+    expect(ankle, `${what} ayak ucu fazla aşağıda`).toBeLessThan(66);
+    expect(r.pos[Rig.id('toe' + s)]!.y, `${what} ayak çimin altında`).toBeGreaterThan(0);
+  }
+}
+
+describe('gol sevinci', () => {
+  const [a, b] = [rig(), rig()];
+
+  it.each(PARTIES)('%s: ayaklar ve dizler hiçbir karede yamulmaz', (kind) => {
+    for (let s = 0; s < 4.2; s += 1 / 30) {
+      partyPose(a, b, kind, s);
+      check(a, `golcü ${s.toFixed(2)} s`);
+      if (ACTS[kind].team === 'halka' || s < ACTS[kind].act) continue;
+      matePose(a, kind, s);
+      check(a, `arkadaş ${s.toFixed(2)} s`);
+    }
+  });
+
+  it('ayakta sevinen yere düz basar, zıplarken iki ayağı da kalkar', () => {
+    const base = () => {
+      for (const q of a.local) q.identity();
+      a.root.set(0, a.sole + 0.85, 0);
+      // Yana yatık ve içe dönük basan ayak
+      a.local[Rig.id('footL')]!.set(0.1, 0.3, 0.3, 0.9).normalize();
+    };
+    for (const up of [0, 0.03, 0.12]) {
+      base();
+      settle(a, up, 1);
+      check(a, `zıplama ${up}`);
+      for (const s of ['L', 'R']) expect(a.pos[Rig.id('foot' + s)]!.y).toBeCloseTo(a.sole + up, 1);
+    }
+  });
+});

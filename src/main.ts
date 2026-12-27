@@ -408,10 +408,13 @@ async function boot(): Promise<void> {
     world.opening(on ? s : null);
     opening = on ? s : -1;
   };
-  /** Perde kalkar, menü gelir. */
+  /** Sarı perde kalkınca tarayıcının çubuğu da geceye döner. */
+  const lift = () => document.querySelector('meta[name=theme-color]')!.setAttribute('content', '#060b18');
+  /** Menü gelir. */
   const enter = () => {
     toMenu();
     $('load').classList.add('done');
+    lift();
     if (!online.enabled) return;
     const q = new URLSearchParams(location.search);
     const [duel, code] = [q.get('d'), q.get('code')];
@@ -439,7 +442,10 @@ async function boot(): Promise<void> {
   // Giriş sayfasından dönen oyuncu açılış gösterisini az önce gördü
   if (calm || /[?&#](code|error)=/.test(location.href)) enter();
   else {
+    // Hızlı açılan telefonda logo yarım kalmasın
+    await new Promise((r) => setTimeout(r, 1250 - performance.now()));
     $('load').classList.add('show');
+    lift();
     show(0);
   }
 

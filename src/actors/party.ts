@@ -84,10 +84,8 @@ function feet(rig: Rig, wide: number, front: [number, number] = [0, 0], up: [num
   rig.fk();
   SIDES.forEach((s, i) => {
     const g = s === 'L' ? 1 : -1;
-    rig.limb('leg', s, V(g * wide, 0.085 + up[i]!, front[i]!), V(g * 0.3, 0.1, 1));
-    const foot = Rig.id('foot' + s);
-    rig.setWorld(foot, new Quaternion().setFromAxisAngle(Y, g * 0.22).multiply(q.setFromAxisAngle(X, up[i]! * 3)));
-    rig.fk(foot);
+    // Kalkan ayağın ucu hafifçe yere bakar
+    rig.leg(s, V(g * wide, rig.sole + up[i]!, front[i]!), V(g * 0.25, 0.1, 1), up[i]! * 1.5);
   });
 }
 
@@ -118,11 +116,8 @@ function archer(rig: Rig, u: number): void {
   turn(rig, 'spine', Y, -0.35);
   turn(rig, 'spine', X, -0.12 - 0.1 * loose);
   rig.fk();
-  rig.limb('leg', 'L', V(0.13, 0.085, 0.42), V(0.2, 1, 0.6));
-  rig.limb('leg', 'R', V(-0.2, 0.12, -0.4), V(-0.3, -1, 0.5));
-  rig.setWorld(Rig.id('footL'), new Quaternion());
-  rig.setWorld(Rig.id('footR'), new Quaternion().setFromAxisAngle(X, 2.7));
-  rig.fk();
+  rig.leg('L', V(0.14, rig.sole, 0.42), V(0.12, 1, 0.6));
+  rig.leg('R', V(-0.18, 0.13, -0.4), V(-0.12, -1, 0.5), 2.55, 0);
   const bow = rig.pos[Rig.id('upperArmL')]!.clone();
   const dir = V(0.05, 0.42, 0.9).normalize();
   rig.limb('arm', 'L', bow.clone().addScaledVector(dir, 0.52), V(0.3, -1, 0));
@@ -216,14 +211,14 @@ const POSE: Partial<Record<Party, (rig: Rig, u: number) => void>> = {
     // Yere oturur, takımla birlikte kürek çeker
     const pull = 0.5 - 0.5 * Math.cos(u * TAU * 0.95);
     reset(rig, 0, 0.16, 0);
-    turn(rig, 'hips', X, lerp(0.3, -0.3, pull));
-    turn(rig, 'spine', X, lerp(0.25, -0.1, pull));
+    turn(rig, 'hips', X, lerp(0, -0.35, pull));
+    turn(rig, 'spine', X, lerp(0.35, -0.05, pull));
+    turn(rig, 'chest', X, lerp(0.2, 0, pull));
     rig.fk();
     for (const s of SIDES) {
       const g = s === 'L' ? 1 : -1;
-      rig.limb('leg', s, V(g * 0.17, 0.1, 0.66), V(g * 0.35, 1, 0.2));
-      rig.setWorld(Rig.id('foot' + s), new Quaternion().setFromAxisAngle(X, -0.35));
-      rig.fk(Rig.id('foot' + s));
+      // Topuk çimde, ayak ucu yukarıda
+      rig.leg(s, V(g * 0.2, rig.sole + 0.02, lerp(0.76, 0.82, pull)), V(g * 0.3, 1, 0.2), -0.4);
       reach(rig, s, lerp(-0.08, 0.06, pull), lerp(-0.12, -0.22, pull), lerp(0.5, 0.16, pull), [1, -0.5, -0.5]);
     }
   },

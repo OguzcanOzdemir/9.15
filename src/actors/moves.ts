@@ -130,9 +130,7 @@ export function kneel(rig: Rig, back: number): void {
   rig.fk();
   for (const s of SIDES) {
     const g = sign(s);
-    rig.limb('leg', s, V(g * 0.2, 0.12, -0.26), V(g * 0.35, -0.5, 1));
-    rig.setWorld(Rig.id('foot' + s), q.setFromAxisAngle(X, 2.75).clone());
-    rig.fk(Rig.id('foot' + s));
+    rig.leg(s, V(g * 0.17, 0.13, -0.26), V(g * 0.2, -0.5, 1), 2.55, 0);
   }
 }
 
@@ -144,6 +142,23 @@ export function stand(rig: Rig, wide: number, low: number, lift = 0): void {
   rig.local[Rig.id('spine')]!.setFromAxisAngle(X, 0.25 * low);
   plant(rig, lift);
   rig.fk();
+}
+
+/** Ayakta duranın tabanlarını yere bastırır. up: zıplarken yerden yüksekliği, m; w: zıplama payı, inişte dizler yaylanır */
+export function settle(rig: Rig, up = 0, w = 0): void {
+  rig.fk();
+  const at = SIDES.map((s) => rig.pos[Rig.id('foot' + s)]!.clone());
+  const low = Math.min(at[0]!.y, at[1]!.y);
+  const hips = V(0, 0, 1).applyQuaternion(rig.world[0]!);
+  const face = Math.atan2(hips.x, hips.z);
+  rig.root.y += rig.sole - low + up - 0.05 * w * (1 - Math.min(1, up / 0.06));
+  const yaw = SIDES.map((s) => {
+    const f = V(0, 0, 1).applyQuaternion(rig.world[Rig.id('foot' + s)]!);
+    const a = Math.atan2(f.x, f.z) - face;
+    return face + clamp(Math.atan2(Math.sin(a), Math.cos(a)), -0.5, 0.5);
+  });
+  rig.fk();
+  SIDES.forEach((s, i) => rig.leg(s, at[i]!.setY(rig.sole + (at[i]!.y - low) * 0.5 + up), V(Math.sin(yaw[i]!), 0.05, Math.cos(yaw[i]!)), up * 4, 0));
 }
 
 /** Karışımda ayak çimin altına indiyse gövdeyi kaldırır. */
