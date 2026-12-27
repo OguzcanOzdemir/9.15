@@ -115,7 +115,7 @@ export class World {
     const { scene, q } = stage;
     this.pitch = makePitch(assets.texture('grass'), assets.texture('grass-normal'), q.tufts);
     this.goal = makeGoal();
-    this.stadium = makeStadium(q.puffs);
+    this.stadium = makeStadium(q.puffs, stage.renderer);
     this.ball = makeBallMesh(q.name === 'low' ? 512 : 1024);
     scene.add(this.pitch.group, this.goal.group, this.stadium.group, this.ball.mesh);
     this.kicker = new Kicker(new Character(assets, 'c', { ...HOME, number: 10 }));
@@ -149,6 +149,7 @@ export class World {
   lookAt(at: Closeup | null, spin: number): void {
     this.closeup = at && { at, spin };
     this.stage.fill(at === 'yuz');
+    this.pitch.fine(!!at);
   }
 
   /** Vuranı giydirir. full: takım arkadaşları ve karışan rakip de değişir (soyunma odasında gezerken beklenir). */
@@ -178,6 +179,21 @@ export class World {
       if (m.home) m.c.wear(m.c.sew({ ...this.home, number: n === s.number ? 20 : n }));
     });
     if (clash(this.home, RIVALS[this.rival]!.team)) this.change(this.foes[0]!);
+  }
+
+  private get cast(): Character[] {
+    return [this.kicker.c, ...this.wall.map((w) => w.c), this.keeper.c, ...this.field.map((m) => m.c), ...(this.referee ? [this.referee] : [])];
+  }
+
+  /** Herkesi bir kez çizdirir: gölgelerin gölgelendiricileri oyun sırasında değil açılışta derlenir. */
+  rehearse(): void {
+    const was = this.cast.map((c) => c.group.visible);
+    this.cast.forEach((c) => {
+      c.group.visible = true;
+      c.reveal();
+    });
+    this.stage.render();
+    this.cast.forEach((c, i) => (c.group.visible = was[i]!));
   }
 
   /** Topun ekrandaki yeri, piksel */
@@ -271,7 +287,7 @@ export class World {
       this.stage.scene.add(this.referee.group);
     }
     if (this.referee) this.referee.group.visible = false;
-    if (prop) this.stage.renderer.compileAsync(prop, this.stage.camera, this.stage.scene).catch(() => {});
+    if (prop) void this.stage.warm(prop);
     const spots = fieldSpots(s, few ? 2 : this.field.length);
     this.field.forEach((m, i) => m.place(spots[i]));
     this.goal.net.reset();
@@ -510,6 +526,8 @@ export class World {
     const cam = this.stage.camera;
     cam.updateMatrixWorld();
     this.frustum.setFromProjectionMatrix(new Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    const zoom = Math.tan((cam.fov * Math.PI) / 360);
+    for (const c of this.cast) c.detail(this.frustum, cam.position, zoom);
     for (const m of this.field) {
       m.cull(this.frustum);
       if (this.closeup) m.c.group.visible = false;

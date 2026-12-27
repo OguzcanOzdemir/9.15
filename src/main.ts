@@ -484,7 +484,8 @@ async function boot(): Promise<void> {
 
   // Gölgelendiriciler ilk kareden önce derlenir, oyun başında takılma olmaz
   step(0);
-  await stage.renderer.compileAsync(stage.scene, stage.camera);
+  await stage.warm();
+  world.rehearse();
   stage.render();
   // Giriş sayfasından dönen oyuncu açılış gösterisini az önce gördü
   if (calm || /[?&#](code|error)=/.test(location.href)) enter();

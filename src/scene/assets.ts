@@ -4,6 +4,7 @@ import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { foldNormals } from '../actors/kit';
 import { Clips } from '../actors/rig';
+import { slim } from './lod';
 
 const BASE = `${import.meta.env.BASE_URL}assets/`;
 const MODELS = ['player-a', 'player-b', 'player-c', 'keeper'];
@@ -74,5 +75,7 @@ export class Assets {
     let done = 0;
     await Promise.all(jobs.map((j) => j.then(() => progress(++done / jobs.length))));
     ktx.dispose();
+    // Sadeleştirme olmazsa oyun tam modellerle sürer
+    await slim(this.models.values()).catch(console.error);
   }
 }

@@ -1,12 +1,13 @@
 import {
-  BufferAttribute, CanvasTexture, Color, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, ShaderMaterial, SRGBColorSpace, BufferGeometry, type Vector3,
+  BufferAttribute, CanvasTexture, Color, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, ShaderMaterial, SRGBColorSpace, BufferGeometry, Vector2, type Vector3, type WebGLRenderer,
 } from 'three';
 import { makeRng } from '../physics/rng';
 import { LIT, show } from './show';
 import { FUN, Shuffle, STAR, WORDS } from './words';
 
 /** Aynı anda asılı farklı söz sayısı */
-export const SLOTS = 24;const COLS = 2;
+export const SLOTS = 24;
+const COLS = 2;
 const ROWS = SLOTS / COLS;
 const W = 768;
 const H = 110;
@@ -15,13 +16,13 @@ export const RATIO = W / H;
 
 /**
  * Boyalı bezler: harfler hafif eğri, boya yer yer akmış.
- * Sıradaki takım, öncekiler ekrana gittikten sonra kare kare boyanır; değişme anı böylece oyunu takıltmaz.
+ * Sıradaki takım arkadaki dokuya her karede bir bez boyanıp yüklenir; değişirken yalnızca iki doku yer değiştirir, oyun takılmaz.
  */
-function cloths(big: number[]): { map: CanvasTexture; paint: () => void; change: () => void } {
+function cloths(big: number[], renderer: WebGLRenderer): { map: { value: CanvasTexture }; paint: () => void; change: () => void } {
   const c = document.createElement('canvas');
   c.width = COLS * W;
   c.height = ROWS * H;
-  const g = c.getContext('2d')!;
+  let g = c.getContext('2d')!;
   const r = makeRng(1903);
   const main = new Shuffle(WORDS);
   const fun = new Shuffle(FUN);
@@ -37,14 +38,14 @@ function cloths(big: number[]): { map: CanvasTexture; paint: () => void; change:
     turn++;
     return all;
   };
-  let wait: string[] | null = null;
   let shift = 0;
   let turn = 0;
   const looks = [['#f4f1e8', '#15161b'], ['#15161b', '#f4f1e8'], ['#f4f1e8', '#c4121f'], ['#13225a', '#ffffff'], ['#b3101c', '#ffffff'], ['#15161b', '#e8b32f']] as const;
-  const draw = (text: string, i: number) => {
+  /** alone: bez kendi tuvaline boyanır */
+  const draw = (text: string, i: number, alone = false) => {
     const [bg, ink] = looks[(i + shift) % looks.length]!;
     g.save();
-    g.translate((i % COLS) * W, Math.floor(i / COLS) * H);
+    if (!alone) g.translate((i % COLS) * W, Math.floor(i / COLS) * H);
     g.beginPath();
     g.rect(0, 0, W, H);
     g.clip();
@@ -103,24 +104,45 @@ function cloths(big: number[]): { map: CanvasTexture; paint: () => void; change:
     }
     g.restore();
   };
-  take().forEach(draw);
-  const t = new CanvasTexture(c);
-  t.colorSpace = SRGBColorSpace;
-  t.anisotropy = 8;
-  t.onUpdate = () => {
-    wait = take();
-    shift++;
+  const first = take();
+  first.forEach((t, i) => draw(t, i));
+  const [full, cell] = [c, document.createElement('canvas')];
+  const make = (from: HTMLCanvasElement) => {
+    const t = new CanvasTexture(from);
+    t.colorSpace = SRGBColorSpace;
+    t.anisotropy = 8;
+    return t;
   };
-  const paint = () => {
-    if (wait?.length) draw(wait.pop()!, wait.length);
-  };
+  /** Ekrandaki ve arkada boyanan takım */
+  let [front, back] = [make(full), make(full)];
+  const map = { value: front };
+  cell.width = W;
+  cell.height = H;
+  // İşlemcide tutulan tuval ekran kartından geri okunmadan yüklenir
+  g = cell.getContext('2d', { willReadFrequently: true })!;
+  const piece = make(cell);
+  // Küçültülmüş hallerin yeri ilk yüklemede ayrılır
+  renderer.initTexture(back);
+  const at = new Vector2();
+  let wait = take();
+  shift++;
   return {
-    map: t,
-    paint,
+    map,
+    paint() {
+      const text = wait.pop();
+      if (text === undefined) return;
+      const i = wait.length;
+      draw(text, i, true);
+      // Uzaktan bakış için küçültülmüş halleri son bezden sonra bir kez üretilir
+      back.generateMipmaps = !i;
+      renderer.copyTextureToTexture(piece, back, null, at.set((i % COLS) * W, full.height - (Math.floor(i / COLS) + 1) * H));
+    },
     change() {
-      if (!wait) return;
-      while (wait.length) paint();
-      t.needsUpdate = true;
+      if (wait.length) return;
+      [front, back] = [back, front];
+      map.value = front;
+      wait = take();
+      shift++;
     },
   };
 }
@@ -143,8 +165,8 @@ export interface Banners {
 }
 
 /** Tellere asılan ve tribünde açılan pankartlar, tek çizimde. big: büyük bezlerin numaraları */
-export function makeBanners(list: Hanging[], big: number[]): Banners {
-  const { map, paint, change } = cloths(big);
+export function makeBanners(list: Hanging[], big: number[], renderer: WebGLRenderer): Banners {
+  const { map, paint, change } = cloths(big, renderer);
   const NX = 20;
   const NY = 2;
   const p: number[] = [];
@@ -175,7 +197,7 @@ export function makeBanners(list: Hanging[], big: number[]): Banners {
   g.setIndex(idx);
   const m = new Mesh(g, new ShaderMaterial({
     side: DoubleSide,
-    uniforms: { ...show, uTime: { value: 0 }, uHype: { value: 0 }, uMap: { value: map } },
+    uniforms: { ...show, uTime: { value: 0 }, uHype: { value: 0 }, uMap: map },
     vertexShader: /* glsl */ `
       attribute vec3 k; uniform float uTime, uGust, uHype, uCloth; varying vec2 vUv; varying float vL, vOpen;
       ${LIT}

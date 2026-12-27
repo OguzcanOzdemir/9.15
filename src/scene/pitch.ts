@@ -52,6 +52,8 @@ export interface Pitch {
   group: Group;
   setup: (s: Setup) => void;
   update: (time: number) => void;
+  /** Yakından bakılınca yaprakların kıvrımı da çizilir */
+  fine: (on: boolean) => void;
 }
 
 export function makePitch(grass: Texture, normal: Texture, tufts: number): Pitch {
@@ -102,7 +104,7 @@ export function makePitch(grass: Texture, normal: Texture, tufts: number): Pitch
   group.add(plane);
 
   const blades = makeBlades(tufts, uniforms);
-  group.add(blades);
+  group.add(blades.mesh);
 
   return {
     group,
@@ -126,16 +128,19 @@ export function makePitch(grass: Texture, normal: Texture, tufts: number): Pitch
     update(time) {
       uniforms.uTime.value = time;
     },
+    fine: blades.fine,
   };
 }
 
 /** Topun çevresindeki tek tek çim yaprakları */
-function makeBlades(count: number, uniforms: Record<string, { value: unknown }>): Mesh {
+function makeBlades(count: number, uniforms: Record<string, { value: unknown }>): { mesh: Mesh; fine: (on: boolean) => void } {
   const r = makeRng(915);
   const per = 9;
   const pos: number[] = [];
   const tip: number[] = [];
   const idx: number[] = [];
+  /** Oyun kamerasından bir pikselden ince görünen yaprağa tek üçgen yeter */
+  const thin: number[] = [];
   for (let i = 0; i < per; i++) {
     const a = r() * Math.PI * 2;
     const d = Math.sqrt(r()) * 0.055;
@@ -150,9 +155,11 @@ function makeBlades(count: number, uniforms: Record<string, { value: unknown }>)
     const lx = -Math.sin(f) * lean;
     const lz = Math.cos(f) * lean;
     const o = pos.length / 3;
-    pos.push(x - wx, 0, z - wz, x + wx, 0, z + wz, x - wx * 0.8 + lx * 0.35, h * 0.6, z - wz * 0.8 + lz * 0.35, x + wx * 0.8 + lx * 0.35, h * 0.6, z + wz * 0.8 + lz * 0.35, x + lx, h, z + lz);
-    tip.push(0, 0, 0.6, 0.6, 1);
+    const k = 1.35;
+    pos.push(x - wx, 0, z - wz, x + wx, 0, z + wz, x - wx * 0.8 + lx * 0.35, h * 0.6, z - wz * 0.8 + lz * 0.35, x + wx * 0.8 + lx * 0.35, h * 0.6, z + wz * 0.8 + lz * 0.35, x + lx, h, z + lz, x - wx * k, 0, z - wz * k, x + wx * k, 0, z + wz * k);
+    tip.push(0, 0, 0.6, 0.6, 1, 0, 0);
     idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2, o + 2, o + 3, o + 4);
+    thin.push(o + 5, o + 6, o + 4);
   }
   const g = new InstancedBufferGeometry();
   const base = new BufferGeometry();
@@ -160,7 +167,8 @@ function makeBlades(count: number, uniforms: Record<string, { value: unknown }>)
   g.setAttribute('position', base.getAttribute('position'));
   g.setAttribute('tip', new BufferAttribute(new Float32Array(tip), 1));
   g.setAttribute('normal', new BufferAttribute(new Float32Array(pos.map((_, i) => (i % 3 === 1 ? 1 : 0))), 3));
-  g.setIndex(idx);
+  g.setIndex([...idx, ...thin]);
+  g.setDrawRange(idx.length, thin.length);
   // Yama: vuranın arkasından ileri doğru, yakına yoğunlaşan dağılım
   const inst = new Float32Array(count * 4);
   for (let i = 0; i < count; i++) {
@@ -205,6 +213,6 @@ function makeBlades(count: number, uniforms: Record<string, { value: unknown }>)
   const mesh = new Mesh(g, m);
   mesh.frustumCulled = false;
   mesh.receiveShadow = true;
-  return mesh;
+  return { mesh, fine: (on) => (on ? g.setDrawRange(0, idx.length) : g.setDrawRange(idx.length, thin.length)) };
 }
 

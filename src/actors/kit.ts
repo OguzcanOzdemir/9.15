@@ -38,7 +38,7 @@ const N = 1024;
 export function paintKit(k: Kit, ao: CanvasImageSource, size = N): CanvasTexture {
   const c = document.createElement('canvas');
   c.width = c.height = size;
-  const g = c.getContext('2d')!;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
   g.scale(size / N, size / N);
   const R = (col: string, x: number, y: number, w: number, h: number) => {
     g.fillStyle = col;

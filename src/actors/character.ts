@@ -1,7 +1,8 @@
-import { Color, DoubleSide, Group, MeshStandardMaterial, Skeleton, Vector2, type Bone, type Material, type Mesh, type Object3D, type SkinnedMesh, type Texture } from 'three';
+import { Color, DoubleSide, Group, MeshStandardMaterial, Skeleton, Sphere, Vector2, Vector3, type Bone, type Frustum, type Material, type Mesh, type Object3D, type SkinnedMesh, type Texture } from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { Hair, SkinTone } from '../core/locker';
 import type { Assets } from '../scene/assets';
+import { watchLevel, type Level } from '../scene/lod';
 import { paintKit, type Kit } from './kit';
 import { Rig, type Clips } from './rig';
 
@@ -27,6 +28,14 @@ function dyed(map: Texture, color: string, gain: number, o: object): MeshStandar
   return m;
 }
 
+/** Ekranda bu boydan (yarım ekran yüksekliğine oranı) küçük görünen oyuncu sade modelle, daha küçüğü en sadesiyle çizilir */
+const SMALL = 0.62;
+const TINY = 0.13;
+/** Bundan küçük yüzde kaş ve göz seçilmez */
+const FACE = 0.16;
+const ball = new Sphere();
+const up = new Vector3(0, 1, 0);
+
 /** Ekrandaki bir oyuncu: model, malzemeler ve iskelet */
 export class Character {
   readonly group = new Group();
@@ -42,6 +51,8 @@ export class Character {
   private wig: SkinnedMesh | null = null;
   private own: Material[] = [];
   private face: SkinnedMesh | null = null;
+  private readonly lod: { level: Level; shadow: Level } = { level: 0, shadow: 2 };
+  private readonly traits: Object3D[] = [];
 
   /** size: forma dokusunun kenarı; uzaktan görünenlere küçüğü yeter */
   constructor(private readonly assets: Assets, look: Look, kit: Kit, private readonly size = 1024) {
@@ -69,6 +80,8 @@ export class Character {
       m.frustumCulled = false;
       m.castShadow = m.name === 'skin' || m.name === 'kit' || m.name === 'hair';
       m.receiveShadow = m.name === 'skin' || m.name === 'kit';
+      if (m.name === 'eyes' || m.name === 'brows') this.traits.push(m);
+      watchLevel(m, this.lod);
     });
     this.group.add(model);
     this.rig = new Rig(model);
@@ -122,6 +135,25 @@ export class Character {
   smile(k: number): void {
     const m = (this.face ??= this.model.getObjectByName('skin') as SkinnedMesh).morphTargetInfluences;
     if (m?.length) m[0] = k;
+  }
+
+  /** Kadraj dışındayken de bir kez çizdirmek için */
+  reveal(): void {
+    this.model.visible = true;
+  }
+
+  /** Kadrajda değilse çizilmez, uzaktaysa sade modelle çizilir. zoom: yarım görüş açısının tanjantı */
+  detail(view: Frustum, eye: Vector3, zoom: number): void {
+    // Dev sevincinde oyuncu büyür
+    const big = this.group.scale.x;
+    const p = ball.center.copy(this.rig.root).multiplyScalar(big).applyAxisAngle(up, this.group.rotation.y).add(this.group.position);
+    // Yarıçap, yana yatan gölgeyi ve uzanan kolları da kapsar
+    ball.radius = 3.2 * big;
+    this.model.visible = view.intersectsSphere(ball);
+    const size = (0.9 * big) / (Math.max(0.1, p.distanceTo(eye) - 0.5) * zoom);
+    this.lod.level = size > SMALL ? 0 : size > TINY ? 1 : 2;
+    this.lod.shadow = size > 1.6 ? 1 : 2;
+    for (const t of this.traits) t.visible = size > FACE;
   }
 
   place(x: number, z: number, yaw: number): void {

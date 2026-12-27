@@ -1,6 +1,6 @@
 import {
   AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, ConeGeometry, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry,
-  Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, RepeatWrapping, ShaderMaterial, SRGBColorSpace, Vector3, type Material,
+  Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, RepeatWrapping, ShaderMaterial, SRGBColorSpace, Vector3, type Material, type WebGLRenderer,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from '../physics/rng';
@@ -285,7 +285,7 @@ class Quads {
   }
 }
 
-export function makeStadium(puffs: number): Stadium {
+export function makeStadium(puffs: number, renderer: WebGLRenderer): Stadium {
   const group = new Group();
   const solid = new Group();
   const all = ring();
@@ -453,7 +453,7 @@ export function makeStadium(puffs: number): Stadium {
   inside(2.5, 1, 4, 1.8);
   for (const c of [9.5, 12.5, 15.5]) for (const g of [c, 45 - c]) inside(g, 0, 7, 1.9);
   for (const c of [0.4, 4.6, 10.8, 14, 34.2, 31]) inside(c, 1, 5, 1.7);
-  const banners = makeBanners(hung, big);
+  const banners = makeBanners(hung, big, renderer);
   // Elde sallanan Türk bayrakları, yüzleri sahaya dönük. Büyüklerin direğini bir taraftar iki eliyle savurur
   const wave = (g: number, row: number, w: number) => {
     const [a, b] = [spot(g, 0, 0), spot(g + 0.02, 0, 0)];

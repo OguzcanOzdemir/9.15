@@ -1,7 +1,7 @@
 import { BloomEffect, EffectComposer, EffectPass, RenderPass, SMAAEffect, ToneMappingEffect, ToneMappingMode } from 'postprocessing';
 import {
   BackSide, BoxGeometry, Color, DirectionalLight, Fog, HalfFloatType, HemisphereLight, Mesh, MeshBasicMaterial, NoToneMapping, PCFShadowMap,
-  PerspectiveCamera, PMREMGenerator, Scene, SphereGeometry, ShaderMaterial, Vector3, WebGLRenderer,
+  PerspectiveCamera, PMREMGenerator, Scene, SphereGeometry, ShaderMaterial, Vector3, WebGLRenderer, type Object3D,
 } from 'three';
 import { LensEffect } from './lens';
 import { Pace } from './pace';
@@ -15,6 +15,8 @@ const LAMPS = [
   { at: new Vector3(-16, 40, -42), power: 1.3, color: 0xcfe2ff },
 ];
 
+/** Ana ve ikincil gölgenin koyuluğu */
+const SHADE = [0.9, 0.75];
 const AMBIENT = 0.32;
 const MIRROR = 0.42;
 
@@ -28,6 +30,7 @@ export class Stage {
   private readonly lights: DirectionalLight[] = [];
   private readonly ambient = new HemisphereLight(0x8fb0ff, 0x1c4a2a, AMBIENT);
   private readonly pace: Pace;
+  private turn = 0;
 
   constructor(canvas: HTMLCanvasElement, readonly q: Quality) {
     this.renderer = new WebGLRenderer({ canvas, antialias: false, stencil: false, depth: false, powerPreference: 'high-performance' });
@@ -55,7 +58,9 @@ export class Stage {
       d.shadow.bias = -0.0004;
       d.shadow.normalBias = 0.02;
       d.shadow.radius = 2.4;
-      d.shadow.intensity = i ? 0.75 : 0.9;
+      d.shadow.intensity = SHADE[i ? 1 : 0]!;
+      // İkincil gölgeler iki karede bir yenilenir
+      if (i) d.shadow.autoUpdate = false;
     });
 
     this.composer = new EffectComposer(r, { frameBufferType: HalfFloatType, multisampling: q.samples });
@@ -136,13 +141,37 @@ export class Stage {
   adapt(ms: number): void {
     const { dpr } = this.pace;
     if (!this.pace.frame(ms)) return;
-    // Gölgeler sondan başlayarak kapanır
-    const on = this.q.shadowLights - this.pace.dim;
-    this.lights.forEach((l, i) => (l.castShadow = i < on));
     if (dpr !== this.pace.dpr) this.resize();
   }
 
+  /** Gölgelendiricileri ve dokuları ilk görünmeden hazırlar. Sahne ekrana değil ara tampona çizilir; derleme de onun ayarıyla yapılmalıdır. */
+  async warm(what: Object3D = this.scene): Promise<void> {
+    const r = this.renderer;
+    const was = r.getRenderTarget();
+    r.setRenderTarget(this.composer.inputBuffer);
+    const ready = r.compileAsync(what, this.camera, this.scene);
+    r.setRenderTarget(was);
+    if (what !== this.scene)
+      what.traverse((o) => {
+        const m = (o as Mesh).material as MeshBasicMaterial | undefined;
+        if (m?.map) r.initTexture(m.map);
+      });
+    await ready.catch(() => {});
+  }
+
+  /** Gölgeler sondan başlayarak kapanır. castShadow değişse bütün gölgelendiriciler yeniden derlenir, oyun donardı. */
+  private shade(): void {
+    this.turn++;
+    const on = this.q.shadowLights - this.pace.dim;
+    this.lights.slice(0, this.q.shadowLights).forEach((l, i) => {
+      l.shadow.intensity = i < on ? SHADE[i ? 1 : 0]! : 0;
+      l.shadow.autoUpdate = !i && on > 0;
+      if (i && i < on && this.turn % 2 === i % 2) l.shadow.needsUpdate = true;
+    });
+  }
+
   render(dt = 1 / 60): void {
+    this.shade();
     this.composer.render(dt);
   }
 }
