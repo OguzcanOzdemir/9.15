@@ -253,6 +253,8 @@ export class Sound {
   private begin(line: Line): void {
     const { ctx: c, pack, turn } = this;
     if (line.muted || line.busy || c?.state !== 'running' || !pack) return;
+    // Kaydı olmayan söz oyunu durdurmaz, atlanır
+    if (!line.texts.every((t) => pack.clips[t])) return;
     line.busy = true;
     const decode = (t: string) => {
       const x = pack.clips[t]!;

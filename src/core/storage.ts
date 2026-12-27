@@ -1,3 +1,4 @@
+import type { Heard } from './spiker';
 import type { Mode } from './game';
 import { repairLook, type Look } from './locker';
 import { BALLS, fillMissions, levelOf, MISSIONS, type MissionState } from './progress';
@@ -101,4 +102,32 @@ export function save(s: Saved): void {
   } catch {
     /* kayıt yapılamıyorsa oyun yine oynanır */
   }
+}
+
+const HEARD = '9.15/duyulan';
+/** Spikerin duyulan sözleri: sayfa kapansa da hatırlanır, duyulmamış sözler öne geçer. */
+export function loadHeard(): Heard {
+  let set = new Set<string>();
+  try {
+    const x: unknown = JSON.parse(localStorage.getItem(HEARD) ?? '[]');
+    if (Array.isArray(x)) set = new Set(x.filter((k): k is string => typeof k === 'string').slice(-2000));
+  } catch {
+    /* defter bozuksa baştan başlar */
+  }
+  const keep = () => {
+    try {
+      localStorage.setItem(HEARD, JSON.stringify([...set]));
+    } catch {
+      /* kayıt yapılamıyorsa bu oyunluk hatırlanır */
+    }
+  };
+  return {
+    has: (k) => set.has(k),
+    add(k) {
+      set.add(k);
+      keep();
+      return set;
+    },
+    delete: (k) => set.delete(k),
+  };
 }

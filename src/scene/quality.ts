@@ -29,6 +29,8 @@ export function guessQuality(): Quality {
   const touch = matchMedia('(pointer: coarse)').matches;
   const cores = navigator.hardwareConcurrency || 4;
   const mem = (navigator as { deviceMemory?: number }).deviceMemory ?? (touch ? 4 : 8);
+  // iPhone çekirdek ve bellek sayısını doğru bildirmez; keskin ekranlı olanların hepsi orta ayarı kaldırır
+  if (touch && /iPhone|iPad|Macintosh/.test(navigator.userAgent)) return devicePixelRatio >= 3 || cores >= 6 || /iPad|Macintosh/.test(navigator.userAgent) ? TIERS.mid : TIERS.low;
   if (touch) return cores >= 6 && mem >= 4 ? TIERS.mid : TIERS.low;
   return cores >= 6 && mem >= 8 ? TIERS.high : TIERS.mid;
 }

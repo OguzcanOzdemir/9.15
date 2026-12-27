@@ -31,9 +31,12 @@ const GIVE_UP = 1.4;
 const BREATH = 0.35;
 const SLOW_POWER = 0.45;
 /** Sıradan golde konuşmadan önce sessiz geçmesi gereken gol sayısı; hedef vurulduysa biri yeter */
-const QUIET = 3;
+const QUIET = 2;
 /** Bu goller her zaman söz ister */
 const GREAT: readonly Cue[] = ['rekor', 'can', 'alt', 'direk_gol', 'doksan'];
+/** Sahneli golde spikerin, sahnenin sözünden önce sıradan bir gol sözü de söyleme olasılığı ve o sözün en uzunu, s */
+const EXTRA = 0.45;
+const SHORT = 3.4;
 /** Atış öncesinde son bu kadar sohbet yinelenmez; tek sözlük durumda susulur */
 const FRESH = 4;
 /** Kaçan atışa laf atma olasılığı */
@@ -97,11 +100,21 @@ export function resultCue(r: ShotResult, g: Pick<Game, 'streak' | 'results'>, re
   return o === 'over' ? 'ustten' : 'yandan';
 }
 
+/** Duyulan sözlerin defteri; oyun kapanınca da kalır */
+export type Heard = Pick<Set<string>, 'has' | 'add' | 'delete'>;
+/** Sözün kısa adı */
+export const keyOf = (t: Talk): string => {
+  let h = 5381;
+  for (const c of t.join('|')) h = (h * 33 + c.codePointAt(0)!) >>> 0;
+  return h.toString(36);
+};
+
 /** Her durumun sözleri karışık gelir, hepsi söylenmeden hiçbiri yinelenmez. */
 export class Bag {
   private left = new Map<Cue, Talk[]>();
   private last = new Map<Cue, Talk>();
-  constructor(private readonly rnd: Rnd = Math.random) {}
+  /** heard: önceki oyunlarda duyulanlar; duyulmamış sözler öne geçer */
+  constructor(private readonly rnd: Rnd = Math.random, private readonly heard: Heard = new Set()) {}
 
   draw(cue: Cue): Talk;
   /** fits: şu an söylenebilecek sözler; hiçbiri uymuyorsa null */
@@ -109,13 +122,19 @@ export class Bag {
   draw(cue: Cue, fits: (t: Talk) => boolean = () => true): Talk | null {
     const left = this.left.get(cue) ?? [];
     this.left.set(cue, left);
-    if (!left.some(fits)) left.push(...LINES[cue].filter(fits));
+    if (!left.some(fits)) {
+      const all = LINES[cue].filter(fits);
+      const fresh = all.filter((t) => !this.heard.has(keyOf(t)));
+      if (!fresh.length) for (const t of all) this.heard.delete(keyOf(t));
+      left.push(...(fresh.length ? fresh : all));
+    }
     const able = left.filter(fits);
     if (!able.length) return null;
     // Torba yeni dolduysa az önce söylenen söz hemen geri gelmez
     const talk = one(able.length > 1 ? able.filter((x) => x !== this.last.get(cue)) : able, this.rnd);
     left.splice(left.indexOf(talk), 1);
     this.last.set(cue, talk);
+    this.heard.add(keyOf(talk));
     return talk;
   }
 }
@@ -133,7 +152,7 @@ export interface Mouth {
 
 /** Maçı anlatıp aralarında atışan alaycı kadro. Oyunu hiç bekletmez, cümlesini de yarıda bırakmaz: sığmayacak söze başlamaz. */
 export class Spiker {
-  private bag = new Bag();
+  private readonly bag: Bag;
   private queue: { text: string; time: number }[] = [];
   /** Yazısı ekranda olan sözün sırası */
   private at = -1;
@@ -153,7 +172,9 @@ export class Spiker {
   /** Son konuşulan golden beri sessiz geçilen goller */
   private quiet = 0;
 
-  constructor(private readonly mouth: Mouth, private readonly show: (text: string | null) => void, public on: boolean, private readonly rnd: Rnd = Math.random) {}
+  constructor(private readonly mouth: Mouth, private readonly show: (text: string | null) => void, public on: boolean, private readonly rnd: Rnd = Math.random, heard?: Heard) {
+    this.bag = new Bag(Math.random, heard);
+  }
 
   get talking(): boolean {
     return this.queue.length > 0;
@@ -175,8 +196,10 @@ export class Spiker {
     if (!this.on) return;
     this.wrap();
     if (dance) {
-      this.quiet = 0;
-      return this.enter([...one(LINES.nida.filter(([t]) => t![0] === 'S'), this.rnd), ...this.bag.draw(dance)], Infinity);
+      // Sessiz geçen gollerin sayısı burada sıfırlanmaz: yoksa sahneler sıklaşınca gol sözlerine hiç sıra gelmez
+      const cue = resultCue(r, g, record);
+      const extra = this.rnd() < EXTRA ? this.bag.draw(cue, (t) => t.length === 1 && t[0]![0] === 'S' && this.length(t) <= SHORT) : null;
+      return this.enter([...(extra ?? one(LINES.nida.filter(([t]) => t![0] === 'S'), this.rnd)), ...this.bag.draw(dance)], Infinity);
     }
     const cue = resultCue(r, g, record);
     // Bir sonraki sonuca kadar olan süre

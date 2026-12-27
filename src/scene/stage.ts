@@ -4,6 +4,7 @@ import {
   PerspectiveCamera, PMREMGenerator, Scene, SphereGeometry, ShaderMaterial, Vector3, WebGLRenderer,
 } from 'three';
 import { LensEffect } from './lens';
+import { Pace } from './pace';
 import type { Quality } from './quality';
 import { litAt } from './show';
 
@@ -26,12 +27,7 @@ export class Stage {
   private readonly composer: EffectComposer;
   private readonly lights: DirectionalLight[] = [];
   private readonly ambient = new HemisphereLight(0x8fb0ff, 0x1c4a2a, AMBIENT);
-  private dpr: number;
-  private slow = 0;
-  private fast = 0;
-  private avg = 16;
-  /** Çözünürlük ve gölgeler kısıldı ama cihaz hâlâ yetişemiyor */
-  strained = false;
+  private readonly pace: Pace;
 
   constructor(canvas: HTMLCanvasElement, readonly q: Quality) {
     this.renderer = new WebGLRenderer({ canvas, antialias: false, stencil: false, depth: false, powerPreference: 'high-performance' });
@@ -40,7 +36,7 @@ export class Stage {
     r.toneMapping = NoToneMapping;
     r.shadowMap.enabled = true;
     r.shadowMap.type = PCFShadowMap;
-    this.dpr = Math.min(devicePixelRatio || 1, q.maxDpr);
+    this.pace = new Pace(Math.min(devicePixelRatio || 1, q.maxDpr), q.shadowLights);
 
     this.scene.background = new Color(0x050a18);
     this.scene.fog = new Fog(0x0b1a33, 60, 300);
@@ -124,38 +120,26 @@ export class Stage {
     return t;
   }
 
+  /** Çözünürlük ve gölgeler kısıldı ama cihaz hâlâ yetişemiyor */
+  get strained(): boolean {
+    return this.pace.strained;
+  }
+
   resize(): void {
-    this.renderer.setPixelRatio(this.dpr);
+    this.renderer.setPixelRatio(this.pace.dpr);
     this.composer.setSize(innerWidth, innerHeight, false);
     this.camera.aspect = innerWidth / innerHeight;
     this.camera.updateProjectionMatrix();
   }
 
-  /** Kare süresini izler; takılırsa çözünürlüğü düşürür, rahatsa geri açar. */
+  /** Kare süresini izler; netliği ve gölgeleri cihazın hızına uydurur. */
   adapt(ms: number): void {
-    if (ms > 250) return; // sekme değişimi
-    this.avg += (ms - this.avg) * 0.05;
-    const max = Math.min(devicePixelRatio || 1, this.q.maxDpr);
-    if (this.avg > 21) this.slow++;
-    else this.slow = 0;
-    if (this.avg < 17.4) this.fast++;
-    else this.fast = 0;
-    if (this.slow > 45 && this.dpr > 0.7) {
-      this.dpr = Math.max(0.7, this.dpr * 0.85);
-      this.slow = 0;
-      this.fast = -900;
-      this.resize();
-    } else if (this.slow > 90) {
-      // Çözünürlük yetmedi: gölgeler sondan başlayarak kapanır
-      const l = [...this.lights].reverse().find((x) => x.castShadow);
-      if (l) l.castShadow = false;
-      else this.strained = true;
-      this.slow = 0;
-    } else if (this.fast > 600 && this.dpr < max) {
-      this.dpr = Math.min(max, this.dpr * 1.12);
-      this.fast = 0;
-      this.resize();
-    }
+    const { dpr } = this.pace;
+    if (!this.pace.frame(ms)) return;
+    // Gölgeler sondan başlayarak kapanır
+    const on = this.q.shadowLights - this.pace.dim;
+    this.lights.forEach((l, i) => (l.castShadow = i < on));
+    if (dpr !== this.pace.dpr) this.resize();
   }
 
   render(dt = 1 / 60): void {

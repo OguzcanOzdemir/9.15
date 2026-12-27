@@ -7,7 +7,7 @@ import { daySeed, shotsIn } from './core/rules';
 import { unlocksAt } from './core/locker';
 import { BALLS, fillMissions, levelOf, missionOf, trackMissions } from './core/progress';
 import { Spiker } from './core/spiker';
-import { load, save, today } from './core/storage';
+import { load, loadHeard, save, today } from './core/storage';
 import { kmh, multFor } from './core/scoring';
 import { bindControls } from './input/controls';
 import { Assets } from './scene/assets';
@@ -22,6 +22,9 @@ import { Hud } from './ui/hud';
 import { LockerUi } from './ui/locker';
 import { OnlineUi } from './ui/online';
 import { int } from './ui/text';
+
+/** Ses paketinin özeti: yeni sözler gelince telefon eskisini önbellekten çalmasın */
+declare const __SES__: string;
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -70,7 +73,7 @@ async function boot(): Promise<void> {
   const saved = load();
   const sound = new Sound(saved.muted);
   const hud = new Hud();
-  const spiker = new Spiker(sound, (t) => hud.subtitle(t), saved.spiker);
+  const spiker = new Spiker(sound, (t) => hud.subtitle(t), saved.spiker, Math.random, loadHeard());
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   let stage: Stage;
@@ -465,7 +468,8 @@ async function boot(): Promise<void> {
     // rAF zamanı performance.now()'dan önce olabilir; eksi süre kamerayı kaçırır
     const ms = Math.max(0, now - last);
     last = now;
-    stage.adapt(ms);
+    // Kısa süren sevinç sahnesi bütün oyunun netliğini düşürmesin
+    if (!game.party) stage.adapt(ms);
     // Uçuş sabit adımlarla ilerlediği için uzun kare sonucu bozmaz; yavaş telefonda da tempo gerçek zamanlı kalır
     step(Math.min(ms / 1000, 0.12));
     stage.render(ms / 1000);
@@ -473,7 +477,7 @@ async function boot(): Promise<void> {
   };
   requestAnimationFrame(loop);
   // Spiker oyunun açılmasını bekletmez
-  sound.loadSpeech(`${import.meta.env.BASE_URL}assets/spiker.bin`).catch(console.error);
+  sound.loadSpeech(`${import.meta.env.BASE_URL}assets/spiker.bin?v=${__SES__}`).catch(console.error);
 
   if (import.meta.env.DEV)
     Object.assign(window, {

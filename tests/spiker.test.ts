@@ -66,6 +66,14 @@ describe('spikerin sözleri', () => {
     }
   });
 
+  it('önceki oyunda duyulanlar sona kalır', () => {
+    const heard = new Set<string>();
+    const first = new Bag(Math.random, heard);
+    const old = Array.from({ length: 20 }, () => first.draw('gol'));
+    const next = new Bag(Math.random, heard);
+    for (let i = 0; i < LINES.gol.length - 20; i++) expect(old).not.toContain(next.draw('gol'));
+  });
+
   it('her cümlenin sahibi bellidir, kimse kendi lafına cevap vermez', () => {
     for (const talk of Object.values(LINES).flat()) {
       expect(talk.length).toBeLessThanOrEqual(3);
@@ -136,7 +144,7 @@ describe('spikerin sırası', () => {
     for (const t of fast) expect(t.length).toBe(1);
   });
 
-  it('her gole konuşmaz: sıradanın üçte birine, hedefin yarısına, güzel golün hepsine', () => {
+  it('her gole konuşmaz: sıradanın ve hedefin yarısına, güzel golün hepsine', () => {
     const talk = (o: object, n = 12) => {
       const { s, said, run } = make();
       for (let i = 0; i < n; i++) {
@@ -145,7 +153,7 @@ describe('spikerin sırası', () => {
       }
       return said.length;
     };
-    expect(talk({})).toBe(4);
+    expect(talk({})).toBe(6);
     expect(talk({ bonus: ['hedef'] })).toBe(6);
     expect(talk({ top: true })).toBe(12);
   });
@@ -169,6 +177,24 @@ describe('spikerin sırası', () => {
       }
     expect(said.length).toBe(24);
     expect(said.flat().every((t) => t[0] === 'S')).toBe(true);
+  });
+
+  it('sahneli goller araya girse de sıradan gol sözlerine sıra gelir', () => {
+    const { s, said, run } = make();
+    for (let i = 0; i < 12; i++) {
+      s.result(shot('goal'), game(), false, i % 2 ? 'halay' : null);
+      run(8);
+    }
+    const gol = LINES.gol.map((t) => t.join('|'));
+    expect(said.filter((t) => gol.includes(t.slice(1).join('|'))).length).toBe(3);
+  });
+
+  it('sahnenin sözünden önce arada bir sıradan bir gol sözü de söyler', () => {
+    const { s, said, run } = make(true, 0.1);
+    s.result(shot('goal'), game(), false, 'halay');
+    run(8);
+    expect(LINES.gol).toContainEqual([said[0]![0]]);
+    expect(LINES.halay).toContainEqual(said[0]!.slice(1));
   });
 
   it('atış öncesinde aynı sözü art arda söylemez', () => {
