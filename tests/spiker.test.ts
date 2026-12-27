@@ -139,6 +139,22 @@ describe('spikerin sırası', () => {
     for (const t of said) expect(LINES[dance]).toContainEqual(t.slice(1));
   });
 
+  it("Kırşehir'in Gülleri ve kolbastıda yalnızca spiker konuşur", () => {
+    const { s, said } = make();
+    for (const dance of ['guller', 'kolbasti'] as const) for (let i = 0; i < 12; i++) s.result(shot('goal'), game(), false, dance);
+    expect(said.flat().every((t) => t[0] === 'S')).toBe(true);
+  });
+
+  it('atış öncesinde aynı sözü art arda söylemez', () => {
+    const { s, said, run } = make();
+    for (let i = 0; i < 60; i++) {
+      s.setup(game({ setup: setup({ twist: 'wind' }) }));
+      run(8);
+    }
+    expect(said.length).toBeGreaterThan(5);
+    said.forEach((t, i) => expect(said.slice(Math.max(0, i - 4), i)).not.toContainEqual(t));
+  });
+
   it('kaçana çoğu zaman takılır, her seferinde değil', () => {
     const { s, said } = make(true, 0.9);
     s.result(shot('wall'), game(), false);

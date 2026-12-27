@@ -6,7 +6,7 @@ import { nearMiss } from './scoring';
 
 export type Cue = keyof typeof RAW;
 
-/** Kabindekiler: maçı ciddiye alan spiker, panik hamam böceği Hamdi, kaprisli Diva ve hiçbir şeyi umursamayan Dayı */
+/** Kabindekiler: maçı ciddiye alan spiker, panik Hamdi, kaprisli Diva ve hiçbir şeyi umursamayan Dayı */
 export const CAST = { S: 'Spiker', B: 'Hamdi', D: 'Diva', R: 'Dayı' } as const;
 export type Who = keyof typeof CAST;
 
@@ -26,6 +26,8 @@ const SLOW_POWER = 0.45;
 const QUIET = 3;
 /** Bu goller her zaman söz ister */
 const GREAT: readonly Cue[] = ['rekor', 'can', 'alt', 'direk_gol', 'doksan'];
+/** Atış öncesinde son bu kadar sohbet yinelenmez; tek sözlük durumda susulur */
+const FRESH = 4;
 /** Kaçan atışa laf atma olasılığı */
 const TEASE = 0.7;
 const NARROW = (15 * Math.PI) / 180;
@@ -124,6 +126,8 @@ export class Spiker {
   private next: { cue: Cue; at: number; until: number } | null = null;
   private idle = 0;
   private nags = 0;
+  /** Atış öncesinde söylenen son sohbetler */
+  private recent: Talk[] = [];
   /** Son konuşulan golden beri sessiz geçilen goller */
   private quiet = 0;
 
@@ -139,13 +143,13 @@ export class Spiker {
     this.next = cue && { cue, at: ENTER, until: GIVE_UP };
   }
 
-  /** dance: golcü ve takımı bir yöre oyununa kalkacak; bunu her seferinde söyler */
+  /** dance: golcü ve takımı bir yöre oyununa kalkacak; bunu her seferinde söyler, açılışı hep spiker yapar */
   result(r: ShotResult, g: Game, record: boolean, dance: Dance | null = null): void {
     this.next = null;
     if (!this.on) return;
     if (dance) {
       this.quiet = 0;
-      return this.say([...this.bag.draw('nida'), ...this.bag.draw(dance)]);
+      return this.say([...one(LINES.nida.filter(([t]) => t![0] === 'S'), this.rnd), ...this.bag.draw(dance)]);
     }
     const cue = resultCue(r, g, record);
     if (r.flight.outcome !== 'goal') return this.rnd() < TEASE ? this.say(this.reply(g, cue)) : this.stop();
@@ -168,6 +172,7 @@ export class Spiker {
 
   /** Son sözün bitmesini bekler, sonra kapanışı yapar. */
   over(record: boolean): void {
+    this.recent = [];
     this.next = { cue: record ? 'rekor' : 'bitti', at: BREATH, until: 12 };
   }
 
@@ -189,7 +194,11 @@ export class Spiker {
       if (n.until < 0) this.next = null;
       else if (n.at <= 0 && !this.talking) {
         this.next = null;
-        this.say(this.bag.draw(n.cue));
+        const talk = this.bag.draw(n.cue);
+        if (!this.recent.includes(talk)) {
+          this.recent = [talk, ...this.recent].slice(0, FRESH);
+          this.say(talk);
+        }
       }
     }
     this.idle = waiting && !this.talking ? this.idle + dt : 0;
