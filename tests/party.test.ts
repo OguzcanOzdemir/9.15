@@ -53,7 +53,7 @@ describe('gol sevinci', () => {
       partyPose(a, b, kind, s);
       check(a, `golcü ${s.toFixed(2)} s`);
       if (ACTS[kind].team === 'halka' || s < ACTS[kind].act) continue;
-      for (const who of kind === 'guller' ? [1, 2, 3, 4] : [1]) {
+      for (const who of ACTS[kind].team === 'hilal' ? [1, 2, 3, 4] : [1]) {
         matePose(a, kind, s, who);
         check(a, `arkadaş ${who} ${s.toFixed(2)} s`);
       }
@@ -73,10 +73,33 @@ describe('gol sevinci', () => {
     expect(end.hips).toBeGreaterThan(low.hips + 0.3);
     expect(end.foot).toBeGreaterThan(0.25);
     for (const who of [1, 2, 3, 4]) expect(at(3.1, who).hips).toBeLessThan(at(1.85, who).hips - 0.25);
-    expect(turnIn(3.1, 0)).toBeGreaterThan(turnIn(1.85, 0) + 0.4);
+    expect(turnIn('guller', 3.1, 0)).toBeGreaterThan(turnIn('guller', 1.85, 0) + 0.4);
     // Son vuruş, ayağın yere indiği ana denk gelir
-    expect(BEATS.at(-1)![1]).toBe('vur');
-    expect(at(BEATS.at(-1)![0] + 0.02).foot).toBeGreaterThan(0.25);
+    expect(BEATS.guller.at(-1)![1]).toBe('vur');
+    expect(at(BEATS.guller.at(-1)![0] + 0.02).foot).toBeGreaterThan(0.25);
+  });
+
+  it('kolbastı: kürek çeker, çömelir, hep birlikte sıçrar, davulla iner ve yumruğu havada biter', () => {
+    const at = (s: number, who = 0) => {
+      if (who) matePose(a, 'kolbasti', s, who);
+      else partyPose(a, b, 'kolbasti', s);
+      a.fk();
+      const y = (n: string) => a.pos[Rig.id(n)]!.y;
+      return { hips: a.pos[0]!.y, foot: Math.min(y('footL'), y('footR')) - a.sole, fist: y('handR') - y('head'), left: y('handL') - y('head') };
+    };
+    const land = BEATS.kolbasti.at(-1)!;
+    expect(land[1]).toBe('vur');
+    for (const who of [0, 1, 2, 3, 4]) {
+      expect(at(3.05, who).hips).toBeLessThan(at(1.9, who).hips - 0.2);
+      expect(at(land[0] - 0.24, who).foot, 'sıçramıyor').toBeGreaterThan(0.2);
+      expect(at(land[0] + 0.03, who).foot, 'inmiyor').toBeLessThan(0.03);
+      const end = at(4.8, who);
+      expect(end.fist, 'yumruk inik').toBeGreaterThan(0.1);
+      expect(end.left).toBeLessThan(-0.2);
+    }
+    // Kürekte eller sırayla öne gider
+    const front = (s: number) => (partyPose(a, b, 'kolbasti', s), a.fk(), a.pos[Rig.id('handL')]!.z - a.pos[Rig.id('handR')]!.z);
+    expect(front(2.25) * front(2.475)).toBeLessThan(0);
   });
 
   it('omuzun kolla kalkması elleri ve dirseğin yönünü bozmaz', () => {

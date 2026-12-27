@@ -199,7 +199,7 @@ export class Sound {
     if (streak >= 3 && s % 2) this.burst('highpass', 6000, 0.035 * g, 0.001, 0.03);
   }
 
-  /** Kırşehir oyununun sesleri: davulun tokmağı ve çubuğu, kaşık, alkış, sondaki topuk */
+  /** Yöre oyunlarının sesleri: davulun tokmağı ve çubuğu, kaşık, alkış, sondaki topuk */
   drum(kind: 'dum' | 'tek' | 'kasik' | 'alkis' | 'vur'): void {
     if (this.ctx?.state !== 'running') return;
     if (kind === 'dum' || kind === 'vur') {

@@ -1,7 +1,7 @@
 import { Frustum, Matrix4, Quaternion, Raycaster, Vector2, Vector3, type Texture } from 'three';
 import { Character, type Look } from '../actors/character';
 import { fieldSpots } from '../actors/field';
-import { ACTS, BEATS, Deck, type Beat, type Party } from '../actors/party';
+import { ACTS, BEATS, danceOf, Deck, type Beat, type Party } from '../actors/party';
 import { arrive, FieldMan, Keeper, Kicker, WallMan, type Celebration } from '../actors/players';
 import { clash, RIVALS, rivalsFor } from '../actors/teams';
 import type { Game } from '../core/game';
@@ -52,7 +52,7 @@ export class World {
   private readonly rivals: { c: Character; keeper: boolean; number: number }[];
   /** Kamera golcüye döndü mü */
   private starred = false;
-  /** Kırşehir oyununun davulu ve kaşığı */
+  /** Yöre oyunlarının davulu, kaşığı ve alkışı */
   beat: (b: Beat) => void = () => {};
   private readonly deck = new Deck();
   /** Sevincin geçen karedeki saniyesi; yere vurma anı bununla yakalanır */
@@ -246,8 +246,8 @@ export class World {
     // Sevinç bitince ya da geçilince hemen yeni atış gelir; görüldüğü burada da yazılmazsa hep aynısı oynar
     if (this.starred) this.deck.shown();
     this.starred = false;
-    // Zorlanan cihazda saha seyrelir; Kırşehir'in gülleri eksik takımla oynanmaz
-    const few = this.stage.strained && this.act !== 'guller';
+    // Zorlanan cihazda saha seyrelir; yöre oyunları eksik takımla oynanmaz
+    const few = this.stage.strained && !danceOf(this.act);
     const spots = fieldSpots(s, few ? 2 : this.field.length);
     this.field.forEach((m, i) => m.place(spots[i]));
     this.goal.net.reset();
@@ -398,12 +398,14 @@ export class World {
         this.bits.burst('grass', at, 24, { x: 0, y: 0.8, z: 0 });
         this.rig.kick(0.05);
       }
-      if (party!.kind === 'guller')
-        for (const [at, beat] of BEATS)
+      const dance = danceOf(party!.kind);
+      const heel = dance === 'guller' ? 0.35 : 0;
+      if (dance)
+        for (const [at, beat] of BEATS[dance])
           if (this.partyAt + act < at && u + act >= at) {
             this.beat(beat);
             if (beat !== 'vur') continue;
-            this.bits.burst('grass', { x: star.x + Math.sin(star.yaw) * 0.35, y: 0.04, z: star.z + Math.cos(star.yaw) * 0.35 }, 24, { x: 0, y: 0.8, z: 0 });
+            this.bits.burst('grass', { x: star.x + Math.sin(star.yaw) * heel, y: 0.04, z: star.z + Math.cos(star.yaw) * heel }, 24, { x: 0, y: 0.8, z: 0 });
             this.rig.kick(0.05);
           }
       this.partyAt = u;

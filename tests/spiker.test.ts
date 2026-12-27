@@ -112,11 +112,11 @@ describe('spikerin sırası', () => {
     expect(talk({ top: true })).toBe(12);
   });
 
-  it("Kırşehir'in gülleri oynanırken her seferinde söyler", () => {
+  it.each(['guller', 'kolbasti'] as const)('%s oynanırken her seferinde söyler', (dance) => {
     const { s, said } = make();
-    for (let i = 0; i < 6; i++) s.result(shot('goal'), game(), false, true);
+    for (let i = 0; i < 6; i++) s.result(shot('goal'), game(), false, dance);
     expect(said.length).toBe(6);
-    for (const t of said) expect(LINES.guller).toContain(t[1]);
+    for (const t of said) expect(LINES[dance]).toContain(t[1]);
   });
 
   it('kaçana çoğu zaman takılır, her seferinde değil', () => {

@@ -343,7 +343,7 @@ export class FieldMan {
       if (team !== 'halka') {
         // Golcünün yanına dizilip onunla aynı hareketi yaparlar
         join = near;
-        face = star.yaw - (team === 'hilal' ? g.side * turnIn(s, rank) : 0);
+        face = star.yaw - (team === 'hilal' ? g.side * turnIn(star.kind, s, rank) : 0);
         w = smooth(0.05, 0.3, s) * (1 - near);
       } else {
         const then: Mood = rank % 2 ? 'alkis' : 'kollar';
@@ -389,7 +389,7 @@ export class FieldMan {
     rig.fk();
     if (join > 0) lift(rig);
     if (w > 0) arms(rig, mood, clock + i * 0.37, w);
-    const look = join > 0.5 && !(star!.kind === 'guller' && facing(s)) ? eye.clone() : star && this.home && s > 0.3 ? V(star.x, join > 0.5 ? 1 : 1.4, star.z) : ball.clone();
+    const look = join > 0.5 && !facing(star!.kind, s) ? eye.clone() : star && this.home && s > 0.3 ? V(star.x, join > 0.5 ? 1 : 1.4, star.z) : ball.clone();
     lookAt(rig, look.sub(group.position).applyAxisAngle(Y, -group.rotation.y), mood === 'bas' && w > 0.5 ? 0.2 : join > 0.5 ? ACTS[star!.kind].look : 0.7);
     rig.apply();
   }

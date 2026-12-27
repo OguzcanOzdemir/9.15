@@ -1,6 +1,6 @@
 import './style.css';
 import { Color, DirectionalLight, HemisphereLight, PerspectiveCamera, Scene } from 'three';
-import { ACTS } from './actors/party';
+import { ACTS, danceOf } from './actors/party';
 import { Sound } from './core/audio';
 import { Game, type Mode } from './core/game';
 import { daySeed, shotsIn } from './core/rules';
@@ -159,7 +159,7 @@ async function boot(): Promise<void> {
       const record = passed && game.mode !== 'duello';
       const act = goal && game.mode !== 'sure' ? world.act : null;
       game.encore = (act && ACTS[act].extra) || 0;
-      spiker.result(r, game, record, act === 'guller');
+      spiker.result(r, game, record, danceOf(act));
       if (passed) {
         if (record) hud.toast('Yeni rekor!', 'Bundan sonrası bonus');
         else hud.toast('Öne geçtin!', 'Farkı aç');
