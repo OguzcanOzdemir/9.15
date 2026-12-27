@@ -10,7 +10,10 @@
     ["B: [loud, professional] Alo, alo! Ses bir, ses iki!", "S: [fed up, deadpan] Hamdi, o mikrofon değil, sosis!", "B: [mouth full] Biliyorum, bitti zaten!"],
     ["S: [cheerful host] Yanımda Hamdi, Diva ve Dayı var sayın seyirciler!", "D: [sassy] Önce benim adımı söyle şekerim!"],
     ["S: [cheerful host] Dayı, bu akşam heyecanlı mısın?", "R: [flat, unbothered] Ben dinozorları gördüm evladım. Heyecan bitti."],
-    ["B: [amazed] Seyirciye bak! Kaç lahmacun eder bu?", "R: [flat, unbothered] Sayma evladım, uykun kaçar."]
+    ["B: [amazed] Seyirciye bak! Kaç lahmacun eder bu?", "R: [flat, unbothered] Sayma evladım, uykun kaçar."],
+    "S: [mock serious] Bu kabinde bilimi şaşırtan üç kişi oturuyor sayın seyirciler!",
+    "S: [confident, then deadpan] Bu kabinde aklı başında tek kişi benim. O da şüpheli.",
+    "S: [conspiratorial] Birazdan söyleyeceklerim yüzünden uzaylılar beni arayabilir!"
   ],
   "basla_sure": [
     ["S: [rushed, excited] İki dakikan var! Yumurta bile rafadan olmaz!", "B: [suddenly hopeful] Yumurta mı var? Nerede?"],
@@ -51,18 +54,24 @@
     ["B: [screaming] Uçuyorum! Tutun beni! Tutun!", "R: [flat, unbothered] Bırakın gitsin. Yemeğe döner."]
   ],
   "gezen": [
-    ["S: [excited, ironic] Hedef gezmeye çıkmış, akşama gelir!", "B: [casual] Gelirken ekmek alsın!"]
+    ["S: [excited, ironic] Hedef gezmeye çıkmış, akşama gelir!", "B: [casual] Gelirken ekmek alsın!"],
+    "S: [amazed] Hedef o kadar hızlı ki durmayı unutmuş!"
   ],
   "altin": [
-    ["D: [dazzled] Altın top bu! Düğünde taksan gelin ağlar!", "B: [greedy] Dişimle bir bakayım, hakiki mi?"]
+    ["D: [dazzled] Altın top bu! Düğünde taksan gelin ağlar!", "B: [greedy] Dişimle bir bakayım, hakiki mi?"],
+    "S: [dazzled] Burası kuyumcu gibi bu akşam! Altın top geldi!"
   ],
   "usta": [
-    ["S: [excited, ironic] Kalede usta var! Çırağı da çay getiriyor!", "B: [cheerful] Bana da bir tane, dört şekerli!"]
+    ["S: [excited, ironic] Kalede usta var! Çırağı da çay getiriyor!", "B: [cheerful] Bana da bir tane, dört şekerli!"],
+    "S: [awestruck] Kalede kanatsız uçan biri var! Ruhsatı nerede?",
+    "S: [admiring, amused] Bu kaleci emekliliği unutmuş, sakın hatırlatmayın!"
   ],
   "son_can": [
     ["S: [tense whisper rising] Son can! Bilet tek yön, dönüşü yok!", "B: [panicked] Duktur çağırın! Yedek can getirsin!"],
     ["S: [tense whisper rising] Son hakkın evladım! Annen gözünü kapattı!", "D: [sassy] Ben de kapattım, rimelim aksın istemem!"],
-    ["D: [fainting] Son can mı? Ay bayılacağım!", "R: [flat, unbothered] Sağ tarafa bayıl. Solda çay var."]
+    ["D: [fainting] Son can mı? Ay bayılacağım!", "R: [flat, unbothered] Sağ tarafa bayıl. Solda çay var."],
+    "S: [tense, whispering] Son can! Hocanın sakız çiğneme hızı arttı!",
+    "S: [tense, breathless] Son can! Benim nabzımı da tabelaya yazın!"
   ],
   "bekle": [
     ["B: [panicked] Vuracak mısın, çay mı demleyelim?", "D: [sassy] Bana sade kahve, köpüğü bol olsun!"],
@@ -71,7 +80,12 @@
     "S: [impatient, ironic] Rize'nin çayı demlendi, sen hâlâ vuracaksın!",
     "S: [impatient, ironic] Kars'ın kaşarı bile bu kadar beklemez, vur artık!",
     ["B: [confused] Telsiz arızalı galiba.", "S: [fed up, deadpan] Hamdi, elindeki kumanda!"],
-    ["B: [conspiratorial whisper] Işığı kapatın, belki öyle vurur!", "S: [fed up, deadpan] Kapatırsak seni bulamayız Hamdi!"]
+    ["B: [conspiratorial whisper] Işığı kapatın, belki öyle vurur!", "S: [fed up, deadpan] Kapatırsak seni bulamayız Hamdi!"],
+    "S: [fed up, deadpan] Hamdi, senin aklın benim için hâlâ bir bilmece!",
+    "S: [teasing] Diva, o kirpiklere doğal diyen, Ay'a da peynir der!",
+    "S: [ironic] Hamdi, sen futboldan anlıyorsan ben de dalgıcım!",
+    "S: [teasing, laughing] Hamdi, sen fıkra anlatınca çaylar bile soğuyor!",
+    "S: [pleading, ironic] Hamdi, beş dakika sus, memleket kalkınsın!"
   ],
   "hazir": [
     "S: [suspenseful] Topun başında! Mahalledeki camcının en sevdiği isim!",
@@ -79,15 +93,24 @@
     "S: [suspenseful] Herkes nefesini tuttu! Yan komşu da dahil!",
     ["S: [suspenseful] Hadi aslanım! Annen izliyor, rezil etme bizi!", "D: [smug] Annesi beni izliyor canım!"],
     ["B: [secretive, serious] Kendi işimizi kendimiz görelim.", "S: [fed up, deadpan] Sen otur Hamdi, sen otur!"],
-    ["S: [cheerful host] Diva, tahminin nedir?", "D: [sassy] Tahminim çok güzelim!"]
+    ["S: [cheerful host] Diva, tahminin nedir?", "D: [sassy] Tahminim çok güzelim!"],
+    "S: [mock serious] Bakışları sert ama kendisi ev çocuğu!",
+    "S: [self-important] Ben bu kabinin ciddi yüzüyüm. Hamdi de mutfağı.",
+    "S: [worried, deadpan] Dayı, seninle aynı fikirdeyim. Hemen doktora gidiyorum.",
+    "S: [proud, teasing] Ben maç anlatırken sen daha emekliyordun Hamdi!"
   ],
   "memleket": [
     ["S: [excited, ironic] Zemin Niğde'nin patates tarlası gibi! Toptan önce patates çıkacak!", "B: [drooling] Kızartmasını da isterim!"],
-    ["S: [cheerful host] Dayı, memleket neresi?", "R: [flat, unbothered] Kahvenin arkası. Soba tarafı."]
+    ["S: [cheerful host] Dayı, memleket neresi?", "R: [flat, unbothered] Kahvenin arkası. Soba tarafı."],
+    "S: [nostalgic, warm] Küçükken bir elinde simit, ayağında topla gezerdi!",
+    "S: [mock documentary voice] Bizim bakkalla aynı hastanede doğmuş. Tesadüf mü?",
+    "S: [mock documentary voice] Top şimdi onda. Eniştesi minibüs şoförü sevgili seyirciler!"
   ],
   "seride": [
     "S: [excited, ironic] Ayağı ısındı! Üstünde yumurta kırılır!",
-    ["B: [villainous whisper] Nükleer başlıklar aktif edildi.", "S: [fed up, deadpan] Hamdi, bırak o düğmeyi!"]
+    ["B: [villainous whisper] Nükleer başlıklar aktif edildi.", "S: [fed up, deadpan] Hamdi, bırak o düğmeyi!"],
+    "S: [grand, proud] Başı dik, göğsü önde, çorabı düşük geliyor!",
+    "S: [excited] Ayaklı gol geliyor, bir tane daha istiyor!"
   ],
   "nida": [
     "S: [screaming goal call] Vurdu ve gol!",
@@ -117,17 +140,24 @@
     ["B: [ecstatic, tangled] Gol oldu, sevinçten ayaklarım birbirine girdi!", "D: [sassy] Üstüme düşme, elbise yeni!"],
     ["B: [screaming with joy] Gol! Gol! Dayı kalk, gol oldu!", "R: [flat, unbothered] Gördüm evladım. Oturarak da görülüyor."],
     ["S: [cheerful host] Muhteşem bir gol! Dayı, ne dersin?", "R: [flat, unbothered] Çayım soğudu."],
-    ["B: [panicked] Kaleci nereye gitti? Nereye?", "R: [flat, unbothered] İçine kapanmıştır."]
+    ["B: [panicked] Kaleci nereye gitti? Nereye?", "R: [flat, unbothered] İçine kapanmıştır."],
+    "S: [amazed, ecstatic] Bu çocuk neyin nesi, kimin fesi!",
+    "S: [delighted] Bu golün albümü çıkar, kaseti bile satar!",
+    "S: [ecstatic, laughing] Karadeniz'in dünyaya yolladığı en tehlikeli hamsi bu!",
+    "S: [amazed, ecstatic] Bu futbolcu falan değil, sihirbaz! Şapkasını kontrol edin!"
   ],
   "doksan": [
     "S: [amazed, ecstatic] Çatala astı! Palto mu bu, top mu?",
     "S: [amazed, ecstatic] Doksandan girdi! Kuş yuvasını bozdun be vicdansız!",
     "S: [amazed, ecstatic] Isparta halısını doksana serdi! İlmek ilmek!",
-    ["S: [cheerful host] Tam doksana! Böyle gol gördün mü Dayı?", "R: [flat, unbothered] Gördüm. O da güzeldi."]
+    ["S: [cheerful host] Tam doksana! Böyle gol gördün mü Dayı?", "R: [flat, unbothered] Gördüm. O da güzeldi."],
+    "S: [screaming, ecstatic] Görülmedi böyle gol! Bunun fabrikası kapandı!",
+    "S: [lovestruck, ecstatic] Boyacının son fırçası! Çerçeveletip salona asın!"
   ],
   "alt": [
     "S: [delighted] Baraj zıpladı, top alttan geçti! Metro mübarek!",
-    "S: [delighted] Alttan geçti! Derinkuyu yeraltı şehrinden yol bulmuş!"
+    "S: [delighted] Alttan geçti! Derinkuyu yeraltı şehrinden yol bulmuş!",
+    "S: [baffled, ecstatic] Barajın altından! Yönetmenim, benim beynim tatile çıktı!"
   ],
   "direk_gol": [
     ["S: [delighted] Direğe çarptı girdi! Önce kapıyı çaldı, sonra buyurdu!", "B: [proud] Biz hiç çalmayız, direkt gireriz!"],
@@ -137,17 +167,23 @@
     "B: [panicked] Ne vurdun be! Topun sahibi şikâyetçi olacak!",
     "S: [amazed] Öyle bir vurdu ki topun ömrü kısaldı!",
     "B: [panicked] Adana'nın acılısı gibi vurdu! Kaleden duman çıktı!",
-    ["B: [panicked] Top bana doğru geliyor sandım!", "R: [flat, unbothered] Terlik değilse korkma."]
+    ["B: [panicked] Top bana doğru geliyor sandım!", "R: [flat, unbothered] Terlik değilse korkma."],
+    "S: [ecstatic, proud] Üstün sanayi sitesi teknolojisi!",
+    "S: [theatrical, passionate] Laf uçar, fatura kalır! Bu vurunca filede delik kalır!",
+    "S: [amazed shouting] Top öyle hızlı ki gölgesi ofsaytta kaldı!"
   ],
   "hedef": [
-    ["S: [ecstatic] Tam isabet! Lunaparkta büyük ayıyı kaptı!", "D: [sassy] Ayıyı bana verin, arabada otursun!"]
+    ["S: [ecstatic] Tam isabet! Lunaparkta büyük ayıyı kaptı!", "D: [sassy] Ayıyı bana verin, arabada otursun!"],
+    "S: [ecstatic] Tam hedef! O ayak parlatılır, vitrine konur!"
   ],
   "seri": [
     "S: [out of control, ecstatic] Yine attı! Bu maçın faturası kalecinin adına!",
     "S: [out of control, ecstatic] Peş peşe atıyor! Fırından ekmek çıkar gibi!",
     "S: [out of control, ecstatic] Aydın inciri gibi golleri ipe diziyor!",
     ["B: [backing off, sulky] Tamam kardeş, bişey demedik.", "D: [scolding] Dedin Hamdi, hepsini duydum!"],
-    ["B: [screaming with joy] Yine attı! Yine attı! Dayı yine attı!", "R: [flat, unbothered] Bakkal defteri gibi. Yazıyor da yazıyor."]
+    ["B: [screaming with joy] Yine attı! Yine attı! Dayı yine attı!", "R: [flat, unbothered] Bakkal defteri gibi. Yazıyor da yazıyor."],
+    "S: [ecstatic] O simitli çocuktan eser kalmadı, gol makinesi geldi!",
+    "S: [laughing, amazed] Attıkça gençleşiyor, yakında biberon ister!"
   ],
   "can": [
     ["S: [delighted] Bir can geldi! Bakkaldan para üstü gibi!", "B: [confused] Sakız mı verdi, can mı?"],
@@ -167,7 +203,11 @@
     ["B: [heartbroken] Komşuluk ölmüş!", "S: [fed up, deadpan] Kaleci sana gol mü verecekti Hamdi?"],
     ["B: [traumatized] Kaleci beni de yakalayacak sandım!", "S: [fed up, deadpan] Topu tuttu Hamdi, çık masanın altından!"],
     ["B: [panicked] Tuttu! Nasıl tuttu bunu?", "R: [flat, unbothered] Eliyle evladım."],
-    ["S: [shocked] Kaleci bir kez daha devleşti!", "R: [flat, unbothered] Annesi iyi beslemiş."]
+    ["S: [shocked] Kaleci bir kez daha devleşti!", "R: [flat, unbothered] Annesi iyi beslemiş."],
+    "S: [overjoyed, laughing] Kaleciyi iki yanağından, bir de eldiveninden öpüyorum!",
+    "S: [excited, then deadpan] Bunu kurtarana helal olsun diyecektim. Kurtardı.",
+    "S: [baffled] Kaleci topu çıkardı, ben işin içinden çıkamadım!",
+    "S: [amazed, ironic] Ağzınla kuş değil, deve tutsan bu kaleciye yaranamazsın!"
   ],
   "yavas": [
     ["D: [bored] Bu şutla mı? Kaleci araya bir çay sıkıştırdı!", "B: [hopeful] Yanında bisküvi var mıydı?"],
@@ -195,7 +235,8 @@
     "S: [mocking] Yandan gitti! Navigasyon rotayı yeniden hesaplıyor!",
     "S: [mocking] Kale Konya Ovası kadar geniş, sen yine dışarı attın!",
     "S: [mocking] Top Van kahvaltısına gitti! İki saatten önce dönmez!",
-    ["S: [mocking] Kaleyi bulamadı sayın seyirciler!", "R: [flat, unbothered] Adres sorsaydı ya."]
+    ["S: [mocking] Kaleyi bulamadı sayın seyirciler!", "R: [flat, unbothered] Adres sorsaydı ya."],
+    "S: [rising excitement, then baffled] Yürüyor, koşuyor, uçuyor! Nereye kaçıyorsun be top!"
   ],
   "kacti": [
     "S: [devastated] Bunu Ezel'in kör annesi Meliha bile atardı be oğlum!",
@@ -205,7 +246,8 @@
     "S: [cheerful host] Ramiz Dayı bile buna söyleyecek söz bulamaz!",
     "S: [devastated] Sen en iyisi masa tenisine yazıl!",
     "S: [devastated] Kırşehir Kaman'ın cevizinden hiç yemedin mi? Zekâyı artırır!",
-    ["B: [baffled shouting] Nee diyoğğn oğluumm!", "S: [fed up, deadpan] Kaçtı diyorum Hamdi, kaçtı!"]
+    ["B: [baffled shouting] Nee diyoğğn oğluumm!", "S: [fed up, deadpan] Kaçtı diyorum Hamdi, kaçtı!"],
+    "S: [lecturing, ironic] Frikik atmak atari oynamaya benzemez!"
   ],
   "rezil": [
     "B: [panicked] Ayağını seveyim, o nasıl şut?",
@@ -214,7 +256,9 @@
     "S: [mocking, disgusted] Bu yeteneksizlik doğuştan mı?",
     "S: [mocking, disgusted] Bu şutu gören futbol topu istifa etti!",
     ["S: [cheerful host] Dayı, bu şutu nasıl buldun?", "R: [flat, unbothered] Aramadım ki."],
-    ["B: [panicked] Bu neydi böyle? Neydi?", "R: [flat, unbothered] Gençlik işte."]
+    ["B: [panicked] Bu neydi böyle? Neydi?", "R: [flat, unbothered] Gençlik işte."],
+    "S: [bewildered, pleading] Yönetmenim, top oynamak böyle mi oluyordu?",
+    "S: [bewildered, serious] Ben iki okul bitirdim, böyle bir vuruşa rastlamadım!"
   ],
   "kil_payi": [
     "S: [agonized] Az daha giriyordu! Ama az dahaya puan yok!",
@@ -231,7 +275,8 @@
     ["D: [dramatic wailing] Ayyyh ayağam kırıldı!", "B: [panicked] Duktur! Divanın topuğu gitti!"]
   ],
   "bozuldu": [
-    "D: [shocked gasp] Nazar değdi! Kim maşallah demedi?"
+    "D: [shocked gasp] Nazar değdi! Kim maşallah demedi?",
+    "S: [devastated] Seri bitti! Bebek yüzlü çocuk bile kaş çattı!"
   ],
   "yine_kacti": [
     "D: [giggling] Bir daha kaçtı! Kramponları ters mi giydin?",
@@ -240,12 +285,15 @@
   ],
   "bitti": [
     ["S: [cheerful host] Hamdi, son sözün?", "B: [hopeful] Artan çekirdek var mı?"],
-    ["S: [cheerful host] Maç bitti! Dayı, gecenin özeti?", "R: [flat, unbothered] Oturduk, kalktık."]
+    ["S: [cheerful host] Maç bitti! Dayı, gecenin özeti?", "R: [flat, unbothered] Oturduk, kalktık."],
+    "S: [exhausted, laughing] Maç bitti! Ev taşırken bile bu kadar yorulmadım!"
   ],
   "rekor": [
     ["S: [screaming with pride] Rekor kırdı! Muhtarlıktan plaket geliyor!", "D: [sassy] Plaketi ben vereyim, saçım hazır!"],
     ["S: [screaming with pride] Yeni rekor! Ağrı Dağı'nın tepesine bayrağı dikti!", "B: [ecstatic] Lülülülü! Tarihe geçtik kardeş!"],
-    ["S: [screaming with pride] Yeni rekor! Tarih yazıldı!", "R: [flat, unbothered] Kurşun kalemle yazın. Yarın yine değişir."]
+    ["S: [screaming with pride] Yeni rekor! Tarih yazıldı!", "R: [flat, unbothered] Kurşun kalemle yazın. Yarın yine değişir."],
+    "S: [out of control, ecstatic] Rekor! O ayağı öperim, yine öperim, pişman da olmam!",
+    "S: [screaming with pride] Yeni rekor! Bakkal defteri artık uğurlu defterim!"
   ],
   "guller": [
     "S: [joyful, festive] Kırşehir'in gülleri oyununu oynuyorlar, düğün yerine döndü!"
