@@ -122,7 +122,7 @@ Sahnede 1 birim 1 metredir.
 - Golden sonra kamera golcüye döner. On altı sevinç var, kimini takım birlikte yapar; hepsi görülmeden hiçbiri yinelenmez. Yalnızca yöre oyunları (Kırşehir'in Gülleri, kolbastı, topal oyun havası, halay) her turda ikişer kez oynanır; davulu, kaşığı ve alkışı kodla üretilir, spiker onları her seferinde duyurur (`src/actors/party.ts`)
 - Açılışta yazı ne diyorsa statta o olur: ışıklar yanar, taraftar gelir, pankartlar açılır, takımlar çıkar. Dokununca geçilir (`src/scene/show.ts`)
 - Güzel gollerden sonra ağır çekim tekrar
-- Yayın kabininde üç kişi: maçı anlatan alaycı spiker, hamam böceği Hamdi ve Diva. Barajı, rüzgârı, golü ve kaçanı 350'den fazla sözle tiye alır, birbirlerinin lafına girip atışırlar; altyazıda konuşanın adı yazar. Memleket şakaları da yapar: Niğde'nin patatesi, Kaman'ın cevizi, Maraş'ın dondurması. Ne söyleyeceğini o an sahada olan belirler (`src/core/spiker.ts`), sözler `src/core/lines.json` dosyasındadır. Her gole konuşmaz, güzel golleri kaçırmaz. Menüden susturulabilir
+- Yayın kabininde dört kişi: maçı anlatan alaycı spiker, panik hamam böceği Hamdi, kaprisli Diva ve hiçbir şeyi umursamayan Dayı. Barajı, rüzgârı, golü ve kaçanı 400'den fazla sözle tiye alır, birbirlerinin lafına girip atışırlar; altyazıda konuşanın adı yazar. Memleket şakaları da yapar: Niğde'nin patatesi, Kaman'ın cevizi, Maraş'ın dondurması. Ne söyleyeceğini o an sahada olan belirler (`src/core/spiker.ts`), sözler `src/core/lines.json` dosyasındadır. Her gole konuşmaz, güzel golleri kaçırmaz. Menüden susturulabilir
 - Oyuncum: Seviye atladıkça açılan formalar, kramponlar ve toplar; ten, saç, saç rengi ve numara seçimi serbest. Takma ad formanın sırtında Türkçe harflerle yazar (`src/core/locker.ts`)
 - Vuruş, direk, file ve seyirci sesleri; seriyle hızlanan tribün davulu
 
@@ -196,7 +196,7 @@ tools/         Modelleri, klipleri, dokuları ve spikerin sesini üreten betikle
 
 `physics` klasörü Three.js'e bağımlı değildir. Böylece ayrı test edilir ve puanı doğrulayan sunucuda da aynısı çalışır.
 
-Spikere söz eklemek için `src/core/lines.json` dosyasına yaz (`S:` spiker, `B:` Hamdi, `D:` Diva; atışma dizi olarak yazılır), sonra `tools/build_spiker.py` ile seslendirip paketle (ElevenLabs anahtarı gerekir); sesi olmayan söz testten geçmez.
+Spikere söz eklemek için `src/core/lines.json` dosyasına yaz (`S:` spiker, `B:` Hamdi, `D:` Diva, `R:` Dayı; ardından köşeli ayraçta İngilizce oyunculuk notu gelir, atışma dizi olarak yazılır), sonra `tools/build_spiker.py` ile seslendirip paketle (ElevenLabs anahtarı gerekir); sesi olmayan söz testten geçmez.
 
 Logo `tools/build_logo.py` ile yazıtipinden üretilir; iPhone ana ekranı için `public/apple-touch-icon.png` kullanılır.
 

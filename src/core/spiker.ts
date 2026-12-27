@@ -6,11 +6,11 @@ import { nearMiss } from './scoring';
 
 export type Cue = keyof typeof RAW;
 
-/** Kabindekiler: maçı ciddiye alan spiker, hamam böceği Hamdi ve Diva */
-export const CAST = { S: 'Spiker', B: 'Hamdi', D: 'Diva' } as const;
+/** Kabindekiler: maçı ciddiye alan spiker, panik hamam böceği Hamdi, kaprisli Diva ve hiçbir şeyi umursamayan Dayı */
+export const CAST = { S: 'Spiker', B: 'Hamdi', D: 'Diva', R: 'Dayı' } as const;
 export type Who = keyof typeof CAST;
 
-/** Bir sohbet: sırayla söylenen, başında konuşanın harfi olan cümleler. Dosyada tek cümlelikler düz yazılır. */
+/** Bir sohbet: sırayla söylenen, başında konuşanın harfi ve köşeli ayraçta oyunculuk notu olan cümleler. Dosyada tek cümlelikler düz yazılır. */
 export type Talk = readonly string[];
 export const LINES = Object.fromEntries(Object.entries(RAW).map(([cue, talks]) => [cue, talks.map((t) => (typeof t === 'string' ? [t] : t))])) as unknown as Record<Cue, readonly Talk[]>;
 

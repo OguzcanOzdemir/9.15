@@ -70,7 +70,7 @@ describe('spikerin sözleri', () => {
     for (const talk of Object.values(LINES).flat()) {
       expect(talk.length).toBeLessThanOrEqual(3);
       talk.forEach((t, i) => {
-        expect(t).toMatch(/^[SBD]: \S/);
+        expect(t).toMatch(/^[SBDR]: \[[^\]]+\] [^[\]]+$/);
         expect(CAST).toHaveProperty(t[0]!);
         expect(t[0]).not.toBe(talk[i - 1]?.[0]);
       });

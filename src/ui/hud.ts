@@ -52,7 +52,7 @@ export class Hud {
     for (const b of all('[data-spiker]')) b.textContent = on ? 'Spikeri sustur' : 'Spikeri aç';
   }
 
-  /** Kabinde o an söylenen söz; başındaki harf konuşanı söyler */
+  /** Kabinde o an söylenen söz; başındaki harf konuşanı söyler, oyunculuk notu gösterilmez */
   subtitle(text: string | null): void {
     const p = $('booth');
     p.hidden = !text;
@@ -61,7 +61,7 @@ export class Hud {
     const name = document.createElement('b');
     name.textContent = CAST[who];
     p.dataset.who = who;
-    p.replaceChildren(name, text.slice(3));
+    p.replaceChildren(name, text.slice(3).replace(/\[.*?\] */g, ''));
     p.getAnimations().forEach((a) => (a.currentTime = 0));
   }
 
