@@ -112,7 +112,7 @@ describe('spikerin sırası', () => {
     expect(talk({ top: true })).toBe(12);
   });
 
-  it.each(['guller', 'kolbasti'] as const)('%s oynanırken her seferinde söyler', (dance) => {
+  it.each(['guller', 'kolbasti', 'topal'] as const)('%s oynanırken her seferinde söyler', (dance) => {
     const { s, said } = make();
     for (let i = 0; i < 6; i++) s.result(shot('goal'), game(), false, dance);
     expect(said.length).toBe(6);

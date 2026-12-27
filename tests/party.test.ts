@@ -69,7 +69,7 @@ describe('gol sevinci', () => {
     };
     const [up, low, end] = [at(1.85), at(3.1), at(4.9)];
     expect(up.hand).toBeGreaterThan(0.1);
-    expect(up.hips - low.hips).toBeGreaterThan(0.3);
+    expect(up.hips - low.hips).toBeGreaterThan(0.45);
     expect(end.hips).toBeGreaterThan(low.hips + 0.3);
     expect(end.foot).toBeGreaterThan(0.25);
     for (const who of [1, 2, 3, 4]) expect(at(3.1, who).hips).toBeLessThan(at(1.85, who).hips - 0.25);
@@ -90,7 +90,7 @@ describe('gol sevinci', () => {
     const land = BEATS.kolbasti.at(-1)!;
     expect(land[1]).toBe('vur');
     for (const who of [0, 1, 2, 3, 4]) {
-      expect(at(3.05, who).hips).toBeLessThan(at(1.9, who).hips - 0.2);
+      expect(at(3.5, who).hips).toBeLessThan(at(1.9, who).hips - 0.25);
       expect(at(land[0] - 0.24, who).foot, 'sıçramıyor').toBeGreaterThan(0.2);
       expect(at(land[0] + 0.03, who).foot, 'inmiyor').toBeLessThan(0.03);
       const end = at(4.8, who);
@@ -99,7 +99,27 @@ describe('gol sevinci', () => {
     }
     // Kürekte eller sırayla öne gider
     const front = (s: number) => (partyPose(a, b, 'kolbasti', s), a.fk(), a.pos[Rig.id('handL')]!.z - a.pos[Rig.id('handR')]!.z);
-    expect(front(2.25) * front(2.475)).toBeLessThan(0);
+    expect(front(2.0) * front(2.2)).toBeLessThan(0);
+  });
+
+  it('topal: golcü elini bacağına koyup seker, tek ayakta duraksar, doğrulup biter; basan ayak kaymaz', () => {
+    const at = (s: number) => {
+      partyPose(a, b, 'topal', s);
+      a.fk();
+      const pos = a.pos.map((p) => p.clone());
+      return (n: string) => pos[Rig.id(n)]!.clone();
+    };
+    const drop = at(2.1);
+    const thigh = drop('upperLegR').lerp(drop('lowerLegR'), 0.66);
+    expect(drop('handR').distanceTo(thigh), 'el bacakta değil').toBeLessThan(0.25);
+    const wait = at(3.12);
+    expect(wait('footR').y - a.sole, 'tek ayakta durmuyor').toBeGreaterThan(0.18);
+    expect(wait('footL').y - a.sole).toBeLessThan(0.02);
+    const end = at(4.8);
+    expect(end('head').y).toBeGreaterThan(drop('head').y + 0.1);
+    for (const h of ['handL', 'handR']) expect(end(h).y).toBeGreaterThan(end('head').y);
+    // Davulla basılan sağ ayak, vuruş boyunca olduğu yerde kalır
+    for (const n of [1, 2]) expect(at(1.5 + n * 0.5 + 0.03)('footR').distanceTo(at(1.5 + n * 0.5 + 0.18)('footR'))).toBeLessThan(0.03);
   });
 
   it('omuzun kolla kalkması elleri ve dirseğin yönünü bozmaz', () => {

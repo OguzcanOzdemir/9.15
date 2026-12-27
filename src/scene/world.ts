@@ -399,7 +399,7 @@ export class World {
         this.rig.kick(0.05);
       }
       const dance = danceOf(party!.kind);
-      const heel = dance === 'guller' ? 0.35 : 0;
+      const heel = dance === 'guller' ? 0.35 : dance === 'topal' ? 0.7 : 0;
       if (dance)
         for (const [at, beat] of BEATS[dance])
           if (this.partyAt + act < at && u + act >= at) {

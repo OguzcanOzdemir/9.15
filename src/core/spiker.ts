@@ -1,3 +1,4 @@
+import type { Dance } from '../actors/party';
 import type { Game, ShotResult } from './game';
 import LINES from './lines.json';
 import { nearMiss } from './scoring';
@@ -130,7 +131,7 @@ export class Spiker {
   }
 
   /** dance: golcü ve takımı bir yöre oyununa kalkacak; bunu her seferinde söyler */
-  result(r: ShotResult, g: Game, record: boolean, dance: 'guller' | 'kolbasti' | null = null): void {
+  result(r: ShotResult, g: Game, record: boolean, dance: Dance | null = null): void {
     this.next = null;
     if (!this.on) return;
     if (dance) {
