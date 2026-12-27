@@ -18,6 +18,8 @@ TAKES = 6
 # Heyecan: ses iki yarım ton incelir, konuşma hızlanır
 LIFT = 2 ** (2 / 12)
 PACE = 1.08
+# Yazıldığı gibi verilince fısıltıyla okunan sözün modele verilen biçimi
+SAY = {'Cipsi bırak!': 'Cipsi, bırak!!!'}
 
 
 def name(text):
@@ -48,7 +50,7 @@ def uret(out, part):
         takes = []
         for seed in range(TAKES):
             np.random.seed(seed)
-            wav = np.ravel(voice.synthesize(text, voice_style=style, lang='tr', speed=1.15)[0]).astype(np.float32)
+            wav = np.ravel(voice.synthesize(SAY.get(text, text), voice_style=style, lang='tr', speed=1.15)[0]).astype(np.float32)
             wav = librosa.effects.trim(wav, top_db=38)[0]
             low = librosa.resample(wav, orig_sr=SR, target_sr=16000)
             f0, voiced, _ = librosa.pyin(low, fmin=65, fmax=400, sr=16000, frame_length=1024)
