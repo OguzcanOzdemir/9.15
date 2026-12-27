@@ -25,6 +25,8 @@ BATCH = 8
 # Bundan kötü anlaşılan söz yeniden okutulur
 CLEAR = 0.8
 TRIES = 3
+# Son 60 ms'si sözün gövdesinden bu kadar kısık değilse sonu kırpılmıştır, dB
+TAIL = -10
 
 # Kadronun ses tarifleri; tasarlanıp seçilen seslerin kimlikleri tools/sesler.json dosyasında
 CAST = {
@@ -113,6 +115,12 @@ def read(out, who, keys, seed):
     return [wav[a:b] for a, b in zip(cuts, [*cuts[1:], len(wav)])]
 
 
+def tail(wav):
+    """Sözün sonunun gövdesine göre düzeyi, dB"""
+    db = lambda x: 20 * np.log10(np.sqrt((x ** 2).mean()) + 1e-6)
+    return db(wav[-SR * 6 // 100:]) - db(wav[np.abs(wav) > 0.05 * np.abs(wav).max()])
+
+
 def uret(out):
     import librosa, soundfile as sf
     from faster_whisper import WhisperModel
@@ -125,6 +133,9 @@ def uret(out):
         segs, _ = ear.transcribe(librosa.resample(wav, orig_sr=SR, target_sr=16000), language='tr', beam_size=1)
         heard = ' '.join(s.text for s in segs).strip()
         match = difflib.SequenceMatcher(None, plain(spoken(k)), plain(heard)).ratio()
+        # Sonu kırpılan söz anlaşılsa da yeniden okutulur
+        if tail(wav) > TAIL:
+            match *= 0.75
         had = load(k)
         if had is None or match > had['match']:
             sf.write(out / f'{name(k)}.wav', wav, SR)
@@ -156,6 +167,8 @@ def paketle(out):
         # Bütün sözler aynı düzeyde: duraklar sayılmadan ölçülür, sivri uçlar bastırılır
         loud = np.abs(pcm) > 0.05 * np.abs(pcm).max()
         pcm = np.tanh(pcm * 0.2 / np.sqrt((pcm[loud] ** 2).mean())) * 0.95
+        fade = 24000 * 4 // 100
+        pcm[-fade:] *= np.linspace(1, 0, fade)
         return run(['-f', 'f32le', '-ar', '24000', '-ac', '1', '-i', '-', '-b:a', '48k', '-map_metadata', '-1', '-f', 'mp3'], pcm.astype(np.float32).tobytes()), len(pcm) / 24000
 
     head, body = {}, b''

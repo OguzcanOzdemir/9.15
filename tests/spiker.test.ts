@@ -96,13 +96,16 @@ describe('spikerin sırası', () => {
   const make = (on = true, luck = 0.5) => {
     const said: (readonly string[])[] = [];
     const seen: (string | null)[] = [];
-    const s = new Spiker({ speak: (t) => (said.push(t), t.map(() => 2)), hush: () => {}, voice: () => voice.now }, (t) => seen.push(t), on, () => luck);
+    /** Sözlerin süresi ve yarıda kapatılan sohbetlerde söylenmesine izin verilen söz sayısı */
+    const sec = { now: 0.6 };
+    const kept: number[] = [];
+    const s = new Spiker({ speak: (t) => void said.push(t), time: () => sec.now, keep: (n) => kept.push(n), hush: () => kept.push(0), voice: () => voice.now }, (t) => seen.push(t), on, () => luck);
     /** Ses kapalıyken altyazı süresiyle yürür */
     const voice: { now: Voice } = { now: 'kapali' };
     const run = (sec: number, waiting = false) => {
       for (let t = 0; t < sec; t += 1 / 60) s.update(1 / 60, waiting);
     };
-    return { s, said, seen, run, voice };
+    return { s, said, seen, run, voice, sec, kept };
   };
 
   it('güzel golde önce bağırır, sonra şakasını yapar, altyazı ikisini izler', () => {
@@ -110,21 +113,36 @@ describe('spikerin sırası', () => {
     s.result(shot('goal', { top: true }), game({ streak: 1 }), false);
     expect(LINES.nida).toContainEqual([said[0]![0]]);
     expect(LINES.doksan).toContainEqual(said[0]!.slice(1));
-    run(2 * said[0]!.length + 0.1);
+    run(0.6 * said[0]!.length + 0.1);
     expect(seen).toEqual([...said[0]!, null]);
   });
 
-  it('süreye karşı oyunda sohbet ilk sözde kesilir', () => {
-    const { s, said } = make(true, 0.4);
-    for (let i = 0; i < 40; i++) s.result(shot('wall'), game({ mode: 'sure' }), false);
-    for (const t of said) expect(t.length).toBe(1);
-    expect(said.length).toBe(40);
+  it('sıradaki sonuca sığmayacak sohbete hiç başlamaz, tempoyu oyuncudan öğrenir', () => {
+    const { s, said, run, sec } = make(true, 0.4);
+    const play = (aim: number) => {
+      for (let i = 0; i < 40; i++) {
+        s.setup(game({ setup: setup({ twist: 'wind' }) }));
+        run(aim);
+        s.result(shot('wall'), game(), false);
+        run(1);
+      }
+      return said.splice(0);
+    };
+    sec.now = 1.8;
+    expect(play(6).some((t) => t.length > 1)).toBe(true);
+    play(1);
+    const fast = play(1);
+    expect(fast.length).toBeGreaterThan(20);
+    for (const t of fast) expect(t.length).toBe(1);
   });
 
   it('her gole konuşmaz: sıradanın üçte birine, hedefin yarısına, güzel golün hepsine', () => {
     const talk = (o: object, n = 12) => {
-      const { s, said } = make();
-      for (let i = 0; i < n; i++) s.result(shot('goal', o), game(), false);
+      const { s, said, run } = make();
+      for (let i = 0; i < n; i++) {
+        s.result(shot('goal', o), game(), false);
+        run(8);
+      }
       return said.length;
     };
     expect(talk({})).toBe(4);
@@ -133,15 +151,23 @@ describe('spikerin sırası', () => {
   });
 
   it.each(['guller', 'kolbasti', 'topal', 'halay'] as const)('%s oynanırken her seferinde söyler', (dance) => {
-    const { s, said } = make();
-    for (let i = 0; i < 6; i++) s.result(shot('goal'), game(), false, dance);
+    const { s, said, run } = make();
+    for (let i = 0; i < 6; i++) {
+      s.result(shot('goal'), game(), false, dance);
+      run(8);
+    }
     expect(said.length).toBe(6);
     for (const t of said) expect(LINES[dance]).toContainEqual(t.slice(1));
   });
 
   it("Kırşehir'in Gülleri ve kolbastıda yalnızca spiker konuşur", () => {
-    const { s, said } = make();
-    for (const dance of ['guller', 'kolbasti'] as const) for (let i = 0; i < 12; i++) s.result(shot('goal'), game(), false, dance);
+    const { s, said, run } = make();
+    for (const dance of ['guller', 'kolbasti'] as const)
+      for (let i = 0; i < 12; i++) {
+        s.result(shot('goal'), game(), false, dance);
+        run(8);
+      }
+    expect(said.length).toBe(24);
     expect(said.flat().every((t) => t[0] === 'S')).toBe(true);
   });
 
@@ -161,14 +187,39 @@ describe('spikerin sırası', () => {
     expect(said).toEqual([]);
   });
 
-  it('yeni sonuç eski sözü keser, süren söz varken atış öncesi laf atılmaz', () => {
-    const { s, said, run } = make();
-    s.result(shot('wall'), game(), false);
+  it('yeni sonuç cümleyi ortasından kesmez: süren cümle biter, sonra yenisi söylenir', () => {
+    const { s, said, seen, run, sec, kept } = make();
+    sec.now = 2;
+    s.result(shot('goal'), game(), false, 'halay');
+    run(0.2);
     s.setup(game({ index: 0 }));
-    run(1.5);
+    run(0.8);
+    s.result(shot('goal', { top: true }), game(), false);
+    // Haykırış sürüyor, ardındaki şakalar düşer
+    expect(kept).toEqual([1]);
     expect(said.length).toBe(1);
-    s.result(shot('wall'), game(), false);
+    run(0.8);
+    expect(said.length).toBe(1);
+    run(0.4);
     expect(said.length).toBe(2);
+    expect(seen.slice(0, 2)).toEqual([said[0]![0], null]);
+  });
+
+  it('bitmesine az kalan sohbeti yeni sonuçta da tamamlar, sıradan söz çok beklerse söylenmez', () => {
+    const { s, said, run, sec, kept } = make();
+    sec.now = 2;
+    s.result(shot('goal'), game(), false, 'guller');
+    run(3);
+    s.result(shot('wall'), game(), false);
+    expect(kept).toEqual([]);
+    sec.now = 3;
+    run(4);
+    said.length = 0;
+    s.result(shot('goal'), game(), false, 'guller');
+    run(0.5);
+    s.result(shot('wall'), game(), false);
+    run(6);
+    expect(said.length).toBe(1);
   });
 
   it('son atışın sözü bitmeden kapanışa geçmez, ses geç başlasa da', () => {
@@ -203,7 +254,7 @@ describe('spikerin sırası', () => {
     expect(s.talking).toBe(false);
     voice.now = 0;
     goal();
-    run(5);
+    run(0.5);
     expect(seen).toEqual([said[1]![0]]);
     voice.now = 1;
     run(0.1);

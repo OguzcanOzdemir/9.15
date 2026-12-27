@@ -7,8 +7,6 @@ type Clip = [number, number, number];
 const BOOTH = 1.1;
 /** Sesi bu kadar geciken sözden vazgeçilir, ms */
 const LATE = 2500;
-/** Kabinde sözü alan, öncekinin son hecesine bu kadar biner, s */
-const BUTT_IN = 0.14;
 /** Bu kadar yoklamada sessiz bulunan motor bozuktur */
 const DEAD = 3;
 
@@ -223,12 +221,31 @@ export class Sound {
     }
   }
 
-  /** Sözleri art arda söyler, öncekini keser. Dönen süreler ses kapalıyken altyazıyı yürütür. */
-  speak(texts: readonly string[]): number[] {
+  /** Sözün süresi, s; kayıtlar inmediyse kestirim */
+  time(text: string): number {
+    return this.pack?.clips[text]?.[2] ?? 1 + text.length * 0.05;
+  }
+
+  /** Süren sohbeti ilk n sözüyle bitirir: söylenmekte olan cümle tamamlanır, ardındakiler hiç başlamaz. */
+  keep(n: number): void {
+    const { line, ctx: c } = this;
+    if (!line?.marks || !c || n >= line.marks.length) return;
+    line.end = line.marks[n]!;
+    line.marks.length = n;
+    for (const s of this.speech.splice(n)) {
+      s.disconnect();
+      s.stop();
+    }
+    this.duck.gain.cancelScheduledValues(c.currentTime);
+    this.duck.gain.setTargetAtTime(0.35, c.currentTime, 0.06);
+    this.duck.gain.setTargetAtTime(1, line.end, 0.25);
+  }
+
+  /** Sözleri art arda söyler, öncekini keser. */
+  speak(texts: readonly string[]): void {
     this.hush();
     this.line = { texts, muted: this.muted, asked: performance.now(), busy: false, marks: null, end: 0, since: 0 };
     this.begin(this.line);
-    return texts.map((t) => this.pack?.clips[t]?.[2] ?? 1 + t.length * 0.05);
   }
 
   /** Motor ve kayıtlar hazırsa sözü çözüp çalar; değilse voice her karede yeniden dener. */
@@ -244,8 +261,7 @@ export class Sound {
       if (turn !== this.turn) return;
       let at = c.currentTime + 0.01;
       line.since = performance.now();
-      line.marks = bufs.map((b, i) => {
-        if (i && line.texts[i]![0] !== line.texts[i - 1]![0]) at -= BUTT_IN;
+      line.marks = bufs.map((b) => {
         const s = c.createBufferSource();
         s.buffer = b;
         s.connect(this.booth);

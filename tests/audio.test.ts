@@ -129,7 +129,8 @@ describe('ses motoru', () => {
     it('cümleleri sırasıyla bildirir, bitince biter', async () => {
       const s = start();
       await load(s);
-      expect(s.speak(['a', 'b'])).toEqual([2, 2]);
+      expect(s.time('a')).toBe(2);
+      s.speak(['a', 'b']);
       expect(s.voice()).toBe('yolda');
       await tick();
       pass(0.1);
@@ -137,6 +138,19 @@ describe('ses motoru', () => {
       pass(2);
       expect(s.voice()).toBe(1);
       pass(2);
+      expect(s.voice()).toBe('bitti');
+    });
+
+    it('kısa kesilen sohbet, söylenmekte olan cümleyi tamamlar', async () => {
+      const s = start();
+      await load(s);
+      s.speak(['a', 'b']);
+      await tick();
+      pass(0.5);
+      s.keep(1);
+      pass(1.4);
+      expect(s.voice()).toBe(0);
+      pass(0.2);
       expect(s.voice()).toBe('bitti');
     });
 
