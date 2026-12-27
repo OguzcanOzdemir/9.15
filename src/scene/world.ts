@@ -98,7 +98,7 @@ export class World {
     const { scene, q } = stage;
     this.pitch = makePitch(assets.texture('grass'), assets.texture('grass-normal'), q.tufts);
     this.goal = makeGoal();
-    this.stadium = makeStadium(q.crowd);
+    this.stadium = makeStadium(q.puffs);
     this.ball = makeBallMesh(q.name === 'low' ? 512 : 1024);
     scene.add(this.pitch.group, this.goal.group, this.stadium.group, this.ball.mesh);
     this.kicker = new Kicker(new Character(assets, 'c', { ...HOME, number: 10 }));

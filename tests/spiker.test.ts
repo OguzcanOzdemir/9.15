@@ -25,12 +25,12 @@ const all = (f: (rnd: () => number) => Cue | null) => {
 describe('spikerin sözleri', () => {
   it('olanı anlatır: baraja çarpan top için yandan aut denmez', () => {
     const g = game();
-    expect(all((r) => resultCue(shot('wall'), g, false, r))).toEqual(new Set(['barajda']));
+    expect(all((r) => resultCue(shot('wall'), g, false, r))).toEqual(new Set(['barajda', 'rezil']));
     expect(all((r) => resultCue(shot('post'), g, false, r))).toEqual(new Set(['direk']));
-    expect(all((r) => resultCue(shot('over', { at: [0, 6] }), g, false, r))).toEqual(new Set(['ustten', 'kacti']));
-    expect(all((r) => resultCue(shot('wide', { at: [9, 1] }), g, false, r))).toEqual(new Set(['yandan', 'kacti']));
-    expect(all((r) => resultCue(shot('wide', { at: [3.9, 1] }), g, false, r))).toEqual(new Set(['kil_payi', 'kacti']));
-    expect(all((r) => resultCue(shot('saved', { power: 0.2 }), g, false, r))).toEqual(new Set(['yavas', 'kacti']));
+    expect(all((r) => resultCue(shot('over', { at: [0, 6] }), g, false, r))).toEqual(new Set(['ustten', 'kacti', 'rezil']));
+    expect(all((r) => resultCue(shot('wide', { at: [9, 1] }), g, false, r))).toEqual(new Set(['yandan', 'kacti', 'rezil']));
+    expect(all((r) => resultCue(shot('wide', { at: [3.9, 1] }), g, false, r))).toEqual(new Set(['kil_payi', 'kacti', 'rezil']));
+    expect(all((r) => resultCue(shot('saved', { power: 0.2 }), g, false, r))).toEqual(new Set(['yavas', 'kurtardi', 'kacti']));
     expect(resultCue(shot('goal', { top: true }), g, false)).toBe('doksan');
     expect(resultCue(shot('goal', { bonus: ['alt'], top: true }), g, false)).toBe('alt');
     expect(resultCue(shot('goal'), g, true)).toBe('rekor');
@@ -40,8 +40,8 @@ describe('spikerin sözleri', () => {
   it('biten seriyi ve üst üste kaçanları fark eder', () => {
     const goal = shot('goal');
     const miss = shot('wall');
-    expect(all((r) => resultCue(miss, game({ results: [goal, goal, goal, miss] }), false, r))).toEqual(new Set(['bozuldu', 'barajda']));
-    expect(all((r) => resultCue(miss, game({ results: [goal, miss, miss] }), false, r))).toEqual(new Set(['yine_kacti', 'barajda']));
+    expect(all((r) => resultCue(miss, game({ results: [goal, goal, goal, miss] }), false, r))).toEqual(new Set(['bozuldu', 'barajda', 'rezil']));
+    expect(all((r) => resultCue(miss, game({ results: [goal, miss, miss] }), false, r))).toEqual(new Set(['yine_kacti', 'barajda', 'rezil']));
   });
 
   it('atıştan önce sahadakini söyler', () => {

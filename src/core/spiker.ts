@@ -64,12 +64,15 @@ export function resultCue(r: ShotResult, g: Pick<Game, 'streak' | 'results'>, re
   };
   if (run(true) >= 3 && rnd() < 0.6) return 'bozuldu';
   if (run(false) >= 1 && rnd() < 0.3) return 'yine_kacti';
+  // Kaleyi bulmayan her vuruşa ağır laf hakkı var; kaleci kurtardıysa ya da direkten döndüyse yok
+  const off = o !== 'saved' && o !== 'post';
+  if (off && rnd() < 0.45) return 'rezil';
   if (o === 'post') return 'direk';
   if (o === 'wall') return 'barajda';
   if (o === 'short') return 'kisa';
-  if (rnd() < 0.4) return 'kacti';
+  if (rnd() < (off ? 0.35 : 0.2)) return 'kacti';
   if (f.crossing && nearMiss(o, f.crossing)) return 'kil_payi';
-  if (o === 'saved') return f.strike.power < SLOW_POWER ? 'yavas' : 'kurtardi';
+  if (o === 'saved') return f.strike.power < SLOW_POWER && rnd() < 0.6 ? 'yavas' : 'kurtardi';
   return o === 'over' ? 'ustten' : 'yandan';
 }
 

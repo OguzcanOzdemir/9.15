@@ -1,7 +1,7 @@
-import { Bone, Group, Quaternion } from 'three';
+import { Bone, Group, Quaternion, type Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { settle } from '../src/actors/moves';
-import { ACTS, matePose, PARTIES, partyPose } from '../src/actors/party';
+import { ACTS, cheer, matePose, PARTIES, partyPose } from '../src/actors/party';
 import { Rig } from '../src/actors/rig';
 
 // Projede Node tipleri yok
@@ -58,18 +58,26 @@ describe('gol sevinci', () => {
     }
   });
 
-  it('ayakta sevinen yere düz basar, zıplarken iki ayağı da kalkar', () => {
-    const base = () => {
-      for (const q of a.local) q.identity();
-      a.root.set(0, a.sole + 0.85, 0);
-      // Yana yatık ve içe dönük basan ayak
-      a.local[Rig.id('footL')]!.set(0.1, 0.3, 0.3, 0.9).normalize();
-    };
-    for (const up of [0, 0.03, 0.12]) {
-      base();
-      settle(a, up, 1);
-      check(a, `zıplama ${up}`);
-      for (const s of ['L', 'R']) expect(a.pos[Rig.id('foot' + s)]!.y).toBeCloseTo(a.sole + up, 1);
+  it('ayakta duran yere düz basar', () => {
+    for (const q of a.local) q.identity();
+    a.root.set(0, a.sole + 0.85, 0);
+    // Yana yatık ve içe dönük basan ayak
+    a.local[Rig.id('footL')]!.set(0.1, 0.3, 0.3, 0.9).normalize();
+    settle(a);
+    check(a, 'duruş');
+    for (const s of ['L', 'R']) expect(a.pos[Rig.id('foot' + s)]!.y).toBeCloseTo(a.sole, 1);
+  });
+
+  it.each(['zipla', 'adim', 'diz'] as const)('çevredeki arkadaş %s: bacaklar açık durur, dizler bükülür, en az bir ayak yerdedir', (how) => {
+    let bent = 0;
+    for (let t = 0; t < 3; t += 1 / 60) {
+      const up = cheer(a, how, t);
+      check(a, `${how} ${t.toFixed(2)} s`);
+      const [l, r] = ['L', 'R'].map((s) => a.pos[Rig.id('foot' + s)]!) as [Vector3, Vector3];
+      expect(l.x - r.x, 'ayaklar bitişik').toBeGreaterThan(0.22);
+      if (!up) expect(Math.min(l.y, r.y) - a.sole, 'havada asılı').toBeLessThan(0.02);
+      bent = Math.max(bent, split(a.local[Rig.id('lowerLegL')]!)[0]);
     }
+    expect(bent, 'diz hiç bükülmüyor').toBeGreaterThan(30);
   });
 });

@@ -9,8 +9,8 @@ import { sampleKeeper, type Flight } from '../physics/simulate';
 import { clamp, lerp, smooth, sub, type Vec3 } from '../physics/vec';
 import type { Character } from './character';
 import { dodge, fadeIn, RUN_SPEED, spotAt, type Spot } from './field';
-import { arms, gait, lift, put, settle, travel, type Mood } from './moves';
-import { ACTS, gatherAt, matePose, partyPose, partyRun, type Party } from './party';
+import { arms, gait, lift, plant, put, settle, travel, type Mood } from './moves';
+import { ACTS, cheer, gatherAt, matePose, partyPose, partyRun, type Party, type Cheer } from './party';
 import { Rig } from './rig';
 
 const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
@@ -313,6 +313,9 @@ export class FieldMan {
     let mood: Mood = 'kollar';
     let w = 0;
     let join = 0;
+    /** Sevinen bacakların payı ve biçimi */
+    let glad = 0;
+    let how: Cheer = 'adim';
     if (star && this.home && s > 0) {
       // Golcüye koşar: başlangıcı, o anki koşusundan yumuşakça ayrılır
       const g = gatherAt(star, star.kind, rank);
@@ -343,7 +346,9 @@ export class FieldMan {
         face = star.yaw;
         w = smooth(0.05, 0.3, s) * (1 - near);
       } else {
-        const then: Mood = rank === 1 ? 'alkis' : 'kollar';
+        const then: Mood = rank % 2 ? 'alkis' : 'kollar';
+        glad = m;
+        how = rank % 2 ? 'adim' : rank ? 'diz' : 'zipla';
         mood = near > 0.5 ? then : star.kind === 'ucak' ? 'kanat' : 'kollar';
         w = smooth(0.05, 0.3, s) * (mood === then && mood !== 'kollar' ? smooth(0.5, 0.9, near) : then === 'kollar' ? 1 : 1 - smooth(0.2, 0.5, near));
       }
@@ -351,6 +356,7 @@ export class FieldMan {
       // Kendi takımının işine gelmeyen sonuçta elleri başında ya da belinde kalır, gelen sonuçta alkışlar
       mood = (f!.outcome === 'goal') !== this.home ? (i % 2 ? 'bas' : 'bel') : 'alkis';
       w = smooth(0.2, 0.6, s - 0.06 * i);
+      glad = mood === 'alkis' ? w : 0;
     }
     const moving = smooth(0.15, 1.3, v);
     this.c.place(x, z, turnTo(face, way, moving));
@@ -364,11 +370,17 @@ export class FieldMan {
     }
     rig.root.x *= 0.25;
     rig.root.z *= 0.25;
-    const hop = w > 0.5 && mood !== 'bas' && mood !== 'bel' ? (1 - moving) * (w - 0.5) * 2 : 0;
-    settle(rig, 0.12 * Math.abs(Math.sin(clock * 7 + i)) * hop, hop);
+    settle(rig);
+    let up = 0;
+    if (glad > 0) {
+      up = glad * cheer(temp, how, clock + i * 0.31);
+      rig.blend(temp, glad);
+    }
     if (moving > 0) {
       gait(temp, p + i * 0.26, v);
       rig.blend(temp, moving);
+      // Koşudan duruşa geçerken taban ne çimin üstünde kalır ne altına girer
+      if (moving < 1) plant(rig, up * (1 - moving));
     }
     if (join > 0) {
       matePose(temp, star!.kind, s);

@@ -46,6 +46,8 @@ const GAP = 0.55;
 /** Koltuk dokusu bir bloğa 20 koltuk, 4 sıra çizer */
 const SEATS = 20;
 const TEX_ROWS = 4;
+/** Seyircinin çizim dilimi */
+const SECTORS = 16;
 
 /** Çanağın iki merdiven arasındaki dilimi. k 0..1 dilim boyunca, o dışarı doğru uzaklık */
 interface Block {
@@ -280,7 +282,7 @@ class Quads {
   }
 }
 
-export function makeStadium(crowd: number): Stadium {
+export function makeStadium(puffs: number): Stadium {
   const group = new Group();
   const solid = new Group();
   const all = ring();
@@ -347,8 +349,8 @@ export function makeStadium(crowd: number): Stadium {
   wrap(boards.ribbon, ROOF.from, ROOF.y - 0.3, ROOF.from - 0.4, ROOF.y + 2.7, 96);
 
   const r = makeRng(90);
-  /** Önem sırasına göre üç küme: kameranın hep gördüğü, ara sıra gördüğü, arkada kalan */
-  const seats: { seat: Seat; rank: 0 | 1 | 2; sector: number }[] = [];
+  /** Bütün koltuklar dolu; dilim dilim durur ki görünmeyen tribün çizilmesin */
+  const seats: Seat[][] = Array.from({ length: SECTORS }, () => []);
   const lamp = dim(new MeshBasicMaterial({ color: new Color(7, 7.4, 8), fog: false }), 0.004);
   const flags: { p: Vector3; w: number; side: Seat['side'] }[] = [];
   all.forEach((b, i) => {
@@ -380,12 +382,11 @@ export function makeStadium(crowd: number): Stadium {
           if (r() < 0.035) continue;
           if (gate > 0 && row >= gate && row < gate + 5 && Math.abs(m - len / 2) < 1.4) continue;
           const p = b.at(m / len, t.o + (row + 0.2) * t.run, t.y + row * t.rise + 0.04);
-          const rank = p.z < 34 && ti < 2 ? 0 : p.z < 62 ? 1 : 2;
           const ultra = ti === 0 && Math.abs(mid.x) < 14 && mid.z < 0;
           const foot = b.at(0.5 / len, t.o + (row + 0.2) * t.run, 0);
           const top = b.at(0.5 / len, t.o + (row + 7.2) * t.run, 0);
           const sun = t.sun[0] + ((t.sun[1] - t.sun[0]) * row) / t.rows;
-          seats.push({ rank, sector: Math.floor((i / all.length) * 10), seat: { p, way: [foot.x, foot.z, top.x, top.z], sun, side, around: (i + m / len) / all.length, ultra } });
+          seats[Math.floor((i / all.length) * SECTORS)]!.push({ p, way: [foot.x, foot.z, top.x, top.z], sun, side, around: (i + m / len) / all.length, ultra });
         }
       }
     });
@@ -412,15 +413,6 @@ export function makeStadium(crowd: number): Stadium {
         flags.push({ p: b.at(0.1 + 0.8 * r(), t.o + row * t.run, t.y + row * t.rise + 2.5), w: 1.1 + r() * 0.9, side });
       }
   });
-  // Bütçe önce görünen yerlere gider; geri kalan yerler eşit seyrelir
-  const picked: Seat[][] = Array.from({ length: 10 }, () => []);
-  let left = crowd;
-  for (const rank of [0, 1, 2]) {
-    const list = seats.filter((s) => s.rank === rank);
-    const keep = Math.min(1, left / list.length);
-    left -= Math.round(list.length * keep);
-    for (const s of list) if (r() < keep) picked[s.sector]!.push(s.seat);
-  }
   wrap(steel, -0.1, TIERS[0]!.y + 0.62, -0.1, TIERS[0]!.y + 0.7);
   // Bezler: g çanak boyunca dilim numarası; köşede dilimler kısa olduğu için bir pankart iki dilime yayılır
   const spot = (g: number, o: number, y: number) => {
@@ -459,9 +451,9 @@ export function makeStadium(crowd: number): Stadium {
   const banners = makeBanners(hung);
   const flares = makeFlares(
     ([[1.3, 3], [1.75, 9], [2.2, 4], [2.85, 6], [3.3, 3], [3.7, 10], [0.4, 9], [6.5, 5], [10.2, 5], [38.6, 6], [34.5, 5], [12.8, 9]] as const).map(([g, row]) => spot(g, (row + 0.4) * TIERS[0]!.run, TIERS[0]!.y + row * TIERS[0]!.rise + 2.3)),
-    crowd < 15000 ? 5 : 9,
+    puffs,
   );
-  const people = makeCrowd(picked);
+  const people = makeCrowd(seats);
   const cloth = makeFlags(flags);
   const screen = makeScreen(all);
   group.add(bake(solid), people.group, banners, flares, boards.group, makeBeams(), cloth, screen.group);

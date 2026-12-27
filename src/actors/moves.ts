@@ -61,7 +61,7 @@ export const strides = (d: number, v: number, peak: number, up: number, down: nu
   d / STRIDE.run + (slowing ? extra(peak) / up + (extra(peak) - extra(v)) / down : extra(v) / up);
 
 /** Ayak tabanını verilen yüksekliğe oturtur. */
-function plant(rig: Rig, height = 0): void {
+export function plant(rig: Rig, height = 0): void {
   rig.fk();
   let low = Infinity;
   for (const s of SIDES) low = Math.min(low, rig.pos[Rig.id('foot' + s)]!.y - 0.085, rig.pos[Rig.id('toe' + s)]!.y - 0.043);
@@ -144,21 +144,21 @@ export function stand(rig: Rig, wide: number, low: number, lift = 0): void {
   rig.fk();
 }
 
-/** Ayakta duranın tabanlarını yere bastırır. up: zıplarken yerden yüksekliği, m; w: zıplama payı, inişte dizler yaylanır */
-export function settle(rig: Rig, up = 0, w = 0): void {
+/** Ayakta duranın tabanlarını yere bastırır. */
+export function settle(rig: Rig): void {
   rig.fk();
   const at = SIDES.map((s) => rig.pos[Rig.id('foot' + s)]!.clone());
   const low = Math.min(at[0]!.y, at[1]!.y);
   const hips = V(0, 0, 1).applyQuaternion(rig.world[0]!);
   const face = Math.atan2(hips.x, hips.z);
-  rig.root.y += rig.sole - low + up - 0.05 * w * (1 - Math.min(1, up / 0.06));
+  rig.root.y += rig.sole - low;
   const yaw = SIDES.map((s) => {
     const f = V(0, 0, 1).applyQuaternion(rig.world[Rig.id('foot' + s)]!);
     const a = Math.atan2(f.x, f.z) - face;
     return face + clamp(Math.atan2(Math.sin(a), Math.cos(a)), -0.5, 0.5);
   });
   rig.fk();
-  SIDES.forEach((s, i) => rig.leg(s, at[i]!.setY(rig.sole + (at[i]!.y - low) * 0.5 + up), V(Math.sin(yaw[i]!), 0.05, Math.cos(yaw[i]!)), up * 4, 0));
+  SIDES.forEach((s, i) => rig.leg(s, at[i]!.setY(rig.sole + (at[i]!.y - low) * 0.5), V(Math.sin(yaw[i]!), 0.05, Math.cos(yaw[i]!)), 0, 0));
 }
 
 /** Karışımda ayak çimin altına indiyse gövdeyi kaldırır. */

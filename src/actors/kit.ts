@@ -1,5 +1,8 @@
 import { CanvasTexture, SRGBColorSpace, type Texture } from 'three';
 
+/** Tekrarlı desenler: her biri kendi karosunu çizer */
+type Motif = 'ekose' | 'dalga' | 'dama' | 'limon' | 'kamuflaj' | 'nazar' | 'kaplan' | 'alev' | 'lale' | 'simsek' | 'senlik' | 'izgara' | 'pul' | 'elmas';
+
 export interface Kit {
   shirt: string;
   trim: string;
@@ -7,7 +10,7 @@ export interface Kit {
   socks: string;
   boots: string;
   ink: string;
-  pattern?: 'sash' | 'hoops' | 'halves' | 'stripes' | 'pinstripes' | 'chevron' | 'band' | 'fade' | 'karpuz' | 'kilim' | 'cini' | 'galaksi';
+  pattern?: 'sash' | 'hoops' | 'halves' | 'stripes' | 'pinstripes' | 'chevron' | 'band' | 'fade' | 'karpuz' | 'kilim' | 'cini' | 'galaksi' | Motif;
   accent?: string;
   sleeve?: string;
   /** Göğüs yazısı */
@@ -315,9 +318,287 @@ function motif(g: CanvasRenderingContext2D, kind: NonNullable<Kit['pattern']>, c
         g.arc(x + s / 2, y + s / 2, 4, 0, Math.PI * 2);
         g.fill();
       }
-  }
+  } else DRAW[kind as Motif]({ g, k, col, x0, w, h, cx: cx * N, back: cx < 0.3 });
   g.restore();
 }
+
+interface Panel {
+  g: CanvasRenderingContext2D;
+  k: Kit;
+  col: string;
+  x0: number;
+  w: number;
+  h: number;
+  /** Panelin ortası */
+  cx: number;
+  back: boolean;
+}
+
+/** Sabit serpiştirme: her çizimde aynı yer */
+const scatter = (i: number, p: Panel): [number, number] => [p.x0 + ((i * 0.61803 + 0.13) % 1) * p.w, ((i * 0.75487 + 0.31) % 1) * p.h];
+const dot = (g: CanvasRenderingContext2D, x: number, y: number, r: number, c: string): void => {
+  g.fillStyle = c;
+  g.beginPath();
+  g.arc(x, y, r, 0, Math.PI * 2);
+  g.fill();
+};
+const poly = (g: CanvasRenderingContext2D, c: string, pts: [number, number][]): void => {
+  g.fillStyle = c;
+  g.beginPath();
+  for (const [x, y] of pts) g.lineTo(x, y);
+  g.closePath();
+  g.fill();
+};
+/** Sırtta ad ve numara okunsun diye desenin üstüne inen kumaş rengi perde */
+const calm = ({ g, k, x0, w, h, back }: Panel, a = 0.45): void => {
+  if (!back) return;
+  g.globalAlpha = a;
+  g.fillStyle = k.shirt;
+  g.fillRect(x0, 0, w, h);
+  g.globalAlpha = 1;
+};
+
+const DRAW: Record<Motif, (p: Panel) => void> = {
+  ekose(p) {
+    const { g, k, col, x0, w, h, cx } = p;
+    for (let i = -3; i <= 3; i++) {
+      g.globalAlpha = 0.5;
+      g.fillStyle = col;
+      g.fillRect(cx + i * 72 - 15, 0, 30, h);
+      g.fillRect(x0, i * 72 + 216, w, 30);
+      g.globalAlpha = 0.85;
+      g.fillStyle = k.trim;
+      g.fillRect(cx + i * 72 + 34, 0, 4, h);
+      g.fillRect(x0, i * 72 + 265, w, 4);
+    }
+    g.globalAlpha = 1;
+  },
+  dalga({ g, k, col, x0, w, h }) {
+    // Aşağı indikçe sıklaşan dalgalar, üstlerinde köpük
+    for (let j = 0; j < 6; j++) {
+      const y = 0.17 * N + j * 40;
+      const line = (dy: number) => {
+        g.beginPath();
+        for (let x = 0; x <= w; x += 6) g.lineTo(x0 + x, y + dy + 11 * Math.abs(Math.sin((x / w) * Math.PI * 5 + j * 1.3)) * -1);
+      };
+      g.globalAlpha = 0.25 + j * 0.13;
+      g.fillStyle = col;
+      line(0);
+      g.lineTo(x0 + w, h);
+      g.lineTo(x0, h);
+      g.fill();
+      g.globalAlpha = 0.8;
+      g.strokeStyle = k.trim;
+      g.lineWidth = 3;
+      line(0);
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+  },
+  dama(p) {
+    const { g, col, cx, h } = p;
+    const s = 44;
+    g.fillStyle = col;
+    for (let i = -5; i < 5; i++) for (let j = 0; j * s < h; j++) if ((i + j) & 1) g.fillRect(cx + i * s, j * s, s, s);
+    calm(p, 0.6);
+  },
+  limon(p) {
+    const { g, col } = p;
+    for (let i = 0; i < 17; i++) {
+      const [x, y] = scatter(i, p);
+      dot(g, x, y, 27, col);
+      dot(g, x, y, 23, '#fffbe0');
+      for (let a = 0; a < 8; a++) {
+        const t = (a * Math.PI) / 4 + i;
+        poly(g, '#ffd92e', [[x + Math.cos(t) * 4, y + Math.sin(t) * 4], [x + Math.cos(t - 0.31) * 20, y + Math.sin(t - 0.31) * 20], [x + Math.cos(t + 0.31) * 20, y + Math.sin(t + 0.31) * 20]]);
+      }
+    }
+    calm(p);
+  },
+  kamuflaj(p) {
+    const { g, k, col } = p;
+    for (let i = 0; i < 46; i++) {
+      const [x, y] = scatter(i, p);
+      g.fillStyle = [col, '#a8a56a', k.trim][i % 3]!;
+      g.beginPath();
+      // Yumuşak kenarlı, eğri büğrü lekeler
+      for (let a = 0; a <= 18; a++) {
+        const t = (a / 18) * Math.PI * 2;
+        const r = 25 + 9 * Math.sin(t * 2 + i) + 6 * Math.sin(t * 3 + i * 2.1);
+        g.lineTo(x + Math.cos(t) * r * 1.35, y + Math.sin(t) * r * 0.8);
+      }
+      g.fill();
+    }
+  },
+  nazar(p) {
+    const { g, col, cx } = p;
+    for (let j = 0; j < 7; j++)
+      for (let i = -3; i <= 3; i++) {
+        const x = cx + i * 66 + (j & 1 ? 33 : 0);
+        const y = 24 + j * 60;
+        dot(g, x, y, 23, '#0a2a7c');
+        dot(g, x, y, 16, '#ffffff');
+        dot(g, x, y, 10.5, col);
+        dot(g, x, y, 5.5, '#0b1020');
+      }
+    calm(p, 0.5);
+  },
+  kaplan({ g, col, cx, h }) {
+    // İki yandan ortaya sivrilen çizgiler
+    for (const s of [-1, 1])
+      for (let j = 0; j < 10; j++) {
+        const y = 14 + j * 42 + (s > 0 ? 19 : 0);
+        if (y > h) continue;
+        const L = 96 + 40 * Math.sin(j * 2.3 + s);
+        const X = (d: number) => cx + s * (190 - d);
+        g.fillStyle = col;
+        g.beginPath();
+        g.moveTo(X(0), y - 11);
+        g.quadraticCurveTo(X(L * 0.5), y - 13, X(L), y + 14);
+        g.quadraticCurveTo(X(L * 0.45), y + 8, X(0), y + 11);
+        g.fill();
+      }
+  },
+  alev({ g, k, col, x0, w, h, back }) {
+    // Etekten göğe yükselen üç kat alev; sırtta numaranın altında kalır
+    const tall = back ? 0.62 : 1;
+    [[col, 230], [k.trim, 165], ['#ffd84a', 95]].forEach(([c, H], n) => {
+      g.fillStyle = c as string;
+      g.beginPath();
+      g.moveTo(x0, h);
+      const m = 7;
+      for (let i = 0; i < m; i++) {
+        const a = x0 + (i / m) * w;
+        const s = w / m;
+        const top = h - (H as number) * tall * (0.72 + 0.28 * Math.sin(i * 2.6 + n * 1.7));
+        g.lineTo(a, h - (H as number) * 0.3 * tall);
+        g.bezierCurveTo(a + s * 0.1, top + 60 * tall, a + s * 0.75, top + 70 * tall, a + s * 0.5, top);
+        g.bezierCurveTo(a + s * 1.15, top + 50 * tall, a + s * 0.95, h - (H as number) * 0.5 * tall, a + s, h - (H as number) * 0.3 * tall);
+      }
+      g.lineTo(x0 + w, h);
+      g.fill();
+    });
+  },
+  lale(p) {
+    const { g, k, col, cx } = p;
+    for (let j = 0; j < 6; j++)
+      for (let i = -3; i <= 3; i++) {
+        const x = cx + i * 74 + (j & 1 ? 37 : 0);
+        const y = 34 + j * 70;
+        g.strokeStyle = '#3fa46a';
+        g.lineWidth = 4;
+        g.beginPath();
+        g.moveTo(x, y + 8);
+        g.lineTo(x, y + 34);
+        g.moveTo(x, y + 30);
+        g.quadraticCurveTo(x + 13, y + 22, x + 13, y + 10);
+        g.stroke();
+        for (const [s, c] of [[-1, col], [1, col], [0, k.trim]] as const) {
+          g.fillStyle = c;
+          g.beginPath();
+          g.moveTo(x, y + 12);
+          g.quadraticCurveTo(x + s * 20 - (s ? 0 : 9), y + 2, x + s * 14, y - 22);
+          g.quadraticCurveTo(x + s * 2 + (s ? 0 : 9), y - 4, x, y + 12);
+          g.fill();
+        }
+      }
+    calm(p, 0.55);
+  },
+  simsek(p) {
+    const { g, k, col, cx, back } = p;
+    const bolt = (x: number, y: number, s: number, c: string) => poly(g, c, ([[20, -120], [-46, 14], [-6, 14], [-30, 120], [48, -26], [8, -26], [44, -120]] as [number, number][]).map(([a, b]) => [x + a * s, y + b * s]));
+    g.globalAlpha = 0.28;
+    for (let i = 0; i < 9; i++) bolt(...scatter(i, p), 0.42, col);
+    g.globalAlpha = 1;
+    if (back) return;
+    bolt(cx - 78, 210, 1.42, k.shirt);
+    bolt(cx - 78, 210, 1.25, col);
+  },
+  senlik(p) {
+    const { g, k, col } = p;
+    for (let i = 0; i < 95; i++) {
+      const [x, y] = scatter(i, p);
+      g.save();
+      g.translate(x, y);
+      g.rotate(i * 1.7);
+      g.fillStyle = [k.trim, col, '#29b6ff', '#38c96b', '#8d5cf2'][i % 5]!;
+      if (i % 3) g.fillRect(-9, -4, 18, 8);
+      else {
+        g.beginPath();
+        g.arc(0, 0, 6, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.restore();
+    }
+    calm(p, 0.35);
+  },
+  izgara({ g, k, col, x0, w, h, cx }) {
+    // Ufka uzanan neon ızgara ve batan güneş
+    const y0 = 0.27 * N;
+    const sun = g.createLinearGradient(0, y0 - 100, 0, y0);
+    sun.addColorStop(0, '#ffd84a');
+    sun.addColorStop(1, col);
+    g.globalAlpha = 0.55;
+    g.fillStyle = sun;
+    g.beginPath();
+    g.arc(cx, y0, 92, Math.PI, 0);
+    g.fill();
+    g.globalAlpha = 1;
+    g.strokeStyle = col;
+    g.lineWidth = 3;
+    g.beginPath();
+    for (let i = -9; i <= 9; i++) {
+      g.moveTo(cx + i * 16, y0);
+      g.lineTo(cx + i * 62, h);
+    }
+    for (let j = 0; j < 7; j++) {
+      const y = y0 + (h - y0) * (j / 6) ** 1.7;
+      g.moveTo(x0, y);
+      g.lineTo(x0 + w, y);
+    }
+    g.stroke();
+    g.fillStyle = k.ink;
+    g.fillRect(x0, y0 - 2, w, 4);
+  },
+  pul(p) {
+    const { g, k, col, cx, h } = p;
+    // Alttan üste binen pullar
+    for (let j = Math.ceil(h / 26); j >= 0; j--)
+      for (let i = -5; i <= 5; i++) {
+        const x = cx + i * 44 + (j & 1 ? 22 : 0);
+        const y = j * 26;
+        const f = g.createLinearGradient(0, y - 6, 0, y + 26);
+        f.addColorStop(0, k.shirt);
+        f.addColorStop(1, col);
+        g.fillStyle = f;
+        g.strokeStyle = '#06382b';
+        g.lineWidth = 2.5;
+        g.beginPath();
+        g.moveTo(x - 22, y - 10);
+        g.quadraticCurveTo(x - 22, y + 18, x, y + 27);
+        g.quadraticCurveTo(x + 22, y + 18, x + 22, y - 10);
+        g.fill();
+        g.stroke();
+      }
+    calm(p, 0.35);
+  },
+  elmas(p) {
+    const { g, col, x0, h, w } = p;
+    const s = 58;
+    for (let j = 0; j * s < h; j++)
+      for (let i = 0; i * s < w; i++) {
+        const [x, y] = [x0 + i * s, j * s];
+        const f = i & 1 ? 1 : 0;
+        // Işığı başka başka yönden alan üçgen yüzeyler
+        for (const [n, pts] of ([[[x, y], [x + s, y], f ? [x, y + s] : [x + s, y + s]], [[x, y + s], [x + s, y + s], f ? [x + s, y] : [x, y]]] as [number, number][][]).entries()) {
+          g.globalAlpha = 0.12 + 0.75 * ((Math.sin(i * 12.9 + j * 78.2 + n * 37.7) * 43758.5) % 1) ** 2;
+          poly(g, col, pts);
+        }
+      }
+    g.globalAlpha = 1;
+    calm(p, 0.4);
+  },
+};
 
 /** Listede gösterilen küçük forma: dokunun ön yüzünden kesilir */
 export function kitIcon(o: Outfit, ao: CanvasImageSource): string {

@@ -94,7 +94,13 @@
     "Ayağı ısındı! Üstünde yumurta kırılır!",
     "Bu çocuğa biri dur desin! Ya da demesin!"
   ],
-  "nida": ["Vurdu ve gol!", "İşte gol bu!", "Ve top ağlarda!", "Yazdı golünü!", "Gol! Gol geldi!"],
+  "nida": [
+    "Vurdu ve gol!",
+    "İşte gol bu!",
+    "Ve top ağlarda!",
+    "Yazdı golünü!",
+    "Gol! Gol geldi!"
+  ],
   "gol": [
     "Kim attı? Bizim oğlan attı!",
     "Ampul gibi astı, stat aydınlandı!",
@@ -113,7 +119,16 @@
     "Antep baklavası gibi gol! Kat kat, çıtır çıtır!",
     "Mersin tantunisi gibi gol! Üstüne de limon sık!",
     "Afyon kaymağı gibi aktı, ağlarla buluştu!",
-    "Denizli horozu öttü, golün müjdesi geldi!"
+    "Denizli horozu öttü, golün müjdesi geldi!",
+    "Kaleciyi de paketleyip ağlara yolladık!",
+    "Kaleciye bez bağlayın!",
+    "Otur aşağı, futbol izle!",
+    "Kaleci değil, elektrik direği!",
+    "Adamın futbol hayatını bitirdik!",
+    "Kaleciye kariyerinde başarılar… başka meslekte!",
+    "Bu golün ardından kaleci istifa eder!",
+    "Kaleciye konum atın, topu bulamıyor!",
+    "Ağla kaleci, belki top çıkar!"
   ],
   "doksan": [
     "Örümcek ağını aldı, bayram temizliği yaptı!",
@@ -121,7 +136,8 @@
     "Tam doksan! Örümcek ev sahibini mahkemeye veriyor!",
     "Doksandan girdi! Kuş yuvasını bozdun be vicdansız!",
     "Şapka çıkarın, şapka! Şapkası olmayan satın alsın!",
-    "Isparta halısını doksana serdi! İlmek ilmek!"
+    "Isparta halısını doksana serdi! İlmek ilmek!",
+    "Kalecinin gururunu da doksana astık!"
   ],
   "alt": [
     "Barajın altından! Bodrum katından giriş yaptı!",
@@ -151,7 +167,9 @@
     "Peş peşe atıyor! Fırından ekmek çıkar gibi!",
     "Aydın inciri gibi golleri ipe diziyor!"
   ],
-  "can": ["Bir can geldi! Bakkaldan para üstü gibi!"],
+  "can": [
+    "Bir can geldi! Bakkaldan para üstü gibi!"
+  ],
   "kurtardi": [
     "Kaleci aldı! Topu kucağına verdin, bari bezini de değiştirsin!",
     "Kaleci uçtu! Biletini bile kesmediler!",
@@ -159,7 +177,15 @@
     "Kaleciye pas attı! Aynı takımdalar mı acaba?",
     "Kurtardı! Kendi evinin kapısını böyle korumaz!",
     "Kaleci topa Adana dürümü gibi sarıldı, bırakmıyor!",
-    "Kaleci topu Amasya elması gibi daldan topladı!"
+    "Kaleci topu Amasya elması gibi daldan topladı!",
+    "Al şutunu, münasip bir yerine koy!",
+    "Burası kale, babanın çiftliği değil!",
+    "Hadi başka kapıya!",
+    "O şutla anca sinek öldürürsün!",
+    "Boşuna artistlik yapma!",
+    "Gol hayalini de kurtardık!",
+    "Ağlayarak tekrar deneyebilirsin!",
+    "Yetersiz bakiye, işlem reddedildi!"
   ],
   "yavas": [
     "Bu şutla mı? Kaleci araya bir çay sıkıştırdı!",
@@ -201,6 +227,22 @@
     "Bunu kaçıran, anahtarı da evde unutur!",
     "Sen en iyisi masa tenisine yazıl!",
     "Kırşehir Kaman'ın cevizinden hiç yemedin mi? Zekâyı artırır!"
+  ],
+  "rezil": [
+    "Ayağını seveyim, o nasıl şut?",
+    "Beyninle ayağın küs mü?",
+    "Sen futbolu bırak, halı yıka!",
+    "Kaleyi vursan zaten mucizeydi!",
+    "Ayağında beton mu var lan?",
+    "Futbola hakaretten tutuklayın şunu!",
+    "Bu yeteneksizlik doğuştan mı?",
+    "Top senden kurtulduğuna sevindi!",
+    "Senin ayağını kim güncelleyecek?",
+    "Kaleye sıçsan daha isabetli olurdu!",
+    "Ayağını kiraya ver, boş durmasın!",
+    "Bu şutu gören futbol topu istifa etti!",
+    "Yürü git, kumda oyna!",
+    "Kazmanın bile senden iyi vuruşu var!"
   ],
   "kil_payi": [
     "Kıl payı! Berber bile bu kadar ince almaz!",

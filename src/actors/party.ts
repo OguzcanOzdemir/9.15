@@ -298,6 +298,47 @@ export function matePose(rig: Rig, kind: Party, s: number): void {
   POSE[kind]!(rig, Math.max(0, s - ACTS[kind].act));
 }
 
+export type Cheer = 'zipla' | 'adim' | 'diz';
+
+/** Golcünün çevresindeki arkadaşın gövdesi ve bacakları; kollarını arms verir. Dönen: tabanların yerden yüksekliği, m */
+export function cheer(rig: Rig, how: Cheer, clock: number): number {
+  let up = 0;
+  if (how === 'zipla') {
+    // Çömelip iki ayağıyla sıçrar, havada dizlerini biraz çeker, yaylanarak iner
+    const T = 0.36;
+    const c = clock % 0.7;
+    const air = c < T ? c / T : 0;
+    const sq = c < T ? 0 : Math.sin(Math.PI * clamp((c - T) / (0.7 - T), 0, 1));
+    up = 4.9 * T * T * air * (1 - air);
+    const pull = 0.09 * Math.sin(Math.PI * air);
+    reset(rig, 0, 0.91 + up - 0.1 * sq, -0.04 * sq);
+    turn(rig, 'hips', X, 0.16 * sq);
+    turn(rig, 'spine', X, 0.12 * sq);
+    turn(rig, 'neck', X, -0.2 * sq);
+    feet(rig, 0.17, [0.05 - pull * 0.6, -0.05 - pull], [up + pull, up + pull * 1.3]);
+  } else if (how === 'adim') {
+    // Alkışlarken ağırlığını bir ayağından ötekine verir, boşta kalan ayak kalkıp basar
+    const sw = Math.sin(clock * 5.2);
+    reset(rig, 0.09 * sw, 0.905 - 0.03 * (1 - Math.abs(sw)), 0);
+    turn(rig, 'hips', Z, 0.05 * sw);
+    turn(rig, 'hips', Y, 0.12 * sw);
+    turn(rig, 'spine', Z, -0.08 * sw);
+    feet(rig, 0.2, [0.03 * sw, -0.03 * sw], [0.1 * Math.max(0, -sw), 0.1 * Math.max(0, sw)]);
+  } else {
+    // Olduğu yerde dizlerini sırayla karnına çeker
+    const sw = Math.sin(clock * 8.5);
+    const lift = (x: number) => 0.3 * smooth(0.05, 1, x);
+    reset(rig, 0.05 * sw, 0.9 - 0.03 * (1 - Math.abs(sw)), 0);
+    turn(rig, 'hips', Y, 0.12 * sw);
+    turn(rig, 'spine', Y, -0.18 * sw);
+    const [l, r] = [lift(-sw), lift(sw)];
+    feet(rig, 0.13, [0.35 * l, 0.35 * r], [l, r]);
+  }
+  rig.fk();
+  for (const s of SIDES) reach(rig, s, 0.1, -0.44, 0.12, [0.3, -0.2, -1]);
+  return up;
+}
+
 /** Arkadaşların toplanma yeri: halkada hep arkada ve yanlarda, kamerayla golcünün arasına girmezler. side: golcünün solu +1, sağı -1, tam arkası 0 */
 export function gatherAt(star: { x: number; z: number; yaw: number }, kind: Party, i: number): { x: number; z: number; side: number } {
   const { team } = ACTS[kind];
@@ -309,8 +350,9 @@ export function gatherAt(star: { x: number; z: number; yaw: number }, kind: Part
     side = (i % 2 ? 1 : -1) * 1.05 * Math.ceil(n / 2);
     back = 0.12 * n;
   } else {
-    const a = [0.55, -1.15, 1.35, -0.3][i % 4]!;
-    const r = kind === 'gobek' ? 1.75 : [1, 1.05, 1.15, 1.4][i % 4]!;
+    // Golcünün iki omzunun gerisinde, içine girmeden
+    const a = [0.95, -1.05, 1.5, -0.35][i % 4]!;
+    const r = kind === 'gobek' ? 1.75 : [1.2, 1.2, 1.6, 1.7][i % 4]!;
     side = -Math.sin(a) * r;
     back = Math.cos(a) * r;
   }

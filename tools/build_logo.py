@@ -59,10 +59,10 @@ def logo(ink, ball, moving=False):
 
 
 def icon(pad):
-    """Tek renk zemin. pad: kenar boşluğu; Android'in yuvarlak kırptığı simgede artar"""
-    body, w = mark(NIGHT, NIGHT)
+    """Lacivert zemin, beyaz rakamlar, sarı top. pad: kenar boşluğu; Android'in yuvarlak kırptığı simgede artar"""
+    body, w = mark('#fff', VOLT)
     k = (512 - 2 * pad) / w
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><path fill="{VOLT}" d="M0 0h512v512H0z"/>'
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><path fill="{NIGHT}" d="M0 0h512v512H0z"/>'
             f'<g transform="translate({pad} {256 - 50 * k:.1f}) scale({k:.3f})">{body}</g></svg>')
 
 
@@ -75,7 +75,7 @@ def png(svg, size, to):
 
 if __name__ == '__main__':
     (ROOT / 'src/logo.svg').write_text(logo('#fff', VOLT))
-    (ROOT / 'src/logo-acilis.svg').write_text(logo(NIGHT, NIGHT, True))
+    (ROOT / 'src/logo-acilis.svg').write_text(logo('#fff', VOLT, True))
     square = icon(34)
     (ROOT / 'public/icon.svg').write_text(square + '\n')
     # iPhone simgesi saydam olamaz ve svg kabul etmez
