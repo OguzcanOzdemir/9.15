@@ -13,7 +13,17 @@ export const SHOW_END = 7.3;
 export const SHOW_TAIL = 8.6;
 
 /** Statın bütün gölgelendiricileri bunları paylaşır. 1: ışıklar açık, tribün dolu, pankartlar açık */
-export const show = { uLit: { value: 1 }, uFill: { value: 1 }, uCloth: { value: 1 } };
+export const show = { uLit: { value: 1 }, uFill: { value: 1 }, uCloth: { value: 1 }, uGust: { value: 0 } };
+
+/**
+ * Kumaşların rüzgârı: coşkunun zamanla birikmişi. Hız uTime * uHype diye yazılamaz;
+ * coşku değiştiği an geçen bütün süre yeniden hızlanır, bez saniyede onlarca kez çırpar.
+ */
+let blown: number | null = null;
+export function blow(time: number, excitement: number): void {
+  if (blown !== null) show.uGust.value += Math.min(0.1, Math.max(0, time - blown)) * excitement;
+  blown = time;
+}
 
 /** Gösterinin s anı; null ise gösteri yok, her şey yerinde */
 export function setShow(s: number | null): void {

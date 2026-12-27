@@ -177,13 +177,13 @@ export function makeBanners(list: Hanging[], big: number[]): Banners {
     side: DoubleSide,
     uniforms: { ...show, uTime: { value: 0 }, uHype: { value: 0 }, uMap: { value: map } },
     vertexShader: /* glsl */ `
-      attribute vec3 k; uniform float uTime, uHype, uCloth; varying vec2 vUv; varying float vL, vOpen;
+      attribute vec3 k; uniform float uTime, uGust, uHype, uCloth; varying vec2 vUv; varying float vL, vOpen;
       ${LIT}
       void main(){
         // Açılışta soldan sağa açılır; her bez ayrı anda başlar
         vOpen = k.x - (uCloth * 1.6 - .6 * fract(k.z * .37)) * 1.02;
         vUv = uv; vec3 p = position;
-        float a = k.x * 11. + k.z - uTime * (2. + uHype);
+        float a = k.x * 11. + k.z - uTime * 2. - uGust;
         float amp = mix(.03, .16, k.y);
         p.y += sin(a) * amp + k.y * abs(sin(uTime * 4.4 + k.z)) * .1;
         vL = 1. + cos(a) * mix(.05, .16, k.y); vL *= mix(.08, 1., lit(p.z));
@@ -247,13 +247,13 @@ export function makeTurkish(list: Hanging['at'][]): Mesh<BufferGeometry, ShaderM
     side: DoubleSide,
     uniforms: { ...show, uTime: { value: 0 }, uHype: { value: 0 } },
     vertexShader: /* glsl */ `
-      uniform float uTime, uHype, uCloth; varying vec2 vP; varying float vL, vOpen;
+      uniform float uTime, uGust, uHype, uCloth; varying vec2 vP; varying float vL, vOpen;
       ${LIT}
       void main(){
         float n = floor(uv.x * .5); vec2 k = vec2(uv.x - n * 2., uv.y); vP = vec2(k.x * 1.5, k.y - .5);
         // Yukarıdan aşağı açılır; üst kenarı bağlıdır, dalga aşağı indikçe büyür
         vOpen = (1. - k.y) - uCloth * 1.02;
-        float a = k.x * 9. + k.y * 3. + n * 2. - uTime * (1.6 + uHype), amp = (1. - k.y * .85) * (.16 + .1 * uHype);
+        float a = k.x * 9. + k.y * 3. + n * 2. - uTime * 1.6 - uGust, amp = (1. - k.y * .85) * (.16 + .1 * uHype);
         vec3 p = position; p.y += sin(a) * amp;
         vL = (1. + cos(a) * amp * .8) * mix(.08, 1., lit(p.z));
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);

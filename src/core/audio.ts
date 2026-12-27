@@ -10,7 +10,7 @@ const BOOTH = 1.1;
 export class Sound {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
-  private noise!: AudioBuffer;
+  private noise: AudioBuffer | null = null;
   private crowd!: GainNode;
   private roar!: GainNode;
   /** Spiker konuşurken tribünü kısar */
@@ -27,20 +27,84 @@ export class Sound {
   private until = 0;
   private beat = 0;
   private step = 0;
+  /** Ses motorunun çıkışını dinler: tribün hiç susmadığı için sessizlik arızadır */
+  private ear!: AnalyserNode;
+  private heard = new Float32Array(256);
+  /** Motor bozuldu ya da bozulmuş olabilir; ilk dokunuşta yenisi kurulur */
+  private worn = false;
+  private born = 0;
+  private checked = 0;
+  private lastTime = 0;
+  private quiet = 0;
+  /** Sözün çözülmeye başladığı an, ms */
+  private asked = 0;
   constructor(public muted: boolean) {}
 
-  /** Tarayıcılar sesi ancak kullanıcı dokunuşundan sonra açar. */
-  unlock(): void {
-    if (this.ctx) {
-      if (this.ctx.state === 'suspended') void this.ctx.resume();
+  /**
+   * Her dokunuşta çağrılır. Tarayıcılar sesi ancak dokunuştan sonra açar.
+   * iPhone arama, Siri, kilit ya da arka plandan sonra motoru kesik bırakabilir; bazen de çalışıyor der ama ses vermez.
+   * Bu yüzden öyle bir şey olduysa eskisi uyandırılmakla kalmaz, yenisi kurulur.
+   */
+  unlock(fresh = false): void {
+    const c = this.ctx;
+    if (c) {
+      const age = performance.now() - this.born;
+      const stuck = c.state !== 'running' && age > 1000;
+      // Parmak ekrana değerken iPhone sesi açtırmaz, kalkarken açtırır
+      const may = typeof navigator === 'undefined' || navigator.userActivation?.isActive !== false;
+      if (may && age > 1000 && (fresh || stuck || (this.worn && !this.speaking()))) this.drop();
+      else {
+        if (c.state !== 'running') c.resume().catch(() => {});
+        return;
+      }
+    }
+    this.build();
+  }
+
+  /** Bozulan motoru bırakır */
+  private drop(): void {
+    const old = this.ctx!;
+    this.hush();
+    old.onstatechange = null;
+    this.master.disconnect();
+    this.booth.disconnect();
+    this.ctx = null;
+    old.close().catch(() => {});
+  }
+
+  /** Her karede çağrılır: motor durmuş ya da susmuşsa yenilenmek üzere işaretler. */
+  watch(): void {
+    const c = this.ctx;
+    const now = performance.now();
+    if (!c || now - this.checked < 500) return;
+    this.checked = now;
+    if (c.state !== 'running' || now - this.born < 3000) {
+      this.quiet = 0;
+      this.lastTime = c.currentTime;
       return;
     }
+    this.ear.getFloatTimeDomainData(this.heard);
+    const silent = !this.muted && !this.heard.some((x) => Math.abs(x) > 1e-7);
+    this.quiet = silent || c.currentTime === this.lastTime ? this.quiet + 1 : 0;
+    this.lastTime = c.currentTime;
+    if (this.quiet >= 3) this.worn = true;
+  }
+
+  private build(): void {
     try {
       this.ctx = new AudioContext();
     } catch {
       return;
     }
     const c = this.ctx;
+    const again = this.born > 0;
+    this.born = performance.now();
+    this.worn = false;
+    this.quiet = this.beat = this.until = 0;
+    c.onstatechange = () => {
+      if ((c.state as string) === 'interrupted') this.worn = true;
+    };
+    if (c.state !== 'running') c.resume().catch(() => {});
     this.master = c.createGain();
     this.master.gain.value = this.muted ? 0 : 0.8;
     const comp = c.createDynamicsCompressor();
@@ -49,20 +113,25 @@ export class Sound {
     this.muffle.frequency.value = 20000;
     this.muffle.Q.value = 0.8;
     this.master.connect(this.muffle).connect(comp).connect(c.destination);
+    this.ear = c.createAnalyser();
+    this.ear.fftSize = 256;
+    comp.connect(this.ear);
     this.booth = c.createGain();
     this.booth.gain.value = this.muted ? 0 : BOOTH;
     this.booth.connect(comp);
-    this.noise = c.createBuffer(1, c.sampleRate * 4, c.sampleRate);
-    const d = this.noise.getChannelData(0);
-    let low = 0;
-    for (let i = 0; i < d.length; i++) {
-      const w = Math.random() * 2 - 1;
-      low = low * 0.97 + w * 0.03;
-      d[i] = w * 0.35 + low * 3;
+    if (this.noise?.sampleRate !== c.sampleRate) {
+      this.noise = c.createBuffer(1, c.sampleRate * 4, c.sampleRate);
+      const d = this.noise.getChannelData(0);
+      let low = 0;
+      for (let i = 0; i < d.length; i++) {
+        const w = Math.random() * 2 - 1;
+        low = low * 0.97 + w * 0.03;
+        d[i] = w * 0.35 + low * 3;
+      }
     }
     this.crowd = c.createGain();
     this.crowd.gain.value = 0;
-    this.crowd.gain.linearRampToValueAtTime(0.16, c.currentTime + 2);
+    this.crowd.gain.linearRampToValueAtTime(0.16, c.currentTime + (again ? 0.4 : 2));
     this.duck = c.createGain();
     this.duck.connect(this.master);
     this.crowd.connect(this.duck);
@@ -106,9 +175,11 @@ export class Sound {
     this.booth.gain.setTargetAtTime(m ? 0 : BOOTH, this.ctx.currentTime, 0.05);
   }
 
+  /** Oyun arka plana gidince susar, dönünce sürer; dönüşte ses gelmezse ilk dokunuş motoru yeniler. */
   suspend(hidden: boolean): void {
     if (!this.ctx) return;
-    void (hidden ? this.ctx.suspend() : this.ctx.resume());
+    if (hidden) this.worn = true;
+    (hidden ? this.ctx.suspend() : this.ctx.resume()).catch(() => {});
   }
 
   /** Spikerin kayıtlarını indirir. Gelene kadar yalnızca altyazı görünür. */
@@ -130,6 +201,7 @@ export class Sound {
     if (c?.state === 'running' && !this.muted && pack) {
       // Çözülene kadar bitişi bilinmez
       this.until = Infinity;
+      this.asked = performance.now();
       void Promise.all(clips.map((x) => (x ? c.decodeAudioData(pack.data.slice(pack.from + x[0], pack.from + x[0] + x[1])) : null))).then((bufs) => {
         if (turn !== this.turn) return;
         let at = c.currentTime + 0.01;
@@ -156,6 +228,8 @@ export class Sound {
 
   /** Söz hâlâ hoparlörde mi. Telefon sesi geç çözer; süresi dolan söz bitmiş sayılmaz. */
   speaking(): boolean {
+    // Kesilen motorda çözme hiç bitmeyebilir; o söz beklenmez
+    if (this.until === Infinity && performance.now() - this.asked > 4000) this.until = 0;
     return this.ctx?.state === 'running' && this.ctx.currentTime < this.until;
   }
 

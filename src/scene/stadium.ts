@@ -5,7 +5,7 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from '../physics/rng';
 import { makeCrowd, type Seat } from './crowd';
-import { dim, LIT, show } from './show';
+import { blow, dim, LIT, show } from './show';
 import { makeBanners, makeFlares, makeTurkish, RATIO, SLOTS, TURKISH, type Hanging } from './ultras';
 import { LED, RING, Shuffle } from './words';
 
@@ -485,6 +485,7 @@ export function makeStadium(puffs: number): Stadium {
     board: screen.show,
     change: banners.change,
     update(time, excitement) {
+      blow(time, excitement);
       people.uniforms.uTime!.value = time;
       people.uniforms.uHype!.value = excitement;
       waving.uniforms.uTime!.value = time;
@@ -689,14 +690,14 @@ function makeFlags(spots: Flag[]): Mesh {
     side: DoubleSide,
     uniforms: { ...show, uTime: { value: 0 }, uHype: { value: 0 } },
     vertexShader: /* glsl */ `
-      attribute vec3 at; attribute vec4 size; attribute vec3 ca, cb; attribute vec2 kind; uniform float uTime, uHype, uCloth; ${LIT}
+      attribute vec3 at; attribute vec4 size; attribute vec3 ca, cb; attribute vec2 kind; uniform float uTime, uGust, uHype, uCloth; ${LIT}
       varying vec2 vP; varying vec3 vA, vB; varying float vL, vS, vKind;
       void main(){
         vS = floor(fract(size.z * 3.7) * 4.); vA = ca; vB = cb; vKind = kind.x; vP = vec2(position.x, -position.y);
         float t = uTime * 3.1 + size.z; float k = position.x;
         // Taraftarın elindeki bayrak, coşkuyla sağa sola sallanır
         float large = smoothstep(2.5, 4., size.x);
-        float turn = uTime * mix(1.4 + uHype * 1.6, 1.5 + uHype * .5, large) + size.z;
+        float turn = mix(uTime * 1.3 + uGust * 1.2, uTime * 1.25 + uGust * .4, large) + size.z;
         float sw = size.w * sin(turn) * mix(.25 + .5 * uHype, .5 + .25 * uHype, large);
         vec3 p = vec3(position.xy * size.xy, 0.);
         if (kind.x > 1.5) {

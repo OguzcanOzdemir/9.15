@@ -342,8 +342,9 @@ async function boot(): Promise<void> {
   });
   for (const b of document.querySelectorAll('[data-sound]'))
     b.addEventListener('click', () => {
-      sound.unlock();
       saved.muted = !saved.muted;
+      // Sesi açmak isteyen onu duymuyor demektir: motor baştan kurulur
+      sound.unlock(!saved.muted);
       sound.setMuted(saved.muted);
       hud.sound(saved.muted);
       save(saved);
@@ -357,6 +358,9 @@ async function boot(): Promise<void> {
       save(saved);
     });
   hud.spikerOn(saved.spiker);
+  // Vuruş parmak kaydırmaktır, tıklama sayılmaz; kesilen ses parmak kalkınca da açılsın
+  for (const e of ['touchend', 'pointerup', 'keydown'] as const) addEventListener(e, () => sound.unlock(), { capture: true, passive: true });
+  addEventListener('pageshow', () => sound.suspend(false));
   document.addEventListener('visibilitychange', () => {
     sound.suspend(document.hidden);
     if (document.hidden) pause();
@@ -393,6 +397,7 @@ async function boot(): Promise<void> {
     }
     const playing = game.phase !== 'menu' && game.phase !== 'over' && !blocked();
     sound.drums(game.streak, playing);
+    sound.watch();
     spiker.update(dt, playing && game.phase === 'aim' && !game.armed && !game.strike);
     // İlk vuruşta ya da oyuncu durakladığında fiskeyi gösterir
     hud.lesson(game.phase === 'aim' && !game.armed && (!saved.drawn || game.age > 4));

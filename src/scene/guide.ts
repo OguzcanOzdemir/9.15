@@ -14,12 +14,14 @@ export class ShotGuide {
   private readonly tint = { value: new Color() };
   private readonly time = { value: 0 };
   private readonly heat = { value: 0 };
-  private readonly ribbon = new Ribbon(N, { uTint: this.tint, uTime: this.time, uHeat: this.heat }, /* glsl */ `
-    varying vec2 vUv; uniform vec3 uTint; uniform float uTime, uHeat;
+  /** Akan çizgilerin yolu; hızı sertlikle artar, birikerek ilerler */
+  private readonly flow = { value: 0 };
+  private readonly ribbon = new Ribbon(N, { uTint: this.tint, uFlow: this.flow, uHeat: this.heat }, /* glsl */ `
+    varying vec2 vUv; uniform vec3 uTint; uniform float uFlow, uHeat;
     void main(){
       float y = abs(vUv.y - .5) * 2.;
       float core = smoothstep(.4, .0, y); float halo = pow(1. - y, 2.) * (.35 + .4 * uHeat);
-      float flow = .6 + .4 * smoothstep(.2, .8, fract(vUv.x * 5. - uTime * (2. + 7. * uHeat)));
+      float flow = .6 + .4 * smoothstep(.2, .8, fract(vUv.x * 5. - uFlow));
       float a = (core * flow + halo) * smoothstep(0., .05, vUv.x);
       gl_FragColor = vec4(mix(uTint, vec3(1.), core * .35 * uHeat) * (1.1 + core * (1.2 + 1.6 * uHeat)) * a, a);
     }`, true);
@@ -43,6 +45,7 @@ export class ShotGuide {
     this.group.visible = this.ribbon.mesh.visible = !!p;
     if (!p) return;
     const { x, y, power } = p.strike;
+    this.flow.value += Math.min(0.1, Math.max(0, clock - this.time.value)) * (2 + 7 * power);
     this.time.value = clock;
     this.heat.value = power;
     this.tint.value.copy(COOL).lerp(WARM, clamp(power * 2.4, 0, 1)).lerp(HOT, clamp((power - 0.45) * 2.2, 0, 1));
