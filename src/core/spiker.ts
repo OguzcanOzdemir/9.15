@@ -10,6 +10,8 @@ const IDLE = 6;
 /** Düdükten sonra söze girme ve söz bitmediyse vazgeçme anları, s */
 const ENTER = 0.3;
 const GIVE_UP = 1.4;
+/** Son atışın sözüyle kapanış arasındaki nefes, s */
+const BREATH = 0.35;
 const SLOW_POWER = 0.45;
 /** Sıradan golde konuşmadan önce sessiz geçmesi gereken gol sayısı; hedef vurulduysa biri yeter */
 const QUIET = 3;
@@ -100,6 +102,8 @@ export class Bag {
 export interface Mouth {
   /** Sözleri art arda söyler, öncekini keser. Dönen: her sözün süresi, s */
   speak(texts: string[]): number[];
+  /** Son sözün sesi hâlâ çalıyor mu */
+  speaking(): boolean;
   hush(): void;
 }
 
@@ -148,7 +152,7 @@ export class Spiker {
 
   /** Son sözün bitmesini bekler, sonra kapanışı yapar. */
   over(record: boolean): void {
-    this.next = { cue: record ? 'rekor' : 'bitti', at: 0.2, until: 6 };
+    this.next = { cue: record ? 'rekor' : 'bitti', at: BREATH, until: 12 };
   }
 
   stop(): void {
@@ -161,14 +165,15 @@ export class Spiker {
   /** waiting: oyuncu vuruşa başlamadan bekliyor */
   update(dt: number, waiting: boolean): void {
     const now = this.queue[0];
-    if (now && (now.time -= dt) <= 0) {
+    // Son söz, sesi gerçekten susunca biter
+    if (now && (now.time -= dt) <= 0 && (this.queue.length > 1 || !this.mouth.speaking())) {
       this.queue.shift();
       this.show(this.queue[0]?.text ?? null);
     }
     if (!this.on) return;
     const n = this.next;
     if (n) {
-      n.at -= dt;
+      if (!this.talking) n.at -= dt;
       n.until -= dt;
       if (n.until < 0) this.next = null;
       else if (n.at <= 0 && !this.talking) {

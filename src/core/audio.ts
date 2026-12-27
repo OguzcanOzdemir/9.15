@@ -23,6 +23,8 @@ export class Sound {
   private speech: AudioBufferSourceNode[] = [];
   /** Çözülürken kesilen söz çalmasın diye her konuşma numaralanır */
   private turn = 0;
+  /** Çalan sözün biteceği an, ses saatiyle */
+  private until = 0;
   private beat = 0;
   private step = 0;
   constructor(public muted: boolean) {}
@@ -125,7 +127,9 @@ export class Sound {
     const times = texts.map((t, i) => clips[i]?.[2] ?? 1 + t.length * 0.05);
     const c = this.ctx;
     const { pack, turn } = this;
-    if (c?.state === 'running' && !this.muted && pack)
+    if (c?.state === 'running' && !this.muted && pack) {
+      // Çözülene kadar bitişi bilinmez
+      this.until = Infinity;
       void Promise.all(clips.map((x) => (x ? c.decodeAudioData(pack.data.slice(pack.from + x[0], pack.from + x[0] + x[1])) : null))).then((bufs) => {
         if (turn !== this.turn) return;
         let at = c.currentTime + 0.01;
@@ -137,16 +141,27 @@ export class Sound {
             s.start(at);
             this.speech.push(s);
           }
-          at += times[i]!;
+          at += Math.max(times[i]!, b?.duration ?? 0);
         }
+        this.until = at;
         this.duck.gain.setTargetAtTime(0.35, c.currentTime, 0.06);
         this.duck.gain.setTargetAtTime(1, at, 0.25);
-      }, console.error);
+      }).catch((e) => {
+        if (turn === this.turn) this.until = 0;
+        console.error(e);
+      });
+    }
     return times;
+  }
+
+  /** Söz hâlâ hoparlörde mi. Telefon sesi geç çözer; süresi dolan söz bitmiş sayılmaz. */
+  speaking(): boolean {
+    return this.ctx?.state === 'running' && this.ctx.currentTime < this.until;
   }
 
   hush(): void {
     this.turn++;
+    this.until = 0;
     if (!this.ctx) return;
     for (const s of this.speech) {
       s.disconnect();

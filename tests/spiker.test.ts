@@ -84,11 +84,12 @@ describe('spikerin sırası', () => {
   const make = (on = true, luck = 0.5) => {
     const said: string[][] = [];
     const seen: (string | null)[] = [];
-    const s = new Spiker({ speak: (t) => (said.push(t), t.map(() => 2)), hush: () => {} }, (t) => seen.push(t), on, () => luck);
+    const late = { on: false };
+    const s = new Spiker({ speak: (t) => (said.push(t), t.map(() => 2)), hush: () => {}, speaking: () => late.on }, (t) => seen.push(t), on, () => luck);
     const run = (sec: number, waiting = false) => {
       for (let t = 0; t < sec; t += 1 / 60) s.update(1 / 60, waiting);
     };
-    return { s, said, seen, run };
+    return { s, said, seen, run, late };
   };
 
   it('güzel golde önce bağırır, sonra şakasını yapar, altyazı ikisini izler', () => {
@@ -132,6 +133,23 @@ describe('spikerin sırası', () => {
     expect(said.length).toBe(1);
     s.result(shot('wall'), game(), false);
     expect(said.length).toBe(2);
+  });
+
+  it('son atışın sözü bitmeden kapanışa geçmez, ses geç başlasa da', () => {
+    const { s, said, seen, run, late } = make();
+    s.result(shot('wall'), game(), false);
+    late.on = true;
+    run(1);
+    s.over(false);
+    run(3);
+    // Yazılı süresi doldu ama sesi sürüyor
+    expect(said.length).toBe(1);
+    expect(seen).toEqual([said[0]![0]]);
+    late.on = false;
+    run(0.2);
+    expect(said.length).toBe(1);
+    run(0.3);
+    expect(LINES.bitti).toContain(said[1]![0]);
   });
 
   it('oyalanan oyuncuya takılır, vuran oyuncuyu rahat bırakır', () => {
