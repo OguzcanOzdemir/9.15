@@ -243,9 +243,13 @@ export class World {
     this.keeper.place(s);
     this.target.setup(s, mult);
     this.wall.forEach((w, i) => w.place(s, i));
-    const spots = fieldSpots(s, this.stage.strained ? 2 : this.field.length);
-    this.field.forEach((m, i) => m.place(spots[i]));
+    // Sevinç bitince ya da geçilince hemen yeni atış gelir; görüldüğü burada da yazılmazsa hep aynısı oynar
+    if (this.starred) this.deck.shown();
     this.starred = false;
+    // Zorlanan cihazda saha seyrelir; Kırşehir'in gülleri eksik takımla oynanmaz
+    const few = this.stage.strained && this.act !== 'guller';
+    const spots = fieldSpots(s, few ? 2 : this.field.length);
+    this.field.forEach((m, i) => m.place(spots[i]));
     this.goal.net.reset();
     this.at.p = { x: s.ball.x, y: BALL_R, z: s.ball.z };
     this.spinRest.setFromAxisAngle(new Vector3(0.4, 0.8, 0.45).normalize(), (s.seed % 628) / 100);
