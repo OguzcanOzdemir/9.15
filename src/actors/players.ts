@@ -10,7 +10,8 @@ import { clamp, lerp, smooth, sub, type Vec3 } from '../physics/vec';
 import type { Character } from './character';
 import { dodge, fadeIn, RUN_SPEED, spotAt, type Spot } from './field';
 import { arms, gait, lift, plant, put, settle, travel, type Mood } from './moves';
-import { ACTS, cheer, gatherAt, matePose, partyPose, partyRun, turnIn, watch, type Party, type Cheer } from './party';
+import { KEEPER } from './efsane';
+import { ACTS, cheer, gatherAt, matePose, partyPose, partyRun, sizeOf, turnIn, watch, type Party, type Cheer } from './party';
 import { Rig } from './rig';
 
 const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
@@ -56,6 +57,11 @@ export function arrive(c: Character, way: number, s: number): void {
   rig.apply();
 }
 
+function boneAt(c: Character, name: string, off?: Vector3): Vector3 {
+  c.group.updateMatrixWorld(true);
+  return c.rig.bones[Rig.id(name)]!.localToWorld(off ? off.clone() : V(0, 0, 0));
+}
+
 export interface Star {
   x: number;
   z: number;
@@ -84,6 +90,7 @@ export class Kicker {
 
   place(setup: Setup, yaw: number): void {
     const { x, z } = setup.ball;
+    this.c.group.scale.setScalar(1);
     this.c.place(x, z, Math.atan2(-x, -z) - yaw);
   }
 
@@ -132,6 +139,11 @@ export class Kicker {
     return -APPROACH + (APPROACH + COCKED) * this.wind + 0.008 * Math.sin(clock * 2.6) * this.wind;
   }
 
+  /** Bir kemiğin dünyadaki yeri; off: kemiğin kendi eksenlerinde kayma */
+  bone(name: string, off?: Vector3): Vector3 {
+    return boneAt(this.c, name, off);
+  }
+
   /** Sağ elinin parmak uçları, dünyada */
   fingers(): Vector3 {
     const { rig, group } = this.c;
@@ -157,7 +169,9 @@ export class Kicker {
     this.pose(t, clock, false);
     const turn = p.yaw - group.rotation.y;
     const yaw = Math.atan2(Math.sin(turn), Math.cos(turn));
-    const local = (x: number, z: number, y = 0) => V(x - group.position.x, y, z - group.position.z).applyAxisAngle(Y, -group.rotation.y);
+    const size = sizeOf(p.kind, p.s);
+    group.scale.setScalar(size);
+    const local = (x: number, z: number, y = 0) => V(x - group.position.x, y, z - group.position.z).applyAxisAngle(Y, -group.rotation.y).divideScalar(size);
     const { x, z } = this.star(p);
     const at = local(x, z);
     const spin = partyPose(spare, temp, p.kind, p.s);
@@ -312,6 +326,10 @@ export class FieldMan {
     return this.home && this.rank === 0;
   }
 
+  bone(name: string, off?: Vector3): Vector3 {
+    return boneAt(this.c, name, off);
+  }
+
   /** Ağzı, dünyada */
   mouth(): Vector3 {
     const { rig, group } = this.c;
@@ -460,9 +478,19 @@ export class Keeper {
     }));
   }
 
+  /** Rakip takımın sevincinde figüran olur: duvarın arkasında kalır */
+  trapped(x: number, z: number, yaw: number, s: number, eye: Vector3): void {
+    const { rig, group } = this.c;
+    this.c.place(x, z, yaw);
+    matePose(rig, 'belediye', s, KEEPER);
+    lookAt(rig, eye.clone().sub(group.position).applyAxisAngle(Y, -yaw), 0.7);
+    rig.apply();
+  }
+
   /** t: temasa göre zaman, uçuş yoksa -9 */
   update(t: number, clock: number, dt: number, armed: boolean, ball: Vector3): void {
     const { now, rest, flight: f } = this;
+    this.c.place(0, 0, 0);
     this.set += ((armed || f ? 1 : 0) - this.set) * (1 - Math.exp(-dt * 14));
     if (!f || t < 0) {
       now.set(this.wait(clock));

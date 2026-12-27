@@ -1,6 +1,8 @@
 import { Frustum, Matrix4, Quaternion, Raycaster, Vector2, Vector3, type Texture } from 'three';
 import { Character, type Look } from '../actors/character';
 import { fieldSpots } from '../actors/field';
+import { FREEZE, HOPS, legendOf, ROCKET, rocketRise, START, TRAPPED, type Legend } from '../actors/efsane';
+import { Esya } from '../actors/esya';
 import { Mendil } from '../actors/mendil';
 import { Olta } from '../actors/olta';
 import { ACTS, BEATS, danceOf, Deck, THUD, type Beat, type Party } from '../actors/party';
@@ -52,6 +54,7 @@ export class World {
   private readonly field: FieldMan[];
   private readonly mendil = new Mendil();
   private readonly olta = new Olta();
+  private readonly esya = new Esya();
   /** Rakip formasını giyenler: baraj, kaleci, sahadaki rakipler */
   private readonly rivals: { c: Character; keeper: boolean; number: number }[];
   /** Kamera golcüye döndü mü */
@@ -116,7 +119,7 @@ export class World {
       ...this.wall.map((w, i) => ({ c: w.c, keeper: false, number: NUMBERS[i]! })), { c: this.keeper.c, keeper: true, number: 1 },
       ...this.field.flatMap((m, i) => (m.home ? [] : [{ c: m.c, keeper: false, number: EXTRAS[i]!.number }])),
     ];
-    scene.add(this.mendil.mesh, this.olta.mesh, this.kicker.c.group, ...this.rivals.map((r) => r.c.group), ...this.field.filter((m) => m.home).map((m) => m.c.group));
+    scene.add(this.mendil.mesh, this.olta.mesh, this.esya.group, this.kicker.c.group, ...this.rivals.map((r) => r.c.group), ...this.field.filter((m) => m.home).map((m) => m.c.group));
     this.confetti = makeConfetti(calm ? 0 : q.name === 'low' ? 120 : 260);
     this.bits = new Particles(q.particles);
     scene.add(this.guide.group, this.target.mesh, this.trail.mesh, this.confetti.mesh, this.wind.mesh, this.bits.points);
@@ -253,6 +256,8 @@ export class World {
     this.starred = false;
     // Zorlanan cihazda saha seyrelir; yöre oyunları eksik takımla oynanmaz
     const few = this.stage.strained && !danceOf(this.act);
+    const prop = this.esya.prepare(this.act);
+    if (prop) this.stage.renderer.compileAsync(prop, this.stage.camera, this.stage.scene).catch(() => {});
     const spots = fieldSpots(s, few ? 2 : this.field.length);
     this.field.forEach((m, i) => m.place(spots[i]));
     this.goal.net.reset();
@@ -323,6 +328,25 @@ export class World {
   }
 
   /** Açılışta oyuncular sıraları gelince iki yandan koşarak çıkar. */
+  /** Absürt sevinçlerin eşyaları, parıltıları ve duvarın arkasındaki kaleci */
+  private legend(party: Celebration | null, at: { x: number; z: number; yaw: number } | null, clock: number, eye: Vector3, sdt: number): void {
+    const kind = party && legendOf(party.kind) ? (party.kind as Legend) : null;
+    const mate = this.field.find((m) => m.first);
+    this.esya.update(kind, party?.s ?? 0, at ?? { x: 0, z: 0, yaw: 0 }, clock, { star: (n, o) => this.kicker.bone(n, o), mate: mate ? (n, o) => mate.bone(n, o) : null, eye });
+    if (!kind || !at) return;
+    const d = party!.s - START;
+    const [sin, cos] = [Math.sin(at.yaw), Math.cos(at.yaw)];
+    const spot = (side: number, front: number, y: number) => ({ x: at.x + sin * front + cos * side, y, z: at.z + cos * front - sin * side });
+    if (kind === 'belediye') {
+      const k = spot(TRAPPED.x, TRAPPED.z, 0);
+      this.keeper.trapped(k.x, k.z, at.yaw, party!.s, eye);
+    }
+    if (sdt <= 0) return;
+    if (kind === 'roket' && d > 0.3 && d < ROCKET.land && this.bits) for (const s of ['L', 'R']) this.bits.burst('ember', this.kicker.bone('foot' + s), rocketRise(d) > 0.05 ? 2 : 1, { x: 0, y: -2.5, z: 0 });
+    // Işınlandığı yerde mavi parıltı kalır
+    if (kind === 'donma' && d < FREEZE.back + 0.1) for (const [t, side, front] of HOPS) if (d >= t && d - sdt < t) this.bits.burst('spark', spot(side, front, 1.1), 26, { x: 0, y: 0.1, z: 0 }, '#5ad1ff');
+  }
+
   private enter(s: number): void {
     const t = s - STEPS[3].at;
     const run = (c: Character, way: number, late: number) => {
@@ -417,9 +441,10 @@ export class World {
             const [sin, cos] = [Math.sin(star.yaw), Math.cos(star.yaw)];
             const spot = { x: star.x + sin * front + cos * side, y: 0.04, z: star.z + cos * front - sin * side };
             // Parlatılan krampon ışıldar, ötekilerde çim kalkar
+            if (dance === 'donma') continue;
             if (dance === 'krampon') this.bits.burst('spark', { ...spot, y: 0.2 }, 26, { x: 0, y: 0.6, z: 0 }, '#fff3b0');
             else this.bits.burst('grass', spot, 24, { x: 0, y: 0.8, z: 0 });
-            if (dance !== 'krampon') this.rig.kick(0.05);
+            if (dance !== 'krampon') this.rig.kick(dance === 'dev' ? 0.16 : 0.05);
           }
       this.partyAt = u;
     } else {
@@ -430,6 +455,7 @@ export class World {
     this.starred = !!star;
     this.keeper.follow(f);
     this.keeper.update(pre, clock, dt, game.armed, ball.position);
+    this.legend(party && game.party ? party : null, end, clock, eye, sdt);
     if (this.intro !== null) this.enter(this.intro);
     this.goal.net.update(sdt, p);
 

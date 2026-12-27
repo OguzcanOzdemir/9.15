@@ -1,3 +1,4 @@
+import type { Beat } from '../actors/party';
 import type { EventType } from '../physics/simulate';
 
 /** Spikerin paketinde bir söz: başlangıç, uzunluk (bayt) ve süre (s) */
@@ -346,7 +347,7 @@ export class Sound {
   }
 
   /** Yöre oyunlarının sesleri: davulun tokmağı ve çubuğu, kaşık, alkış, sondaki topuk */
-  drum(kind: 'dum' | 'tek' | 'kasik' | 'alkis' | 'vur'): void {
+  drum(kind: Beat): void {
     if (this.ctx?.state !== 'running') return;
     if (kind === 'dum' || kind === 'vur') {
       const k = kind === 'vur' ? 1.35 : 1;
@@ -360,6 +361,23 @@ export class Sound {
       const f = 1750 + Math.random() * 250;
       this.tone('triangle', f, f * 0.93, 0.03, this.env(0.6, 0.001, 0.045));
       this.burst('bandpass', 3300, 0.9, 0.001, 0.02);
+    } else if (kind === 'uzay') {
+      // Dalgalanan iki ince ses
+      this.tone('sine', 620, 980, 0.4, this.env(0.16, 0.08, 0.34));
+      this.tone('sine', 990, 640, 0.4, this.env(0.09, 0.08, 0.34));
+    } else if (kind === 'ates') {
+      this.burst('lowpass', 700, 0.9, 0.05, 0.36);
+      this.burst('bandpass', 2400, 0.16, 0.05, 0.3);
+    } else if (kind === 'bip') this.tone('square', 990, 990, 0.09, this.env(0.09, 0.003, 0.1));
+    else if (kind === 'cizirti') {
+      this.burst('highpass', 3200, 0.45, 0.001, 0.07);
+      this.tone('sawtooth', 1500, 180, 0.09, this.env(0.14, 0.001, 0.1));
+    } else if (kind === 'motor') {
+      this.tone('sawtooth', 58, 66, 0.38, this.env(0.2, 0.05, 0.36));
+      this.burst('lowpass', 260, 0.4, 0.05, 0.3);
+    } else if (kind === 'tugla') {
+      this.burst('bandpass', 900, 1.1, 0.001, 0.05);
+      this.tone('triangle', 330, 150, 0.05, this.env(0.3, 0.001, 0.07));
     } else for (const f of [1150, 1700]) this.burst('bandpass', f, 2, 0.002, 0.07);
   }
 

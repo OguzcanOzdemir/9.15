@@ -211,3 +211,32 @@ export function arms(rig: Rig, mood: Mood, clock: number, w: number): void {
     else reach(rig, s, 0.5, 0.06 * sign(s) * Math.sin(clock * 5), -0.04, [0, -0.6, -1], w);
   }
 }
+
+/** Kemiği üst kemiğine göre döndürür; ileri kinematik hesaplanmaz */
+export const turn = (rig: Rig, bone: string, axis: Vector3, a: number): Quaternion => rig.local[Rig.id(bone)]!.premultiply(q.setFromAxisAngle(axis, a));
+
+/** Gövdenin duruşu serbestçe verildikten sonra ayakları yerdeki yerlerine bağlar. up: her ayağın yerden yüksekliği */
+export function feet(rig: Rig, wide: number, front: [number, number] = [0, 0], up: [number, number] = [0, 0]): void {
+  rig.fk();
+  SIDES.forEach((s, i) => {
+    const g = s === 'L' ? 1 : -1;
+    // Kalkan ayağın ucu hafifçe yere bakar
+    rig.leg(s, V(g * wide, rig.sole + up[i]!, front[i]!), V(g * 0.25, 0.1, 1), up[i]! * 1.5);
+  });
+}
+
+/** Ayak ucunu yerinden oynatmadan topuğu kaldırır; at: düz basan bileğin yeri, heel: topuğun açısı, rad */
+export function tiptoe(rig: Rig, s: 'L' | 'R', at: Vector3, pole: Vector3, heel: number, up = 0): void {
+  const toe = rig.offset[Rig.id('toe' + s)]!;
+  at.y += up + toe.y - (toe.y * Math.cos(heel) - toe.z * Math.sin(heel));
+  at.z += toe.z * (1 - Math.cos(heel)) - toe.y * Math.sin(heel);
+  rig.leg(s, at, pole, heel + 2 * up);
+}
+
+export function reset(rig: Rig, x: number, y: number, z: number): void {
+  for (const b of rig.local) b.identity();
+  rig.root.set(x, y, z);
+}
+
+/** a ile b arasında yükselip inen tek tepe */
+export const bump = (a: number, b: number, d: number): number => Math.sin(Math.PI * clamp((d - a) / (b - a), 0, 1));

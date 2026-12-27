@@ -568,5 +568,37 @@
     "S: [joyful, laughing] Krampon parlatılıyor! Bu ayağı sigortalatın!",
     "S: [joyful, laughing] Öyle parlattı ki kaleci güneş gözlüğü istedi!",
     "S: [joyful, laughing] Silin o kramponu! Üstünde kalecinin gözyaşı var!"
+  ],
+  "ufo": [
+    "S: [joyful, laughing] Uzaylılar geldi! Golcüyü aldılar, kaleciyi beğenmediler!",
+    "S: [joyful, laughing] UFO indi! Bu golün açıklaması dünyada yok!"
+  ],
+  "roket": [
+    "S: [joyful, laughing] Ayakkabılar ateş aldı! Golcü yörüngeye girdi!",
+    "S: [joyful, laughing] Üç, iki, bir, ateş! İnince park yeri arayacak!"
+  ],
+  "dev": [
+    "S: [joyful, laughing] Büyüdü, büyüdü! Formasından çadır olur!",
+    "S: [joyful, laughing] Dev oldu! Kaleci bağcığına bakıyor!"
+  ],
+  "cenaze": [
+    "S: [joyful, laughing] Rakip savunmayı uğurluyoruz! İyi bilirdik, kötü kapatırdı!",
+    "S: [joyful, laughing] Savunmayı omuzladılar! Doğru yedek kulübesine!"
+  ],
+  "haber": [
+    "S: [joyful, laughing] Kendi sordu, kendi cevapladı, kendine teşekkür etti!",
+    "S: [joyful, laughing] Canlı yayın! Golcü, golcüye bağlandı!"
+  ],
+  "donma": [
+    "S: [joyful, laughing] Dondu! Modemi kapatıp açın!",
+    "S: [joyful, laughing] Bağlantı koptu! Golü attı, interneti yetmedi!"
+  ],
+  "var": [
+    "S: [joyful, laughing] Kendi golünü on kere izledi! Onunda da gol!",
+    "S: [joyful, laughing] VAR odası kuruldu! Karar gol, yanına da çay!"
+  ],
+  "belediye": [
+    "S: [joyful, laughing] Belediye geldi! Kaleye duvar, önüne kaldırım!",
+    "S: [joyful, laughing] Bir kişi çalışıyor, dört kişi bakıyor!"
   ]
 }
