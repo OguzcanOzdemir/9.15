@@ -69,8 +69,10 @@ describe.skipIf(!url)('sunucu', () => {
     shots[2] = [2.7, 1.7, 0, 0, 1, 1];
     await wait(7);
     const v = judge('gunluk', null, today(), shots)!;
+    const before = await player().played();
     const f = await a.finish(shots);
     expect(f.total).toBe(v.total);
+    expect(await player().played()).toBeGreaterThan(before);
     if (v.total) expect(f.rank).toBeGreaterThan(0);
     const name = `Deneme ${Math.floor(Math.random() * 99999)}`;
     const { rows: seen, unnamed } = await a.leaders('gunluk', 'hafta');

@@ -375,6 +375,10 @@ export class Online implements CloudServer {
   duelists(period: Period): Promise<{ players: number; rows: Duelist[] }> {
     return this.call('duelists', { p_period: period }, false);
   }
+  /** Herkesin bütün modlarda bitirdiği oyunların sayısı */
+  played(): Promise<number> {
+    return this.call('games_played', {}, false);
+  }
   setName(name: string): Promise<string> {
     return this.call('set_name', { p_name: name });
   }

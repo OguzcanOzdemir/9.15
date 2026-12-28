@@ -314,6 +314,8 @@ export class OnlineUi {
   private openBoard(): void {
     this.on.open(this.boardBox);
     void this.fillBoard();
+    // Sayı gelmezse eskisi kalır, tablo onsuz da işe yarar
+    this.online.played().then((n) => ($('boardPlayed').textContent = `Toplam ${int(n)} oyun oynandı`), () => {});
   }
 
   private async fillBoard(): Promise<void> {

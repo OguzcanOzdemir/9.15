@@ -296,7 +296,7 @@ kbd { font: 700 13px var(--text); background: #ffffff1f; border-radius: 5px; pad
 .duelist .won b { color: var(--volt); }
 .duelist .lost b { color: #ff8a66; }
 .duelist.me small, .duelist.me small b { color: inherit; }
-#boardTable { max-height: max(150px, calc(100dvh - 405px)); overflow: auto; overscroll-behavior: contain; }
+#boardTable { max-height: max(150px, calc(92dvh - 384px)); overflow: auto; overscroll-behavior: contain; }
 .tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; border-radius: 12px; background: #ffffff12; margin-bottom: 8px; }
 .tabs button { min-height: 44px; padding: 4px 6px; border-radius: 9px; font-weight: 700; font-size: 16px; line-height: 1.15; }
 .tabs [aria-pressed='true'] { background: var(--ink); color: #0a1020; }
@@ -305,6 +305,8 @@ kbd { font: 700 13px var(--text); background: #ffffff1f; border-radius: 5px; pad
 #boardModes button { padding-inline: 3px; font-size: 15px; }
 .note:empty, .bad:empty { display: none; }
 dialog .note { margin: 10px; }
+/* Sayı gelince pencere zıplamasın diye yeri baştan ayrılır */
+dialog > .played { min-height: 1.4em; margin: -10px 0 14px; color: var(--dim); font-weight: 600; font-variant-numeric: tabular-nums; }
 dialog h3 { font: 850 25px/1.1 var(--tall); margin: 20px 0 8px; }
 dialog > .link, .fine { font-size: 15px; }
 dialog > .fine { color: var(--dim); margin-top: 16px; }
