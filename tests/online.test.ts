@@ -73,9 +73,13 @@ describe.skipIf(!url)('sunucu', () => {
     expect(f.total).toBe(v.total);
     if (v.total) expect(f.rank).toBeGreaterThan(0);
     const name = `Deneme ${Math.floor(Math.random() * 99999)}`;
-    expect((await a.leaders('gunluk', 'hafta')).rows.some((r) => r.me)).toBe(false);
+    const { rows: seen, unnamed } = await a.leaders('gunluk', 'hafta');
+    expect(seen.some((r) => r.me)).toBe(false);
     expect(await a.setName(`  ${name.replace(' ', '   ')} `)).toBe(name);
-    const row = (await a.leaders('gunluk', 'hafta')).rows.find((r) => r.me);
+    const named = await a.leaders('gunluk', 'hafta');
+    // Adını yazınca listeye girer, adsızların sayısından düşer
+    expect(named.unnamed).toBe(unnamed! - 1);
+    const row = named.rows.find((r) => r.me);
     if (v.total) expect(row).toMatchObject({ name, total: v.total, rank: f.rank });
     // Başkası aynı satırı kendisi sanmaz
     expect((await player().leaders('gunluk', 'hafta')).rows.some((r) => r.me)).toBe(false);

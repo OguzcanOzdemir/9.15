@@ -17,6 +17,8 @@ export interface Board {
   /** Tablodaki oyuncu sayısı; satırlar ilk 50 ile oyuncunun kendisidir */
   players: number;
   rows: Row[];
+  /** Oynayıp adını yazmadığı için listede olmayanlar */
+  unnamed?: number;
   /** Tablo sıfırlanmadan önceki haftanın ya da günün birincisi */
   last?: { name: string; total: number } | null;
 }
@@ -157,6 +159,15 @@ const SESSION = '9.15/oturum';
 const MOVE = '9.15/tasima';
 /** Oturum anahtarının yenilenmesi en çok bu kadar beklenir, ms */
 const PATIENCE = 8000;
+/** Biten ama sunucuya ulaştığı daha bilinmeyen oyunlar */
+const OWED = '9.15/bekleyen';
+/** Sunucu yarım kalan oyunu bir gün tutar, ms */
+const KEPT = 23 * 3600e3;
+interface Owed {
+  game: string;
+  shots: Shot[];
+  at: number;
+}
 
 /** Sunucuyla konuşan tek yer. Oyunu hiç bekletmez; hesap ilk gerektiğinde sessizce açılır. */
 export class Online implements CloudServer {
@@ -165,6 +176,10 @@ export class Online implements CloudServer {
   /** Yenilenemeyen anahtarın son denendiği an */
   private tried = -Infinity;
   private run: Promise<string> | null = null;
+  /** Şu an gönderilen oyunlar */
+  private readonly sending = new Set<string>();
+  /** Saklanan oyunlar bu andan önce yeniden denenmez */
+  private rest = 0;
   /** Bu sayfanın çevrim içi sayısındaki kimliği; hesapla ilgisi yoktur */
   private readonly tab = crypto.randomUUID();
 
@@ -259,14 +274,14 @@ export class Online implements CloudServer {
     await (await this.client()).auth.signOut({ scope: 'local' });
   }
 
-  /** Bağlantı anlık koptuysa birkaç kez dener. */
-  private async stubborn<T>(f: () => Promise<T>): Promise<T> {
+  /** Bağlantı anlık koptuysa üç kez dener; still doğru dedikçe sürdürür. */
+  private async stubborn<T>(f: () => Promise<T>, still = () => false): Promise<T> {
     for (let i = 0; ; i++)
       try {
         return await f();
       } catch (e) {
-        if (i === 2 || !(e instanceof OnlineError) || e.code !== 'baglanti') throw e;
-        await sleep(1200 * (i + 1));
+        if ((i > 1 && !still()) || !(e instanceof OnlineError) || e.code !== 'baglanti') throw e;
+        await sleep(Math.min(1200 * (i + 1), 5000));
       }
   }
 
@@ -274,21 +289,72 @@ export class Online implements CloudServer {
     run.catch(() => {});
     this.run = run;
   }
-  /** Oyunun başladığını haber verir; yanıt beklenmez. */
+  /** Oyunun başladığını haber verir; yanıt beklenmez. Bağlantı oyun sürerken gelirse o zaman ulaşır. */
   begin(mode: Exclude<Mode, 'duello'>, seed: number, day: string): void {
-    this.open(this.stubborn(() => this.call<string>('start_game', mode === 'gunluk' ? { p_mode: mode, p_day: day } : { p_mode: mode, p_seed: seed })));
+    const run: Promise<string> = this.stubborn(() => this.call<string>('start_game', mode === 'gunluk' ? { p_mode: mode, p_day: day } : { p_mode: mode, p_seed: seed }), () => this.run === run);
+    this.open(run);
   }
   /** Yarıda bırakılan oyunun puanı gönderilmez. */
   drop(): void {
     this.run = null;
   }
 
-  /** Biten oyunun atışlarını gönderir; puanı sunucu hesaplar. */
+  /** Biten oyunun atışlarını gönderir; puanı sunucu hesaplar. Ulaşamazsa oyun telefonda saklanır ve 'saklandi' der, sonra settle gönderir. */
   async finish(shots: Shot[]): Promise<Finish> {
     const run = this.run;
     this.run = null;
     if (!run) throw new OnlineError('oyun_yok');
-    return this.judge(await run, shots);
+    const o: Owed = { game: await run, shots, at: Date.now() };
+    // Yanıt beklerken sayfa kapanabilir
+    this.owe([...this.owed(), o].slice(-5));
+    return this.pay(o);
+  }
+
+  /** Bağlantı varken çağrılır: saklanan oyunları gönderir, son sayılanın sonucunu verir */
+  async settle(): Promise<Finish | null> {
+    let last: Finish | null = null;
+    if (performance.now() < this.rest) return last;
+    for (const o of this.owed())
+      if (!this.sending.has(o.game))
+        try {
+          last = await this.pay(o);
+        } catch (e) {
+          if (!(e instanceof OnlineError) || e.code !== 'saklandi') continue;
+          this.rest = performance.now() + 60000;
+          break;
+        }
+    return last;
+  }
+  private async pay({ game, shots }: Owed): Promise<Finish> {
+    const forget = () => this.owe(this.owed().filter((o) => o.game !== game));
+    this.sending.add(game);
+    try {
+      const f = await this.judge(game, shots);
+      forget();
+      return f;
+    } catch (e) {
+      if (e instanceof OnlineError && e.code === 'baglanti') throw new OnlineError('saklandi');
+      forget();
+      throw e;
+    } finally {
+      this.sending.delete(game);
+    }
+  }
+  private owed(): Owed[] {
+    try {
+      const list = JSON.parse(this.keep.getItem(OWED) ?? '[]') as Owed[];
+      return list.filter((o) => typeof o.game === 'string' && Array.isArray(o.shots) && Date.now() - o.at < KEPT);
+    } catch {
+      return [];
+    }
+  }
+  private owe(list: Owed[]): void {
+    try {
+      if (list.length) this.keep.setItem(OWED, JSON.stringify(list));
+      else this.keep.removeItem(OWED);
+    } catch {
+      /* depolama kapalıysa puan yalnızca şimdi gönderilebilir */
+    }
   }
   /** Biten düellonun puanı; vuruşlar zaten sunucudadır. */
   finishDuel(game: string): Promise<Finish> {

@@ -99,6 +99,8 @@ export class OnlineUi {
   private moving = false;
   /** Kaçıncı oyun sonu; geç gelen sıra sonraki oyuna yazılmasın diye */
   private ended = 0;
+  /** Puanı saklanan son oyunun sayısı */
+  private late = -1;
   private mode: Mode = 'sonsuz';
   private period: Period = 'tum';
   /** Oynanan düello ve rakibinin adı */
@@ -217,6 +219,7 @@ export class OnlineUi {
         $('live').hidden = false;
         this.friends.hello(h);
         if (h.invite) this.ring(h.invite);
+        void this.settle();
       } catch {
         $('live').hidden = true;
       }
@@ -337,20 +340,21 @@ export class OnlineUi {
       const me = list.querySelector<HTMLElement>('.me');
       // Kendi satırı ekranda görünsün
       list.scrollTop = me ? me.offsetTop - list.offsetTop - list.clientHeight / 2 : 0;
-      $('boardNote').textContent = this.note(b.rows.length, b.last);
+      $('boardNote').textContent = this.note(b);
     } catch (e) {
       if (turn === this.turn) $('boardNote').textContent = reason(e);
     }
   }
 
-  /** Tablonun üstündeki söz. Yeni haftanın boş tablosu silinmiş sanılmasın diye ne zaman sıfırlandığını da söyler. */
-  private note(rows: number, last: Board['last']): string {
+  /** Tablonun üstündeki söz. Yeni haftanın boş tablosu silinmiş sanılmasın diye neden boş olduğunu da söyler. */
+  private note({ rows: { length: rows }, last, unnamed }: Pick<Board, 'last' | 'unnamed'> & { rows: unknown[] }): string {
     const day = this.mode === 'gunluk';
     const first = last ? ` ${day ? 'Dünün' : 'Geçen haftanın'} birincisi ${last.name}, ${int(last.total)} puan.` : '';
-    if (day) return `${rows ? 'Her gece yenilenir.' : 'Bugünün maçını henüz kimse oynamadı.'}${first}`;
+    const shy = unnamed ? `${int(unnamed)} kişi oynadı ama adını yazmadı, ilk yazan zirveye oturur.` : '';
+    if (day) return `${rows ? 'Her gece yenilenir.' : shy ? `Bugünün maçını ${shy}` : 'Bugünün maçını henüz kimse oynamadı.'}${first}`;
     if (this.period === 'tum') return rows ? '' : this.mode === 'duello' ? 'Henüz biten düello yok. İlk kazanan sen ol.' : 'Tablo boş. İlk sırayı kapmak için güzel bir an.';
     if (rows) return `Her pazartesi sıfırlanır.${first}`;
-    return `Hafta yeni başladı, tablo şimdilik boş. Eski sonuçlar silinmedi, Tüm zamanlar'da duruyor.${first}`;
+    return `${shy ? `Bu hafta ${shy}` : 'Hafta yeni başladı, tablo şimdilik boş.'} Eski sonuçlar silinmedi, Tüm zamanlar'da duruyor.${first}`;
   }
 
   /** Düello tablosu: kim kaç maç yaptı, kaçını kazandı, kaçını kaybetti */
@@ -1018,21 +1022,35 @@ export class OnlineUi {
     try {
       const f = await this.online.finish(shotsOf(game));
       // Geciken yanıt, bu arada başlayan yeni oyuna yazılmaz
-      if (ended !== this.ended) return;
-      const place = f.rank ? `${game.mode === 'gunluk' ? 'Bugünün maçında' : 'Bu hafta'} ${f.rank}. sıradasın` : '';
-      const tell = () => {
-        const { name } = this.saved;
-        line.textContent = !place || name ? place : `${place} ama adın tabloda yok`;
-        // Adı olan misafire de üyelik önerilir, üyeye yalnızca eksik adı sorulur
-        $('overName').hidden = !!name && !this.canLogin;
-        $('overName').firstElementChild!.textContent = !this.canLogin ? 'Adını yaz, tabloya gir' : name ? 'Üye ol, puanların kaybolmasın' : 'Üye ol, adın tabloya girsin';
-      };
-      this.overDone = tell;
-      tell();
-      void this.nudge(place);
+      if (ended === this.ended) void this.nudge(this.placed(f));
     } catch (e) {
+      const code = e instanceof OnlineError ? e.code : '';
+      if (code === 'saklandi') this.late = ended;
       void this.nudge();
-      if (ended === this.ended) line.textContent = e instanceof OnlineError && e.code === 'surum' ? trouble('surum') : 'Puanın sunucuya gönderilemedi, sayılmadı.';
+      if (ended === this.ended) line.textContent = code === 'surum' ? trouble('surum') : code === 'saklandi' ? 'İnternet yok. Puanın saklandı, bağlanınca tabloya yazılır.' : 'Puanın sunucuya gönderilemedi, sayılmadı.';
     }
+  }
+
+  /** Sunucunun saydığı oyunun sırasını sonuç ekranına yazar. "Bu hafta 3. sıradasın" ya da boş döner. */
+  private placed(f: Finish): string {
+    const place = f.rank ? `${this.game.mode === 'gunluk' ? 'Bugünün maçında' : 'Bu hafta'} ${f.rank}. sıradasın` : '';
+    const tell = () => {
+      const { name } = this.saved;
+      $('overRank').textContent = !place || name ? place : `${place} ama adın tabloda yok`;
+      // Adı olan misafire de üyelik önerilir, üyeye yalnızca eksik adı sorulur
+      $('overName').hidden = !!name && !this.canLogin;
+      $('overName').firstElementChild!.textContent = !this.canLogin ? 'Adını yaz, tabloya gir' : name ? 'Üye ol, puanların kaybolmasın' : 'Üye ol, adın tabloya girsin';
+    };
+    this.overDone = tell;
+    tell();
+    return place;
+  }
+
+  /** İnternet gelince saklanan puanları gönderir; oyuncu hâlâ o oyunun sonucuna bakıyorsa sırası oraya yazılır. */
+  private async settle(): Promise<void> {
+    const f = await this.online.settle().catch(() => null);
+    if (!f) return;
+    if (this.late === this.ended && this.game.phase === 'over') this.placed(f);
+    else if (this.game.phase === 'menu' || this.game.phase === 'over') this.hud.toast('Saklanan puanın tabloya yazıldı', `${int(f.total)} puan`);
   }
 }

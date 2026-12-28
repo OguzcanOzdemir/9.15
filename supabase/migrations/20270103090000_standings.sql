@@ -53,29 +53,28 @@ $$;
 
 -- Lider tablosu ------------------------------------------------------------------------------------
 
-/* Adını yazmış oyuncuların bir modda, iki an arasındaki en iyi puanları; günün maçında günün kendisi verilir */
+/* Oyuncuların bir modda, iki an arasındaki en iyi puanları; günün maçında günün kendisi verilir. Adını yazmayanın adı boş gelir. */
 create function private.bests(p_mode text, p_from timestamptz, p_to timestamptz, p_day date) returns table (player uuid, name text, total integer, goals integer, at timestamptz)
 language sql stable set search_path = '' as $$
   select b.player, p.name, b.total, b.goals, b.finished_at from (
     select distinct on (g.player) g.player, g.total, g.goals, g.finished_at from public.games g
     where g.mode = p_mode and p_mode <> 'duello' and g.total > 0
       and case when p_mode = 'gunluk' then g.day = p_day else g.finished_at >= p_from and g.finished_at < p_to end
-    order by g.player, g.total desc, g.finished_at) b join public.players p on p.id = b.player
+    order by g.player, g.total desc, g.finished_at) b left join public.players p on p.id = b.player
 $$;
 
-/* p_period: hafta | tum. Günün maçı hep bugünü gösterir. Adını yazmayan listede görünmez.
+/* p_period: hafta | tum. Günün maçı hep bugünü gösterir. Adını yazmayan listede görünmez, unnamed onların sayısıdır.
    last: tablo sıfırlanmadan önceki dönemin birincisi; yeni başlayan boş tablo silinmiş sanılmasın */
 create or replace function public.leaders(p_mode text, p_period text default 'hafta') returns jsonb language sql stable security definer set search_path = '' as $$
-  with ranked as (
-    select *, rank() over (order by total desc) as rank, row_number() over (order by total desc, at) as n
-    from private.bests(p_mode, case when p_period = 'tum' then '-infinity' else private.week_start() end, 'infinity', private.today())
-  )
+  with b as materialized (select * from private.bests(p_mode, case when p_period = 'tum' then '-infinity' else private.week_start() end, 'infinity', private.today())),
+  ranked as (select *, rank() over (order by total desc) as rank, row_number() over (order by total desc, at) as n from b where name is not null)
   select jsonb_build_object(
     'players', (select count(*) from ranked),
+    'unnamed', (select count(*) from b where name is null),
     'rows', coalesce((select jsonb_agg(jsonb_build_object('rank', rank, 'name', name, 'total', total, 'goals', goals, 'me', player is not distinct from auth.uid()) order by n)
       from ranked where n <= 50 or player = auth.uid()), '[]'),
     'last', case when p_mode = 'gunluk' or p_period <> 'tum' then (select jsonb_build_object('name', name, 'total', total)
-      from private.bests(p_mode, private.week_start() - interval '7 days', private.week_start(), private.today() - 1) order by total desc, at limit 1) end)
+      from private.bests(p_mode, private.week_start() - interval '7 days', private.week_start(), private.today() - 1) where name is not null order by total desc, at limit 1) end)
 $$;
 
 -- Oyuncular ----------------------------------------------------------------------------------------
