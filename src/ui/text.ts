@@ -61,7 +61,7 @@ export function trouble(code: string): string {
     case 'duello_yok': return 'Bu düello bulunamadı. Linkin tamamını kopyaladığından emin ol.';
     case 'duello_dolu': return 'Bu düello bitti ya da doldu. Sen yenisini başlat.';
     case 'ad_gerek': return 'Önce kendine bir takma ad yaz.';
-    case 'uyelik_gerek': return 'Düello ve arkadaşlık için giriş yapman gerek.';
+    case 'uyelik_gerek': return 'Düello ve arkadaşlık için üye olman gerek.';
     case 'oyuncu_yok': return 'Bu oyuncuya artık ulaşılamıyor.';
     case 'cok_istek': return 'Bekleyen çok isteğin var. Önce yanıtlanmalarını bekle.';
     case 'cagri_ret': return 'Arkadaşın şimdi oynayamıyor.';

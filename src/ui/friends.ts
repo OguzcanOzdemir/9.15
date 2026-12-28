@@ -1,5 +1,6 @@
 import type { Saved } from '../core/storage';
 import type { Bond, Hello, Online, Person, Players } from '../net/online';
+import { OnlineError } from '../net/online';
 import { int } from './text';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -7,6 +8,8 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 type Tab = 'arkadas' | 'oyuncu';
 /** Başlık ve altındaki oyuncular */
 type Group = [string, Person[]];
+/** Yeni gelen düğmeye bu kadar süre basılamaz: çift dokunuşun ikincisi az önce yapılanı geri almasın, ms */
+const SETTLE = 600;
 
 export interface FriendHooks {
   open: (d: HTMLDialogElement) => void;
@@ -23,20 +26,43 @@ export interface FriendHooks {
   reason: (e: unknown) => string;
 }
 
+/** Oyuncuların kiminle ne durumda olduğu. Sunucudan geç gelen eski liste, az önce yapılanı geri almış gibi göstermesin diye son işlem hatırlanır. */
+export class Bonds {
+  private readonly done = new Map<string, { bond: Bond; at: number }>();
+
+  /** İşlem bitti; bundan önce sorulmuş listeler artık eskidir */
+  set(tag: string, bond: Bond, now = performance.now()): void {
+    this.done.set(tag, { bond, at: now });
+  }
+  /** asked: listenin sunucudan istendiği an */
+  of(tag: string, bond: Bond, asked: number): Bond {
+    const d = this.done.get(tag);
+    return d && d.at >= asked ? d.bond : bond;
+  }
+  fix(list: Person[], asked: number): Person[] {
+    return list.map((p) => ({ ...p, bond: this.of(p.tag, p.bond, asked) }));
+  }
+}
+
 /** Arkadaşlar penceresi: arkadaşlar ve istekler, bütün oyuncular ve arama */
 export class FriendsUi {
   readonly box = $<HTMLDialogElement>('friendsBox');
+  readonly bonds = new Bonds();
   private tab: Tab = 'arkadas';
   /** Geç gelen yanıt başka sekmeyi bozmasın diye */
   private turn = 0;
   /** Bildirilmiş istek sayısı */
   private told = 0;
   private typing = 0;
-  /** "Çıkar" düğmesi açılmış arkadaş */
+  /** Seçenekleri açılmış oyuncu */
   private picked = '';
   /** Listelenmiş oyuncular ve "Daha fazla göster" ile gelmiş sayfa sayısı */
   private far: Person[] = [];
   private pages = 0;
+  /** Ekrandaki satırlar */
+  private rows = new Map<string, { p: Person; li: HTMLElement }>();
+  /** Çizilmiş listenin içeriği: değişmeyen liste yeniden çizilip parmağın altından çekilmez */
+  private drawn = '';
 
   constructor(private readonly online: Online, private readonly saved: Saved, private readonly on: FriendHooks) {
     $('friends').addEventListener('click', () => this.open('arkadas'));
@@ -57,12 +83,24 @@ export class FriendsUi {
   }
 
   open(tab: Tab): void {
+    this.on.open(this.box);
+    this.dress();
+    this.show(this.on.member() ? tab : 'oyuncu');
+  }
+
+  /** Pencereyi üyeye ya da misafire göre düzenler */
+  private dress(): void {
     const member = this.on.member();
     $('friendsTitle').textContent = member ? 'Arkadaşlar' : 'Oyuncular';
     $('friendTabs').hidden = !member;
     $('friendsLogin').hidden = member || !this.on.canLogin();
-    this.on.open(this.box);
-    this.show(member ? tab : 'oyuncu');
+  }
+
+  /** Oyuncu bu sırada giriş yapmış ya da oturumu kapanmışsa açık pencere ona uyar */
+  who(): void {
+    if (!this.box.open) return;
+    this.dress();
+    this.show(this.on.member() ? this.tab : 'oyuncu');
   }
 
   private show(tab: Tab): void {
@@ -74,6 +112,7 @@ export class FriendsUi {
     $('crowd').hidden = $('friendMore').hidden = true;
     $<HTMLInputElement>('findField').value = '';
     $('friendList').replaceChildren();
+    this.drawn = '';
     $('friendNote').textContent = 'Yükleniyor';
     $('people').scrollTop = 0;
     void this.fill();
@@ -84,8 +123,10 @@ export class FriendsUi {
     $('friendNews').textContent = h.requests ? String(h.requests) : '';
     if (this.on.member() && h.requests > this.told && !this.box.open) this.on.toast('Arkadaşlık isteği', 'Arkadaşlar\'dan yanıtlayabilirsin');
     this.told = h.requests;
-    // Uzun listede gezinen oyuncunun altından liste çekilmesin
-    if (this.box.open && !this.picked && !this.pages && !this.query) void this.fill();
+    if (!this.box.open || this.picked) return;
+    // Uzun listede gezinen oyuncunun altından liste çekilmesin: yalnızca durumu değişen satırlar yenilenir
+    if (this.pages || this.query) void this.renew();
+    else void this.fill();
   }
 
   private get query(): string {
@@ -94,11 +135,11 @@ export class FriendsUi {
 
   private async fill(): Promise<void> {
     const turn = ++this.turn;
+    const asked = performance.now();
     const { query } = this;
     try {
       if (this.tab === 'arkadas') {
-        // Adı olmayanın arkadaşı da olamaz; boşuna hesap açılmaz
-        const all = this.saved.name ? await this.online.friends() : [];
+        const all = this.bonds.fix(await this.online.friends(), asked);
         if (turn !== this.turn) return;
         const of = (f: (p: Person) => boolean) => all.filter(f);
         this.draw([
@@ -106,25 +147,44 @@ export class FriendsUi {
           ['Çevrim içi', of((p) => p.bond === 'arkadas' && p.on)],
           ['Çevrim dışı', of((p) => p.bond === 'arkadas' && !p.on)],
           ['Yanıt bekleyenler', of((p) => p.bond === 'giden')],
-        ], all.length ? '' : 'Henüz arkadaşın yok. Oyuncular bölümünden birine istek gönder.');
+        ], all.some((p) => p.bond) ? '' : 'Henüz arkadaşın yok. Oyuncular bölümünden birine istek gönder.');
       } else if (query.length > 1) {
-        const rows = await this.online.find(query);
+        const rows = this.bonds.fix(await this.online.find(query), asked);
         if (turn !== this.turn) return;
-        this.draw([['Sonuçlar', rows]], rows.length ? '' : 'Bu adla oyuncu yok. Arkadaşın önce Ayarlar\'dan takma ad yazmalı.');
+        this.draw([['Sonuçlar', rows]], rows.length ? '' : 'Bu adla oyuncu yok. Arkadaşın önce takma ad yazmalı.');
       } else {
         const p = await this.online.players();
         if (turn !== this.turn) return;
         this.pages = 0;
-        this.far = p.far;
-        this.drawAll(p);
+        this.far = this.bonds.fix(p.far, asked);
+        this.drawAll({ ...p, near: this.bonds.fix(p.near, asked) });
       }
     } catch (e) {
       if (turn === this.turn) $('friendNote').textContent = this.on.reason(e);
     }
   }
 
+  /** Listenin yerini bozmadan arkadaşlık durumlarını tazeler */
+  private async renew(): Promise<void> {
+    if (!this.on.member()) return;
+    const { turn } = this;
+    const asked = performance.now();
+    const list = await this.online.friends().catch(() => null);
+    if (turn !== this.turn || !list) return;
+    const now = new Map(list.map((p) => [p.tag, p.bond]));
+    for (const { p } of [...this.rows.values()]) {
+      const bond = this.bonds.of(p.tag, now.get(p.tag) ?? null, asked);
+      if (!p.me && bond !== p.bond) this.swap({ ...p, bond });
+    }
+  }
+
   private draw(groups: Group[], note = ''): void {
     const shown = groups.filter(([, rows]) => rows.length);
+    const now = JSON.stringify([shown, note, this.on.member()]);
+    $('crowd').hidden = $('friendMore').hidden = true;
+    if (now === this.drawn) return;
+    this.drawn = now;
+    this.rows.clear();
     $('friendList').replaceChildren(
       ...shown.flatMap(([title, rows]) => {
         const head = document.createElement('li');
@@ -134,7 +194,6 @@ export class FriendsUi {
       }),
     );
     $('friendNote').textContent = note;
-    $('crowd').hidden = $('friendMore').hidden = true;
   }
 
   /** Bütün oyuncular: üstte sayılar, altında çevrim içi olanlar ve ötekiler */
@@ -150,6 +209,7 @@ export class FriendsUi {
   /** Çevrim dışı oyuncuların sonraki sayfası */
   private async more(): Promise<void> {
     const turn = ++this.turn;
+    const asked = performance.now();
     const b = $<HTMLButtonElement>('friendMore');
     b.disabled = true;
     try {
@@ -157,8 +217,9 @@ export class FriendsUi {
       if (turn !== this.turn) return;
       this.pages++;
       // O arada çıkan ya da giren oyuncu iki kez görünmesin
-      const news = p.far.filter((x) => !this.far.some((y) => y.tag === x.tag));
+      const news = this.bonds.fix(p.far, asked).filter((x) => !this.rows.has(x.tag));
       this.far.push(...news);
+      this.drawn = '';
       $('friendList').append(...news.map((x) => this.row(x)));
       b.hidden = p.far.length < 50;
     } catch (e) {
@@ -168,14 +229,26 @@ export class FriendsUi {
     }
   }
 
+  /** Oyuncunun satırını yerinde yeniler; satır bu arada listeden çıktıysa bir şey yapmaz */
+  private swap(p: Person): void {
+    const old = this.rows.get(p.tag);
+    if (!old) return;
+    this.drawn = '';
+    old.li.replaceWith(this.row(p));
+  }
+
   private row(p: Person): HTMLElement {
     const li = document.createElement('li');
-    li.className = p.on ? 'on' : '';
+    this.rows.set(p.tag, { p, li });
+    const born = performance.now();
+    li.classList.toggle('on', p.on);
+    li.classList.toggle('sent', p.bond === 'giden');
     const who = document.createElement('span');
     const name = document.createElement('b');
     name.textContent = p.name;
     const small = document.createElement('small');
-    small.textContent = p.bond === 'gelen' ? 'Arkadaş olmak istiyor' : p.me ? 'Sen' : p.best ? `Rekoru ${int(p.best)}` : 'Henüz rekoru yok';
+    const best = p.best ? `Rekoru ${int(p.best)}` : 'Henüz rekoru yok';
+    small.textContent = p.me ? 'Sen' : p.bond === 'gelen' ? 'Arkadaş olmak istiyor' : p.bond === 'giden' ? (p.guest ? 'İstek gitti, üye olunca görecek' : 'İstek gönderildi') : p.bond === 'arkadas' ? (p.guest ? 'Arkadaşın · Üye değil, düello yapamaz' : `Arkadaşın · ${best}`) : p.guest ? `Misafir · ${best}` : best;
     who.append(name, small);
     li.append(who);
     const add = (text: string, cls: string, run: () => void, label = '') => {
@@ -183,52 +256,68 @@ export class FriendsUi {
       b.textContent = text;
       b.className = cls;
       if (label) b.setAttribute('aria-label', label);
-      b.addEventListener('click', run);
+      b.addEventListener('click', () => {
+        if (performance.now() - born > SETTLE) run();
+      });
       li.append(b);
     };
-    const act = (f: () => Promise<Bond | void>) => () => void this.act(p, li, f);
-    const redraw = (picked: string) => () => {
-      this.picked = picked;
-      li.replaceWith(this.row(p));
+    const act = (f: () => Promise<Bond | void>) => () => void this.act(p, f);
+    const pick = (tag: string) => () => {
+      this.picked = tag;
+      this.swap(p);
     };
     if (p.me || !this.on.member()) return li;
     if (p.bond === 'gelen') {
       add('Kabul', 'yes', act(() => this.online.answer(p.tag, true)));
       add('Reddet', '', act(() => this.online.answer(p.tag, false)));
-    } else if (p.bond === 'arkadas' && this.picked === p.tag) {
-      add('Çıkar', 'no', act(() => this.online.unfriend(p.tag)), `${p.name} arkadaşlıktan çıksın`);
-      add('Vazgeç', '', redraw(''));
-    } else if (p.bond === 'arkadas') {
-      if (p.on) add('Düello', 'yes', () => {
+    } else if (p.bond && this.picked === p.tag) {
+      // Geri dönüşü olan iş iki dokunuş ister
+      add(p.bond === 'giden' ? 'Geri çek' : 'Çıkar', 'no', act(() => this.online.unfriend(p.tag)), p.bond === 'giden' ? `${p.name} için gönderdiğin isteği geri çek` : `${p.name} arkadaşlıktan çıksın`);
+      add('Vazgeç', '', pick(''));
+    } else if (p.bond) {
+      if (p.bond === 'arkadas' && p.on && !p.guest) add('Düello', 'yes', () => {
         this.box.close();
         this.on.call(p);
       });
-      add('⋯', 'dots', redraw(p.tag), `${p.name} için seçenekler`);
-    } else if (p.bond === 'giden') add('İstek gönderildi', 'sent', act(() => this.online.unfriend(p.tag)), 'İstek gönderildi, geri çekmek için dokun');
-    else add('Ekle', '', () => this.ask(p.tag, (bond) => li.replaceWith(this.row({ ...p, bond }))), `${p.name} için arkadaşlık isteği gönder`);
+      add('⋯', 'dots', pick(p.tag), `${p.name} için seçenekler`);
+    } else add('Ekle', '', () => this.ask(p.tag, () => this.swap({ ...p, bond: this.bonds.of(p.tag, null, 0) }), li), `${p.name} için arkadaşlık isteği gönder`);
     return li;
   }
 
+  /** İş sürerken satırın düğmelerine yeniden basılamaz */
+  private lock(li: HTMLElement | undefined, on: boolean): void {
+    for (const b of li instanceof HTMLButtonElement ? [li] : li?.querySelectorAll('button') ?? []) b.disabled = on;
+  }
+
   /** Düğmenin işini yapar, yalnızca o satırı yeniler; liste oyuncunun altından kaymaz. */
-  private async act(p: Person, li: HTMLElement, f: () => Promise<Bond | void>): Promise<void> {
+  private async act(p: Person, f: () => Promise<Bond | void>): Promise<void> {
+    const li = this.rows.get(p.tag)?.li;
+    this.lock(li, true);
     try {
       const bond = (await f()) ?? null;
+      this.bonds.set(p.tag, bond);
       this.picked = '';
       if (this.tab === 'arkadas') await this.fill();
-      else li.replaceWith(this.row({ ...p, bond }));
+      else this.swap({ ...p, bond });
     } catch (e) {
+      this.lock(li, false);
       this.on.toast('Olmadı', this.on.reason(e));
     }
   }
 
-  /** İstek gönderir; oyuncunun kendi adı yoksa önce onu sorar. */
-  ask(tag: string, done: (bond: Bond) => void): void {
-    const go = async () => {
+  /** İstek gönderir, öteki daha önce istemişse kabul eder; oyuncunun kendi adı yoksa önce onu sorar. */
+  ask(tag: string, done: (bond: Bond) => void, li?: HTMLElement): void {
+    const go = async (again = true): Promise<void> => {
+      this.lock(li, true);
       try {
         const bond = await this.online.ask(tag);
+        this.bonds.set(tag, bond);
         if (bond === 'arkadas') this.on.toast('Arkadaş oldunuz', 'Artık birbirinizi düelloya çağırabilirsiniz');
         done(bond);
       } catch (e) {
+        this.lock(li, false);
+        // Ad bu telefonda var ama hesaba yazılmamış
+        if (again && this.saved.name && e instanceof OnlineError && e.code === 'ad_gerek' && (await this.online.setName(this.saved.name).then(() => true, () => false))) return go(false);
         this.on.toast('İstek gönderilemedi', this.on.reason(e));
       }
     };
@@ -236,9 +325,9 @@ export class FriendsUi {
     else this.on.askName(() => void go());
   }
 
-  /** Şu an çevrim içi olan arkadaşlar */
+  /** Şu an çevrim içi olan ve çağrılabilecek arkadaşlar */
   async around(): Promise<Person[]> {
-    if (!this.saved.name || !this.on.member()) return [];
-    return (await this.online.friends().catch(() => [])).filter((p) => p.bond === 'arkadas' && p.on);
+    if (!this.on.member()) return [];
+    return (await this.online.friends().catch(() => [])).filter((p) => p.bond === 'arkadas' && p.on && !p.guest);
   }
 }

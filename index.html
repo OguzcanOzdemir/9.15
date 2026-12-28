@@ -57,7 +57,7 @@
         <span class="xp"><i data-xp></i></span>
       </div>
       <div class="corner">
-        <button class="me" id="me" hidden></button>
+        <button id="me" hidden></button>
         <button class="icon" id="settings" aria-label="Ayarlar"><svg viewBox="0 0 24 24"><path d="M4 8h8M18 8h2M4 16h2M12 16h8" /><circle cx="15" cy="8" r="2.6" /><circle cx="9" cy="16" r="2.6" /></svg></button>
       </div>
       <button class="live" id="live" hidden></button>
@@ -136,7 +136,8 @@
       </ol>
       <p><b>Hedefi vur:</b> Asıl puan kaledeki ışıklı halkada. İlk isabet golün puanını ikiye katlar; kaçırmadan vurdukça ×3, ×4, ×5 olur. Hedefi tutmayan gol de sayılır ama çarpan getirmez, kaçan atış çarpanı ×2'ye döndürür.</p>
       <p>Oyna modunda üç canın var; kaçırmadan vurduğun her iki hedef bir can geri verir. Üst üste üçüncü golde top alev alır. Süreye karşı modunda 2 dakikada toplayabildiğin kadar puan toplarsın.</p>
-      <p data-online hidden><b>Düello:</b> İki kişi aynı beş frikiği sırayla atar, biri vururken öteki izler. Her vuruş için 10 saniye var, çok puan alan kazanır. Rakibin çizdiği yolu görmezsin. Maçı bırakan ya da bağlantısı 15 saniye kopan yenilir. Rakibi oyun bulur, çevrim içi bir arkadaşını çağırırsın ya da link gönderirsin. Düello için giriş yapman gerekir.</p>
+      <p data-online hidden><b>Düello:</b> İki kişi aynı beş frikiği sırayla atar, biri vururken öteki izler. Her vuruş için 10 saniye var, çok puan alan kazanır. Rakibin çizdiği yolu görmezsin. Maçı bırakan ya da bağlantısı 15 saniye kopan yenilir. Rakibi oyun bulur, çevrim içi bir arkadaşını çağırırsın ya da link gönderirsin. Düello için üye olman gerekir.</p>
+      <p data-online hidden><b>Üye ol:</b> Misafir de oynar ama düello yapamaz, arkadaş ekleyemez, telefonu değişince puanları kaybolur. Üyelik ücretsizdir, sağ üstteki <b>Üye ol</b> düğmesine dokunup Google hesabını seçmen yeter.</p>
       <p><b>Seviye atla:</b> Her oyun ve görev deneyim kazandırır. Seviye atladıkça yeni forma, krampon ve top açılır; hepsi Oyuncum'da. Saçını, tenini, numaranı da orada seçersin.</p>
       <p>Rüzgârlı atışta iz rüzgârı göstermez, payını sen bırakırsın.</p>
       <p>Spikerin, Mırtaza'nın, Diva'nın ve Dayı'nın sesleri ElevenLabs (elevenlabs.io) yapay zekâsıyla üretildi. Söyledikleri şakadır, alınmaca yok; andığı bütün memleketlere selam olsun.</p>
@@ -150,10 +151,11 @@
         <button data-mode="sonsuz">Üç can</button>
         <button data-mode="sure">2 dakika</button>
         <button data-mode="gunluk">Günün maçı</button>
+        <button data-mode="duello" id="boardDuel" hidden>Düello</button>
       </div>
       <div class="tabs small" id="boardPeriods" role="group" aria-label="Dönem">
-        <button data-period="hafta">Bu hafta</button>
         <button data-period="tum">Tüm zamanlar</button>
+        <button data-period="hafta">Bu hafta</button>
       </div>
       <p class="note" id="boardNote" role="status"></p>
       <ol class="table" id="boardTable"></ol>
@@ -169,7 +171,7 @@
       <ol class="table" id="duelTable"></ol>
       <div class="stack" id="duelButtons"></div>
       <div class="stack or" id="duelLogin" hidden>
-        <p>Üye değilsen hesabın kendiliğinden açılır. Seviyen ve puanların seninle gelir.</p>
+        <p>Ücretsiz, Google hesabın yeter. Seviyen ve puanların seninle gelir.</p>
         <div class="stack" data-logins></div>
         <p class="bad" data-login-bad role="alert"></p>
       </div>
@@ -193,7 +195,7 @@
         <p class="note" id="friendNote" role="status"></p>
         <button class="link" id="friendMore" hidden>Daha fazla göster</button>
       </div>
-      <button class="link" id="friendsLogin" hidden>Giriş yap, arkadaş ekle</button>
+      <button class="go" id="friendsLogin" hidden><b>Üye ol</b><small>Arkadaş ekle, düello yap</small></button>
       <button class="mode" id="friendsClose"><b>Kapat</b></button>
     </dialog>
 
@@ -221,12 +223,12 @@
     </dialog>
 
     <dialog id="loginBox">
-      <h2>Giriş yap</h2>
-      <p>Düello oynar, arkadaş eklersin. Seviyen, formaların ve puanların her telefonda seninle gelir. Üye değilsen hesabın kendiliğinden açılır.</p>
+      <h2 id="loginTitle"></h2>
+      <p id="loginText"></p>
       <div class="stack" data-logins></div>
       <p class="bad" data-login-bad role="alert"></p>
-      <button class="mode" id="loginClose"><b>Misafir olarak devam et</b></button>
-      <button class="link" id="loginName">Hesap açmadan takma ad yaz</button>
+      <button class="mode" id="loginClose"><b></b></button>
+      <button class="link" id="loginName"></button>
       <p class="fine">E-posta adresin ve adın hesabını tanımak için saklanır, oyunda kimseye gösterilmez. <a href="./gizlilik.html" target="_blank" rel="noopener">Gizlilik</a></p>
     </dialog>
 
@@ -240,7 +242,7 @@
         <button class="go" id="nameSave"><b>Kaydet</b></button>
       </form>
       <div class="stack or" id="nameLogin" hidden>
-        <p>ya da giriş yap, seviyen ve puanların kaybolmasın</p>
+        <p>ya da üye ol, seviyen ve puanların kaybolmasın</p>
         <div class="stack" data-logins></div>
         <p class="bad" data-login-bad role="alert"></p>
       </div>

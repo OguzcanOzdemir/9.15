@@ -192,7 +192,7 @@ async function boot(): Promise<void> {
       void net.over();
       void cloud.sync();
       world.cheer(s.record ? 0.9 : 0.25);
-      spiker.over(s.record);
+      spiker.over(s.record, net.tease);
       if (s.record) sound.fanfare();
     },
   });

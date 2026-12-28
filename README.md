@@ -147,11 +147,11 @@ Derlenen oyunun tamamı yaklaşık 7,6 MB'dir, yani ilk yükleme iki hedefin de 
 - [x] **6. Oynanış:** Fiskeyle vuruş, sonsuz mod, süreye karşı, günlük maç, görevler, gece maçı
 - [ ] **7. Yayın:** Mobil performans, gerçek cihaz testleri, web yayını
 - [ ] **Sonra:** Mağaza paketleri (Capacitor)
-- [x] **8. Çevrimiçi:** Misafir hesabı, haftalık lider tablosu, canlı düello, arkadaşlar, oyuncu listesi, Google ve Apple ile giriş
+- [x] **8. Çevrimiçi:** Misafir hesabı, haftalık ve tüm zamanlar lider tablosu, düello tablosu (oynadı, kazandı, kaybetti), canlı düello, arkadaşlar, oyuncu listesi, Google ve Apple ile giriş
 
 ### Çevrimiçi bölüm
 
-Oyuncu ilk oyununda sessizce misafir hesabı alır; e-posta istenmez, tabloya girmek için takma ad yeter. Misafir hesabı o tarayıcıya bağlıdır; Google ya da Apple ile girilince puanlar o hesaba taşınır. Hesap oyunun içinden bütün puanlarıyla silinebilir. Düello ve arkadaşlık üyelik ister: misafir oyuncu listesine bakar ama arkadaş ekleyemez, düelloya giremez; bunu sunucu da denetler.
+Oyuncu ilk oyununda sessizce misafir hesabı alır; e-posta istenmez, tabloya girmek için takma ad yeter. Misafir oynadığını bilmeyen oyuncuya oyun bitince arada bir üyelik anlatılır (`src/core/nudge.ts`). Misafir hesabı o tarayıcıya bağlıdır; Google ya da Apple ile girilince puanlar o hesaba taşınır. Hesap oyunun içinden bütün puanlarıyla silinebilir. Düello ve arkadaşlık üyelik ister: misafir oyuncu listesine bakar ama arkadaş ekleyemez, düelloya giremez; bunu sunucu da denetler.
 
 Düelloda iki oyuncu bekleme odasında buluşur ve sunucunun verdiği ortak anda başlar. Sırayı ve vuruşları sunucu tutar: vuranın vuruşu (altı sayı) rakibe gider, rakibin telefonu aynı atışı aynı fizikle oynatır. Çizilen iz rakibe gösterilmez. Her tur başlayan değişir (A B, B A, ...). On saniyede vurmayanın hakkı yanar; on beş saniye kopan ya da çıkan yenilir. Maç bitince iki puanı da sunucu, kendi tuttuğu vuruşlardan hesaplar.
 

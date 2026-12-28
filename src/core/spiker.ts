@@ -288,11 +288,11 @@ export class Spiker {
     else this.say(...talks);
   }
 
-  /** Son sözün bitmesini bekler, sonra kapanışı yapar. */
-  over(record: boolean): void {
+  /** Son sözün bitmesini bekler, sonra kapanışı yapar. anon: adını yazmamış misafire üyeliği söyler */
+  over(record: boolean, anon = false): void {
     this.after = 'aim';
     // Kapanışın acelesi yok, her söz sığar
-    this.next = { cues: record ? ['rekor', 'bitti'] : ['bitti'], at: BREATH, until: 12, room: Infinity };
+    this.next = { cues: anon ? ['uye', 'bitti'] : record ? ['rekor', 'bitti'] : ['bitti'], at: BREATH, until: 12, room: Infinity };
   }
 
   stop(): void {

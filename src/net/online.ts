@@ -1,4 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Session, SupabaseClient, User } from '@supabase/supabase-js';
 import { ENGINE, type Shot } from '../core/judge';
 import type { Look } from '../core/locker';
 import type { Mode } from '../core/rules';
@@ -17,6 +17,17 @@ export interface Board {
   /** Tablodaki oyuncu sayısı; satırlar ilk 50 ile oyuncunun kendisidir */
   players: number;
   rows: Row[];
+  /** Tablo sıfırlanmadan önceki haftanın ya da günün birincisi */
+  last?: { name: string; total: number } | null;
+}
+/** Düello tablosunun satırı; berabere biten maç yalnızca played içindedir */
+export interface Duelist {
+  rank: number;
+  name: string;
+  played: number;
+  won: number;
+  lost: number;
+  me: boolean;
 }
 export interface Duel {
   code: string;
@@ -100,6 +111,8 @@ export interface Person {
   on: boolean;
   me: boolean;
   bond: Bond;
+  /** Üye değil: isteği ancak üye olunca görür, düelloya çağrılamaz */
+  guest: boolean;
   /** Oyna modundaki rekoru */
   best: number | null;
 }
@@ -117,6 +130,11 @@ export interface Players {
 }
 export interface Hello {
   online: number;
+  /** Sunucunun bu telefonu tanıdığı hesap: üye mi, adı ne. Sunucu güncellenmemişse (standings) bu üçü gelmez. */
+  member?: boolean;
+  name?: string | null;
+  /** Misafirle arkadaş olmak isteyen üyeler, en yenisi önde */
+  fans?: string[];
   /** Bekleyen arkadaşlık isteği */
   requests: number;
   /** Bekleme odasından çağıran arkadaş */
@@ -133,13 +151,19 @@ export class OnlineError extends Error {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Yanıt bu kadar gecikirse bağlantı yok sayılır, ms */
 const TIMEOUT = 12000;
+/** Oturumun saklandığı yer */
+const SESSION = '9.15/oturum';
 /** Taşınacak misafir hesabının anahtarı */
 const MOVE = '9.15/tasima';
+/** Oturum anahtarının yenilenmesi en çok bu kadar beklenir, ms */
+const PATIENCE = 8000;
 
 /** Sunucuyla konuşan tek yer. Oyunu hiç bekletmez; hesap ilk gerektiğinde sessizce açılır. */
 export class Online implements CloudServer {
   private made: Promise<SupabaseClient> | null = null;
   private login: Promise<void> | null = null;
+  /** Yenilenemeyen anahtarın son denendiği an */
+  private tried = -Infinity;
   private run: Promise<string> | null = null;
   /** Bu sayfanın çevrim içi sayısındaki kimliği; hesapla ilgisi yoktur */
   private readonly tab = crypto.randomUUID();
@@ -158,7 +182,7 @@ export class Online implements CloudServer {
   private client(): Promise<SupabaseClient> {
     this.made ??= import('@supabase/supabase-js').then(({ createClient }) =>
       createClient(this.url, this.key, {
-        auth: { storageKey: '9.15/oturum', detectSessionInUrl: false, flowType: 'pkce', ...(this.storage && { storage: this.storage }) },
+        auth: { storageKey: SESSION, detectSessionInUrl: false, flowType: 'pkce', ...(this.storage && { storage: this.storage }) },
         global: { fetch: (u, o) => fetch(u, { ...o, signal: o?.signal ?? AbortSignal.timeout(TIMEOUT) }) },
       }),
     ).catch((e: unknown) => {
@@ -168,12 +192,36 @@ export class Online implements CloudServer {
     return this.made;
   }
 
+  /**
+   * Telefondaki oturum; hiç yoksa null. Anahtarı o an yenilenemiyorsa 'baglanti' verir. Kitaplık bu durumda
+   * sessizce yabancı gibi sorar: arkadaşlar "Ekle" diye görünür, üyenin üstüne misafir hesabı açılırdı.
+   */
+  private async session(): Promise<Session | null> {
+    const { auth } = await this.client();
+    const read = () => Promise.race([auth.getSession().then((r) => r.data.session), sleep(PATIENCE).then(() => null)]);
+    const kept = () => {
+      try {
+        return !!this.keep.getItem(SESSION);
+      } catch {
+        return false;
+      }
+    };
+    let s = await read();
+    if (!s && kept() && performance.now() - this.tried > PATIENCE) {
+      this.tried = performance.now();
+      // Kitaplık başarısız yenilemeyi bir dakika ezberler; bağlantı geri gelmişse beklenmez
+      (auth as unknown as { lastRefreshFailure: unknown }).lastRefreshFailure = null;
+      s = await read();
+    }
+    if (!s && kept()) throw new OnlineError('baglanti');
+    return s;
+  }
+
   /** Oturum yoksa misafir hesabı açar. */
   private enter(): Promise<void> {
     this.login ??= (async () => {
       const { auth } = await this.client();
-      const { data } = await auth.getSession();
-      if (data.session) return;
+      if (await this.session()) return;
       const { error } = await auth.signInAnonymously();
       if (error) throw new OnlineError(error.status === 429 ? 'cok_hizli' : 'baglanti');
     })().finally(() => (this.login = null));
@@ -185,18 +233,26 @@ export class Online implements CloudServer {
     let data: unknown;
     try {
       const c = await this.client();
-      if (member) await this.enter();
+      await (member ? this.enter() : this.session());
       ({ data, error } = await c.rpc(name, args).abortSignal(AbortSignal.timeout(limit)));
     } catch (e) {
       throw e instanceof OnlineError ? e : new OnlineError('baglanti');
     }
     if (!error) return data as T;
-    // Silinmiş ya da süresi geçmiş oturum: yenisi açılıp bir kez daha denenir
-    if (again && member && (error.code?.startsWith('PGRST30') || error.code === '23503' || error.message === 'giris_gerek')) {
-      await this.leave();
+    // Sunucunun tanımadığı oturum onarılıp bir kez daha denenir
+    if (again && (error.code?.startsWith('PGRST30') || error.code === '23503' || error.message === 'giris_gerek')) {
+      await this.renew();
       return this.call(name, args, member, false, limit);
     }
     throw new OnlineError(error.code === 'P0001' ? error.message : 'baglanti');
+  }
+
+  /** Telefonun saati geriyse anahtar sunucuda çoktan eskimiştir, yenisi alınır. Hesap silinmişse oturum kapanır; bağlantı yoksa oturuma dokunulmaz. */
+  private async renew(): Promise<void> {
+    const { auth } = await this.client();
+    const { error } = await auth.refreshSession();
+    if (error?.name === 'AuthRetryableFetchError') throw new OnlineError('baglanti');
+    if (error) await this.leave();
   }
 
   private async leave(): Promise<void> {
@@ -241,6 +297,7 @@ export class Online implements CloudServer {
   private judge(game: string, shots: Shot[]): Promise<Finish> {
     return this.stubborn(async () => {
       const c = await this.client();
+      await this.session();
       const { data, error } = await c.functions.invoke<Finish>('finish', { body: { engine: ENGINE, game, shots } });
       if (!error) return data!;
       const why = error.context instanceof Response ? await error.context.json().catch(() => null) : null;
@@ -250,6 +307,9 @@ export class Online implements CloudServer {
 
   leaders(mode: Mode, period: Period): Promise<Board> {
     return this.call('leaders', { p_mode: mode, p_period: period }, false);
+  }
+  duelists(period: Period): Promise<{ players: number; rows: Duelist[] }> {
+    return this.call('duelists', { p_period: period }, false);
   }
   setName(name: string): Promise<string> {
     return this.call('set_name', { p_name: name });
@@ -335,24 +395,30 @@ export class Online implements CloudServer {
     const { external } = (await r.json()) as { external: Record<string, boolean> };
     return (['google', 'apple'] as const).filter((p) => external[p]);
   }
-  /** Google ya da Apple ile girdiyse hangisi; misafirse ya da hesap yoksa null */
+  /** Giriş yapmış oyuncu; misafirse ya da hesap yoksa null. Bağlantı kopukken de telefondaki oturumdan bilinir. */
+  private async holder(): Promise<User | null> {
+    const s = await this.session().catch((): Session | null => {
+      try {
+        return JSON.parse(this.keep.getItem(SESSION) ?? 'null');
+      } catch {
+        return null;
+      }
+    });
+    return s?.user && !s.user.is_anonymous ? s.user : null;
+  }
+  /** Google ya da Apple ile girdiyse hangisi */
   async account(): Promise<Provider | null> {
-    const { data } = await (await this.client()).auth.getSession();
-    const u = data.session?.user;
-    return u && !u.is_anonymous ? ((u.app_metadata.provider as Provider) ?? null) : null;
+    return ((await this.holder())?.app_metadata.provider as Provider) ?? null;
   }
   async userId(): Promise<string | null> {
-    const { data } = await (await this.client()).auth.getSession();
-    const u = data.session?.user;
-    return u && !u.is_anonymous ? u.id : null;
+    return (await this.holder())?.id ?? null;
   }
   syncProgress(owner: string, device: string, xp: number, games: number, rev: number, state: State): Promise<Synced> {
     return this.call('sync_progress', { p_owner: owner, p_device: device, p_xp: xp, p_games: games, p_rev: rev, p_state: state });
   }
   /** Giriş yapılan hesaptaki ilk ad; takma ad olarak yalnızca önerilir */
   async firstName(): Promise<string> {
-    const { data } = await (await this.client()).auth.getSession();
-    const m = data.session?.user.user_metadata as { full_name?: unknown; name?: unknown } | undefined;
+    const m = (await this.holder())?.user_metadata as { full_name?: unknown; name?: unknown } | undefined;
     const n = m?.full_name ?? m?.name;
     return typeof n === 'string' ? n.trim().split(/\s+/)[0]!.slice(0, 16) : '';
   }
@@ -362,7 +428,7 @@ export class Online implements CloudServer {
   /** Giriş sayfasına gider. Misafirin puanları dönüşte yeni hesaba taşınsın diye anahtar saklanır. */
   async signIn(provider: Provider, back: string): Promise<void> {
     const { auth } = await this.client();
-    if ((await auth.getSession()).data.session) this.keep.setItem(MOVE, await this.call<string>('make_transfer'));
+    if (await this.session()) this.keep.setItem(MOVE, await this.call<string>('make_transfer'));
     const { error } = await auth.signInWithOAuth({ provider, options: { redirectTo: back, ...(provider === 'google' && { queryParams: { prompt: 'select_account' } }) } });
     if (error) throw new OnlineError('baglanti');
   }

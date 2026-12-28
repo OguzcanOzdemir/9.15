@@ -40,6 +40,11 @@ const member = async () => {
   }
   return p;
 };
+/** Oyuncunun düello tablosundaki satırı */
+const tally = async (o: Online, period: 'hafta' | 'tum' = 'tum') => {
+  const me = (await o.duelists(period)).rows.find((r) => r.me);
+  return me && [me.played, me.won, me.lost];
+};
 const wait = (s: number) => new Promise((r) => setTimeout(r, s * 1000));
 const why = (p: Promise<unknown>) => p.then(() => 'oldu', (e: OnlineError) => e.code);
 const miss: Shot = [0, 6, 0, 0, 0.6, 1];
@@ -199,6 +204,10 @@ describe.skipIf(!url)('sunucu', () => {
 
   it('düelloyu bırakan yenilir, önde olsa da', async () => {
     const { code, p, q } = await table();
+    const id = Math.floor(Math.random() * 99999);
+    await p.o.setName(`Kaçan ${id}`);
+    await q.o.setName(`Kalan ${id}`);
+    expect(await tally(p.o)).toBeUndefined();
     await p.o.live(p.r.game, 0, { n: 0, shot: duelShots(p.r.seed, 1)[0]! });
     // Sayfası yenilenen oyuncu aynı maça kaldığı yerden girer
     expect(await p.o.room(code)).toMatchObject({ game: p.r.game, first: true });
@@ -213,6 +222,11 @@ describe.skipIf(!url)('sunucu', () => {
     expect(rows[1]!.total).toBeGreaterThan(0);
     expect((await q.o.myDuels())[0]).toMatchObject({ rank: 1, out: false, rival: { out: true } });
     expect((await p.o.myDuels())[0]).toMatchObject({ rank: 2, out: true });
+    expect([await tally(p.o), await tally(q.o)]).toEqual([[1, 0, 1], [1, 1, 0]]);
+    // Hesabını silen tablodan çıkar, yendiğinin galibiyeti kalır
+    const { rows: all } = await player().duelists('hafta');
+    expect(all.findIndex((r) => r.name === `Kalan ${id}`)).toBeLessThan(all.findIndex((r) => r.name === `Kaçan ${id}`));
+    expect(all.some((r) => r.me)).toBe(false);
     for (const x of [p, q]) await x.o.deleteAccount();
   }, 40000);
 
@@ -379,7 +393,23 @@ describe.skipIf(!url)('sunucu', () => {
     const [pg] = await a.find(`konuk ${id}`);
     expect(await a.ask(pg!.tag)).toBe('giden');
     expect(await g.friends()).toEqual([]);
-    expect(await g.hello()).toMatchObject({ requests: 0, invite: null });
+    // Ama kimin beklediği söylenir: üye olması için iyi bir neden
+    expect(await g.hello()).toMatchObject({ requests: 0, invite: null, member: false, name: `Konuk ${id}`, fans: [`Üye ${id}`] });
+    expect(await a.hello()).toMatchObject({ member: true, name: `Üye ${id}`, fans: [] });
+    expect([pa!.guest, pg!.guest]).toEqual([false, true]);
+    // Aynı kişinin başka telefondaki eski misafir hesabı ikinci kez çıkmaz; istek giden satır ve kendisi hep görünür
+    const old = player();
+    await old.setName(`KONUK ${id}`);
+    const names = (await a.find(`konuk ${id}`)).map((p) => [p.name, p.bond]);
+    expect(names).toContainEqual([`Konuk ${id}`, 'giden']);
+    const twin = player();
+    await twin.setName(`üye ${id}`);
+    expect((await a.find(`üye ${id}`)).length).toBe(0);
+    expect((await g.find(`üye ${id}`)).map((p) => p.name)).toEqual([`Üye ${id}`]);
+    const list = await twin.players();
+    expect([...list.near, ...list.far].filter((p) => p.name.toLowerCase() === `üye ${id}`).map((p) => p.me).sort()).toEqual([false, true]);
+    await old.deleteAccount();
+    await twin.deleteAccount();
     // Listeyi ve düellonun kimden geldiğini görür
     expect((await g.players()).total).toBeGreaterThanOrEqual(2);
     expect(await g.viewDuel(t.code)).toMatchObject({ owner: `Üye ${id}`, mine: false });
@@ -415,8 +445,10 @@ describe.skipIf(!url)('sunucu', () => {
     expect((await ali.myDuels())[0]).toMatchObject({ code: t.code, total: 0, rank: 2, players: 2, rival: { name: 'Veli', total: his.total } });
     expect((await ali.viewDuel(t.code)).left).toBe(0);
     expect(await why(ali.viewDuel('yokboyle'))).toBe('duello_yok');
+    expect([await tally(ali), await tally(veli), await tally(veli, 'hafta')]).toEqual([[1, 0, 1], [1, 1, 0], [1, 1, 0]]);
     // Kuran hesabını silince ötekinin sonucu kalır
     await ali.deleteAccount();
+    expect(await tally(veli)).toEqual([1, 1, 0]);
     expect(await veli.viewDuel(t.code)).toMatchObject({ owner: null, rows: [{ rank: 1, name: 'Veli', me: true }] });
     await veli.deleteAccount();
   }, 60000);

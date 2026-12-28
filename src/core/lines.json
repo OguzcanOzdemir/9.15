@@ -716,5 +716,15 @@
   ],
   "erken": [
     "S: [joyful, laughing] Bayrak kalktı! Yok yok, hakem sinek kovalıyor!"
+  ],
+  "uye": [
+    "S: [excited, teasing] Golleri atıyor ama adı yok! Üye ol da kimmiş bilelim!",
+    "S: [laughing] Formada numara var, isim yok! Üye ol da yazalım!",
+    "S: [mock serious] Kimliksiz golcü aranıyor! Üye ol, seni tanıyalım!",
+    "S: [joyful, laughing] Üye olmak bedava! Tıpkı benim maaşım gibi!",
+    "S: [teasing] Misafir umduğunu değil, bulduğunu oynar! Üye ol, ev sahibi ol!",
+    "S: [loud announcer] Dikkat dikkat! Adsız bir golcü bulundu! Sahibi üye olsun!",
+    "S: [gossipy, laughing] Tabloda bir boşluk var! Üye ol, adın oraya yazılsın!",
+    "S: [shouting, laughing] Bu puanları kime yazayım, muhtara mı? Üye ol hemen!"
   ]
 }

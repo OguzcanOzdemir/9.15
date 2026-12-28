@@ -176,8 +176,8 @@ body[data-phase='over'] .booth { bottom: auto; top: 46%; left: var(--l); transla
 /* Sağ üst: hesap ve ses */
 .corner { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
 .corner .icon { flex: none; }
-.me { min-width: 0; height: 46px; padding: 0 16px; border-radius: 23px; background: var(--ink); color: #0a1020; font-weight: 750; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.me.in { max-width: 150px; background: var(--glass); color: var(--ink); }
+#me { min-width: 0; height: 46px; padding: 0 16px; border-radius: 23px; background: var(--ink); color: #0a1020; font-weight: 750; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#me.in { max-width: 150px; background: var(--glass); color: var(--ink); }
 /* Kaç kişinin oyunda olduğu */
 .live { grid-area: 2 / 1 / 3 / -1; justify-self: start; min-height: 34px; display: flex; align-items: center; gap: 8px; font-weight: 650; font-size: 16px; margin-top: 4px; }
 .live::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: #3ee07a; box-shadow: 0 0 0 4px #3ee07a38; }
@@ -201,8 +201,9 @@ body[data-phase='over'] .booth { bottom: auto; top: 46%; left: var(--l); transla
 .tag { font-weight: 700; font-size: 18px; color: var(--volt); min-height: 1.4em; }
 .sum { font: 950 clamp(110px, 32vmin, 240px)/.8 var(--tall); letter-spacing: -.03em; margin: 8px 0 18px; font-variant-numeric: tabular-nums; }
 .end dl { display: flex; gap: 28px; }
-/* Kısa ekranda düello sonucu ile düğmeler sıkışmasın */
+/* Kısa ekranda sonuç ile düğmeler sıkışmasın */
 @media (max-height: 700px) { .end:has(#overFriend:not([hidden])) .soon { display: none; } }
+@media (max-height: 600px) { .end:has(#overName:not([hidden])) .soon { display: none; } }
 .end dt { color: var(--dim); font-size: 15px; }
 .end dd { font: 850 36px/1 var(--tall); font-variant-numeric: tabular-nums; }
 .end dl div { display: flex; flex-direction: column-reverse; }
@@ -287,10 +288,22 @@ kbd { font: 700 13px var(--text); background: #ffffff1f; border-radius: 5px; pad
 .table .me { background: var(--volt); color: #10160a; }
 .table .me i { color: inherit; }
 .table .far { margin-top: 12px; }
-#boardTable { max-height: max(150px, calc(100dvh - 440px)); overflow: auto; overscroll-behavior: contain; }
+/* Düello tablosu: adın altında maç, galibiyet ve yenilgi */
+.table .duelist { grid-template-columns: 1.8em 1fr; gap: 1px 6px; }
+.duelist small { grid-column: 2; display: flex; flex-wrap: wrap; gap: 0 11px; font-size: 14px; color: #c4cee0; }
+.duelist small span { overflow: visible; }
+.duelist small b { font-size: 19px; color: var(--ink); }
+@media (max-width: 345px) { .duelist small { grid-column: 1 / -1; gap: 0 9px; } }
+.duelist .won b { color: var(--volt); }
+.duelist .lost b { color: #ff8a66; }
+.duelist.me small, .duelist.me small b { color: inherit; }
+#boardTable { max-height: max(150px, calc(100dvh - 405px)); overflow: auto; overscroll-behavior: contain; }
 .tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; border-radius: 12px; background: #ffffff12; margin-bottom: 8px; }
 .tabs button { min-height: 44px; padding: 4px 6px; border-radius: 9px; font-weight: 700; font-size: 16px; line-height: 1.15; }
 .tabs [aria-pressed='true'] { background: var(--ink); color: #0a1020; }
+/* Dört mod yan yana: her düğme yazısı kadar */
+#boardModes { grid-auto-columns: auto; gap: 2px; }
+#boardModes button { padding-inline: 3px; font-size: 15px; }
 .note:empty, .bad:empty { display: none; }
 dialog .note { margin: 10px; }
 dialog h3 { font: 850 25px/1.1 var(--tall); margin: 20px 0 8px; }
@@ -335,7 +348,7 @@ dialog > .signed { margin: -8px 0 16px; color: var(--volt); font-weight: 650; }
 #friendList button { flex: none; min-height: 44px; padding: 0 14px; border-radius: 11px; background: #ffffff1c; font-weight: 700; font-size: 16px; }
 #friendList .yes { background: var(--volt); color: #10160a; }
 #friendList .no { background: #ff4d3d; color: #fff; }
-#friendList .sent { background: none; padding: 0; color: var(--dim); font-weight: 600; font-size: 15px; }
+#friendList .sent small { color: var(--volt); }
 #friendList .dots { min-width: 44px; padding: 0; background: none; font-size: 22px; }
 dialog .people .note { margin: 14px 0; color: #c4cee0; }
 #findForm { margin: 10px 0 0; }
