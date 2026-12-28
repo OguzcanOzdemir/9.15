@@ -28,9 +28,8 @@ body { position: fixed; inset: 0; color: var(--ink); font: 500 16px/1.4 var(--te
 ol, ul { list-style: none; }
 button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
 :focus-visible { outline: 3px solid var(--volt); outline-offset: 3px; }
-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
-body > canvas { z-index: -1; }
-body[data-phase='aim'] canvas { cursor: crosshair; }
+#stage { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; touch-action: none; display: block; }
+body[data-phase='aim'] #stage { cursor: crosshair; }
 
 /* Ağır çekimde ve tekrarda sinema şeridi */
 .bars { position: absolute; inset: 0; pointer-events: none; }
@@ -254,12 +253,12 @@ kbd { font: 700 13px var(--text); background: #ffffff1f; border-radius: 5px; pad
 .items h3:first-child { margin-top: 4px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 9px; }
 .card { position: relative; display: grid; justify-items: center; align-content: start; gap: 5px; padding: 9px 4px 8px; border-radius: 14px; background: #ffffff12; font-weight: 700; font-size: 14px; line-height: 1.15; }
-.card :is(img, svg) { width: 66px; height: 66px; object-fit: contain; }
-.card img { border-radius: 14px; }
+.card :is(canvas, svg) { width: 66px; height: 66px; object-fit: contain; }
+.card canvas { border-radius: 14px; }
 .card[aria-pressed='true'] { background: var(--ink); color: #0a1020; box-shadow: 0 0 0 3px var(--volt); }
 .card i { position: absolute; top: 5px; right: 5px; padding: 2px 7px; border-radius: 7px; background: var(--volt); color: #10160a; font: 750 12px/1.3 var(--text); }
 .card.locked { color: var(--dim); }
-.card.locked :is(img, svg) { filter: brightness(.5) saturate(.6); }
+.card.locked :is(canvas, svg) { filter: brightness(.5) saturate(.6); }
 .card.locked::after { content: ''; position: absolute; top: 34px; left: 50%; width: 22px; height: 26px; translate: -50% 0; background: #fff; -webkit-mask: var(--lock) center / contain no-repeat; mask: var(--lock) center / contain no-repeat; --lock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 26'%3E%3Cpath d='M5 11V7a6 6 0 0 1 12 0v4' fill='none' stroke='%23000' stroke-width='3'/%3E%3Crect x='1' y='11' width='20' height='14' rx='3'/%3E%3C/svg%3E"); }
 .tints { display: flex; flex-wrap: wrap; gap: 11px; padding: 3px; }
 .tints button { width: 46px; height: 46px; border-radius: 50%; box-shadow: inset 0 0 0 1px #ffffff40; }

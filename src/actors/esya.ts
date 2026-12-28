@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, Group, InstancedMesh, Matrix4, MeshBasicMaterial, MeshStandardMaterial, SphereGeometry, Sprite, SpriteMaterial, TorusGeometry, Vector3,
+  BoxGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, Group, InstancedMesh, Matrix4, MeshBasicMaterial, MeshDepthMaterial, MeshStandardMaterial, SphereGeometry, Sprite, SpriteMaterial, TorusGeometry, Vector3,
 } from 'three';
 import { clamp, lerp, smooth } from '../physics/vec';
 import { bier, DESK, flame, FREEZE, POP, REWIND, START, UFO, ufoRise, VERDICT, WALL } from './efsane';
@@ -366,6 +366,7 @@ function belediye(): Prop {
 
   const bricks = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshStandardMaterial({ roughness: 0.9 }), WALL.rows * WALL.cols);
   bricks.castShadow = bricks.receiveShadow = true;
+  bricks.customDepthMaterial = new MeshDepthMaterial();
   bricks.frustumCulled = false;
   const [bw, bh] = [WALL.wide / WALL.cols, 0.262];
   for (let i = 0; i < bricks.count; i++) bricks.setColorAt(i, new Color().setHSL(0.03 + 0.012 * ((i * 7) % 3), 0.62, 0.36 + 0.03 * ((i * 5) % 4)));

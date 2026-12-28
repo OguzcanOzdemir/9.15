@@ -1,4 +1,4 @@
-import { BufferAttribute, type BufferGeometry, type Mesh, type Object3D } from 'three';
+import { BufferAttribute, Matrix4, type BufferGeometry, type Mesh, type Object3D, type Skeleton, type SkinnedMesh } from 'three';
 import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
 
 /** Üçgen aralıkları: tam, uzaktan bakılan ve gölge ile en uzak için en sade */
@@ -54,4 +54,19 @@ export function watchLevel(m: Mesh, now: { level: Level; shadow: Level }): void 
   m.onBeforeRender = () => g.setDrawRange(...lod[now.level]!);
   m.onBeforeShadow = () => g.setDrawRange(...lod[now.shadow]!);
   m.onAfterRender = m.onAfterShadow = back;
+}
+
+/**
+ * Oyuncunun teni, forması ve saçı aynı kemiklerle oynar ama her biri kendi iskeletiyle gelir. Tek iskelete bağlanınca
+ * ekran kartına kare başına bir kez yüklenir. Parçaların köşe sıkıştırması ters matrislerine işlenmiştir; aradaki fark
+ * bağlama matrisine geçer, görüntü değişmez.
+ */
+export function share(m: SkinnedMesh, one: Skeleton): void {
+  const { bones, boneInverses } = m.skeleton;
+  if (m.skeleton === one || bones.length !== one.bones.length || bones.some((b, i) => b !== one.bones[i])) return;
+  const gaps = boneInverses.map((x, i) => one.boneInverses[i]!.clone().invert().multiply(x).elements);
+  // Dinlenme duruşu başka olan parça kendi iskeletinde kalır
+  if (gaps.some((g) => g.some((v, k) => Math.abs(v - gaps[0]![k]!) > 1e-4))) return;
+  m.skeleton.dispose();
+  m.bind(one, new Matrix4().fromArray(gaps[0]!).multiply(m.bindMatrix));
 }

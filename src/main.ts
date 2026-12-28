@@ -1,5 +1,4 @@
 import './style.css';
-import { Color, DirectionalLight, HemisphereLight, PerspectiveCamera, Scene } from 'three';
 import { ACTS, danceOf } from './actors/party';
 import { Sound } from './core/audio';
 import { Game, type Mode } from './core/game';
@@ -11,7 +10,7 @@ import { load, loadAlbum, loadHeard, save, today } from './core/storage';
 import { kmh, multFor } from './core/scoring';
 import { bindControls } from './input/controls';
 import { Assets } from './scene/assets';
-import { makeBallMesh } from './scene/ball';
+import { portraits } from './scene/portrait';
 import { guessQuality } from './scene/quality';
 import { SHOW_END, SHOW_TAIL, STEPS } from './scene/show';
 import { Stage } from './scene/stage';
@@ -37,38 +36,6 @@ function fail(text: string): void {
 /** Destekleyen telefonlarda kısa titreşim */
 function buzz(pattern: number | number[]): void {
   navigator.vibrate?.(pattern);
-}
-
-/** Listedeki top resimleri sahnedeki topun küçük bir eşinden çizilir. */
-function portraits(stage: Stage): (id: string) => string {
-  const cache = new Map<string, string>();
-  const draw = () => {
-    const s = new Scene();
-    s.background = new Color(0x1a2545);
-    s.environment = stage.scene.environment;
-    const sun = new DirectionalLight(0xffffff, 2.4);
-    sun.position.set(-1.5, 2.6, 3);
-    s.add(sun, new HemisphereLight(0xcfe0ff, 0x26406a, 1.2));
-    const ball = makeBallMesh(256);
-    ball.mesh.rotation.set(0.35, 0.5, 0.1);
-    s.add(ball.mesh);
-    const cam = new PerspectiveCamera(14, 1, 0.1, 5);
-    cam.position.z = 0.93;
-    const r = stage.renderer;
-    r.setRenderTarget(null);
-    r.setPixelRatio(1);
-    r.setSize(144, 144, false);
-    for (const b of BALLS) {
-      ball.dress(b);
-      r.render(s, cam);
-      cache.set(b.id, r.domElement.toDataURL('image/webp', 0.9));
-    }
-    stage.resize();
-  };
-  return (id) => {
-    if (!cache.size) draw();
-    return cache.get(id)!;
-  };
 }
 
 async function boot(): Promise<void> {
@@ -414,9 +381,12 @@ async function boot(): Promise<void> {
       /* bağlantı yoksa eldeki sürümle sürer */
     }
   };
+  /** Son çizilen karenin anı */
+  let drawn = 0;
   const resize = () => {
     stage.resize();
     world.resize();
+    drawn = 0;
   };
   addEventListener('resize', resize);
   world.resize();
@@ -505,7 +475,6 @@ async function boot(): Promise<void> {
   // Gölgelendiriciler ilk kareden önce derlenir, oyun başında takılma olmaz
   step(0);
   await stage.warm();
-  world.rehearse();
   stage.render();
   // Giriş sayfasından dönen oyuncu açılış gösterisini az önce gördü
   if (calm || /[?&#](code|error)=/.test(location.href)) enter();
@@ -518,16 +487,23 @@ async function boot(): Promise<void> {
   }
 
   let last = performance.now();
+  /** Sahne ne zamandır bir pencerenin arkasında duruyor, ms */
+  let idle = 0;
   const loop = (now: number) => {
     if (halted) return;
     // rAF zamanı performance.now()'dan önce olabilir; eksi süre kamerayı kaçırır
     const ms = Math.max(0, now - last);
     last = now;
-    // Kısa süren sevinç sahnesi bütün oyunun netliğini düşürmesin
-    if (!game.party) stage.adapt(ms);
     // Uçuş sabit adımlarla ilerlediği için uzun kare sonucu bozmaz; yavaş telefonda da tempo gerçek zamanlı kalır
     step(Math.min(ms / 1000, 0.12));
-    stage.render(ms / 1000);
+    idle = blocked() && !live() && opening < 0 ? idle + ms : 0;
+    // Duran sahneyi durmadan çizip pencerenin arkasında yeniden bulanıklaştırmak telefonu boşuna ısıtır
+    if (idle < 500 || now - drawn > 1000) {
+      // Kısa süren sevinç sahnesi bütün oyunun netliğini düşürmesin
+      if (!idle && !game.party) stage.adapt(ms);
+      stage.render(ms / 1000);
+      drawn = now;
+    }
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);

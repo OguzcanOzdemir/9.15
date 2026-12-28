@@ -2,6 +2,7 @@ import { kitIcon } from '../actors/kit';
 import { backName, BOOTS, HAIR_COLORS, HAIRS, KITS, newBetween, SKINS, type BootSkin, type Tint } from '../core/locker';
 import { BALLS, levelOf } from '../core/progress';
 import type { Saved } from '../core/storage';
+import { trickle } from '../core/trickle';
 import type { Closeup } from '../scene/world';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -19,7 +20,8 @@ export interface LockerHost {
   /** Seçim değişti: sahnedeki oyuncu ve kayıt yenilenir */
   change: () => void;
   look: (at: Closeup | null, spin: number) => void;
-  portrait: (ball: string) => string;
+  /** Topun resmi; hazır olunca kendiliğinden dolar */
+  portrait: (ball: string) => HTMLCanvasElement;
   ao: () => CanvasImageSource;
   /** Saç modellerini getirir */
   wigs: () => Promise<void>;
@@ -38,7 +40,7 @@ export class LockerUi {
   private spin = 0;
   /** Girişte yeni olanlar pencere kapanana kadar işaretli kalır */
   private seen = 0;
-  private readonly icons = new Map<string, string>();
+  private readonly icons = new Map<string, HTMLCanvasElement>();
 
   constructor(private readonly saved: Saved, private readonly on: LockerHost) {
     for (const b of document.querySelectorAll<HTMLButtonElement>('#lockerTabs button')) b.addEventListener('click', () => this.show(b.dataset.tab as Tab));
@@ -126,17 +128,15 @@ export class LockerUi {
     return b;
   }
 
-  private image(src: string): Element {
-    const i = document.createElement('img');
-    i.src = src;
-    i.alt = '';
-    return i;
-  }
-
+  /** Formanın resmi; bir kez çizilir, liste onu beklemeden açılır */
   private kitImage(id: string): Element {
-    let src = this.icons.get(id);
-    if (!src) this.icons.set(id, (src = kitIcon(KITS.find((k) => k.id === id)!.outfit, this.on.ao())));
-    return this.image(src);
+    const had = this.icons.get(id);
+    if (had) return had;
+    const c = document.createElement('canvas');
+    c.width = c.height = 144;
+    this.icons.set(id, c);
+    trickle(() => kitIcon(KITS.find((k) => k.id === id)!.outfit, this.on.ao(), c));
+    return c;
   }
 
   private grid(cards: HTMLElement[]): HTMLElement {
@@ -173,7 +173,7 @@ export class LockerUi {
           }),
         ),
       );
-    else if (this.tab === 'top') box.replaceChildren(this.grid(BALLS.map((k) => this.card(k, this.image(this.on.portrait(k.id)), k.id === this.saved.ball, () => (this.saved.ball = k.id)))));
+    else if (this.tab === 'top') box.replaceChildren(this.grid(BALLS.map((k) => this.card(k, this.on.portrait(k.id), k.id === this.saved.ball, () => (this.saved.ball = k.id)))));
     else {
       const hair = el('div', '', 'chips');
       for (const h of HAIRS) {

@@ -54,6 +54,8 @@ export class Assets {
 
   async load(renderer: WebGLRenderer, progress: (p: number) => void): Promise<void> {
     const ktx = new KTX2Loader().setTranscoderPath(`${import.meta.env.BASE_URL}basis/`).detectSupport(renderer);
+    // Çözücü ilk doku indikten sonra istenir; öne alınınca dokular inerken açılır
+    void ktx.init().catch(() => {});
     const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const get = async (f: string) => {
       const r = await fetch(BASE + f);

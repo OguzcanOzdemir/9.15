@@ -1,4 +1,4 @@
-import { Color, CylinderGeometry, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
+import { Color, CylinderGeometry, InstancedMesh, Matrix4, MeshDepthMaterial, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
 import { clamp, lerp } from '../physics/vec';
 import { rod } from './party';
 
@@ -23,6 +23,7 @@ export class Olta {
     for (let i = 0; i < mesh.count; i++) mesh.setColorAt(i, new Color(i < ROD ? (i < 2 ? '#1b1b1f' : i % 3 === 2 ? '#ff4a1f' : '#ffe14a') : i < ROD + LINE ? '#f4f8ff' : i === mesh.count - 1 ? '#ff3b22' : '#30343c'));
     mesh.frustumCulled = false;
     mesh.castShadow = true;
+    mesh.customDepthMaterial = new MeshDepthMaterial();
     mesh.visible = false;
   }
 

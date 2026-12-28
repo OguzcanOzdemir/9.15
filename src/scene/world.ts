@@ -249,17 +249,6 @@ export class World {
     return [this.kicker.c, ...this.wall.map((w) => w.c), this.keeper.c, ...this.field.map((m) => m.c), ...(this.referee ? [this.referee] : [])];
   }
 
-  /** Herkesi bir kez çizdirir: gölgelerin gölgelendiricileri oyun sırasında değil açılışta derlenir. */
-  rehearse(): void {
-    const was = this.cast.map((c) => c.group.visible);
-    this.cast.forEach((c) => {
-      c.group.visible = true;
-      c.reveal();
-    });
-    this.stage.render();
-    this.cast.forEach((c, i) => (c.group.visible = was[i]!));
-  }
-
   /** Topun ekrandaki yeri, piksel */
   ballOnScreen(): { x: number; y: number } {
     const p = this.ball.mesh.position.clone().project(this.stage.camera);

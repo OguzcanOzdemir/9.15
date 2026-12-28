@@ -1,8 +1,8 @@
-import { Color, DoubleSide, Group, MeshStandardMaterial, Skeleton, Sphere, Vector2, Vector3, type Bone, type Frustum, type Material, type Mesh, type Object3D, type SkinnedMesh, type Texture } from 'three';
+import { Color, DoubleSide, Group, MeshDepthMaterial, MeshStandardMaterial, Skeleton, Sphere, Vector2, Vector3, type Bone, type Frustum, type Material, type Mesh, type Object3D, type SkinnedMesh, type Texture } from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { Hair, SkinTone } from '../core/locker';
 import type { Assets } from '../scene/assets';
-import { watchLevel, type Level } from '../scene/lod';
+import { share, watchLevel, type Level } from '../scene/lod';
 import { paintKit, type Kit } from './kit';
 import { Rig, type Clips } from './rig';
 
@@ -28,6 +28,12 @@ function dyed(map: Texture, color: string, gain: number, o: object): MeshStandar
   return m;
 }
 
+/**
+ * Ten ve formanın gölgede kullandığı malzemeler. Kütüphanenin ortak malzemesi kemikli, kemiksiz ve gülümseyen parçalar
+ * arasında her geçişte yeniden hazırlanır, yeni bir sıralama da maçın ortasında derleme başlatır.
+ */
+const DUSK = { plain: new MeshDepthMaterial(), smiling: new MeshDepthMaterial() };
+
 /** Ekranda bu boydan (yarım ekran yüksekliğine oranı) küçük görünen oyuncu sade modelle, daha küçüğü en sadesiyle çizilir */
 const SMALL = 0.62;
 const TINY = 0.13;
@@ -47,6 +53,7 @@ export class Character {
   readonly clips: Clips;
   private readonly shirt: MeshStandardMaterial;
   private readonly model: Object3D;
+  private readonly bones: Skeleton;
   /** Seçilmiş saç; modelin kendi saçının yerine geçer */
   private wig: SkinnedMesh | null = null;
   private own: Material[] = [];
@@ -80,9 +87,12 @@ export class Character {
       m.frustumCulled = false;
       m.castShadow = m.name === 'skin' || m.name === 'kit' || m.name === 'hair';
       m.receiveShadow = m.name === 'skin' || m.name === 'kit';
+      if (m.receiveShadow) m.customDepthMaterial = m.morphTargetInfluences?.length ? DUSK.smiling : DUSK.plain;
       if (m.name === 'eyes' || m.name === 'brows') this.traits.push(m);
       watchLevel(m, this.lod);
     });
+    this.bones = (model.getObjectByName('skin') as SkinnedMesh).skeleton;
+    model.traverse((o) => (o as SkinnedMesh).isSkinnedMesh && share(o as SkinnedMesh, this.bones));
     this.group.add(model);
     this.rig = new Rig(model);
     this.temp = new Rig(model);
@@ -114,6 +124,7 @@ export class Character {
   dispose(): void {
     this.shirt.map?.dispose();
     this.shirt.dispose();
+    this.bones.dispose();
     for (const m of this.own) m.dispose();
   }
 
@@ -144,6 +155,7 @@ export class Character {
     wig.frustumCulled = false;
     wig.castShadow = true;
     wig.bind(new Skeleton(from.skeleton.bones.map((b) => this.model.getObjectByName(b.name) as Bone), from.skeleton.boneInverses), from.bindMatrix);
+    share(wig, this.bones);
     base.parent!.add(wig);
   }
 
@@ -151,11 +163,6 @@ export class Character {
   smile(k: number): void {
     const m = (this.face ??= this.model.getObjectByName('skin') as SkinnedMesh).morphTargetInfluences;
     if (m?.length) m[0] = k;
-  }
-
-  /** Kadraj dışındayken de bir kez çizdirmek için */
-  reveal(): void {
-    this.model.visible = true;
   }
 
   /** Kadrajda değilse çizilmez, uzaktaysa sade modelle çizilir. zoom: yarım görüş açısının tanjantı */

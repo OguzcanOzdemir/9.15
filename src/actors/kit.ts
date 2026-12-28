@@ -600,13 +600,11 @@ const DRAW: Record<Motif, (p: Panel) => void> = {
   },
 };
 
-/** Listede gösterilen küçük forma: dokunun ön yüzünden kesilir */
-export function kitIcon(o: Outfit, ao: CanvasImageSource): string {
+/** Listede gösterilen küçük forma: dokunun ön yüzünden kesilir. to: 144 piksellik boş resim */
+export function kitIcon(o: Outfit, ao: CanvasImageSource, to: HTMLCanvasElement): void {
   const src = paintKit({ ...o, number: 10 }, ao, 512);
   const from = src.image as HTMLCanvasElement;
-  const c = document.createElement('canvas');
-  c.width = c.height = 144;
-  const g = c.getContext('2d')!;
+  const g = to.getContext('2d')!;
   g.scale(1.5, 1.5);
   const sleeve = (s: number) => {
     g.beginPath();
@@ -639,7 +637,6 @@ export function kitIcon(o: Outfit, ao: CanvasImageSource): string {
   g.drawImage(from, 0.4 * 512, 0.012 * 512, 0.31 * 512, 0.37 * 512, 24, 9, 48, 80);
   g.restore();
   src.dispose();
-  return c.toDataURL();
 }
 
 /** Kumaş kıvrımları için normal haritası (üretilmiş) */

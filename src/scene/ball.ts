@@ -33,39 +33,70 @@ export interface BallView {
 
 const rgb = (hex: string): [number, number, number] => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
 
-const hash = (x: number, y: number, z: number): number => {
+/** Kafes köşesinin son hesaplanan değerleri: komşu pikseller aynı köşeleri sorar, sinüs her seferinde alınmaz */
+const seen = new Int32Array(1 << 16).fill(-1);
+const known = new Float64Array(1 << 16);
+/** Tam sayı köşenin sözde rastgele değeri, 0..1 */
+function hash(x: number, y: number, z: number): number {
+  const key = ((x + 512) << 20) | ((y + 512) << 10) | (z + 512);
+  const i = Math.imul(key, 0x9e3779b1) >>> 16;
+  if (seen[i] === key) return known[i]!;
   const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
-  return s - Math.floor(s);
-};
+  seen[i] = key;
+  return (known[i] = s - Math.floor(s));
+}
+const smooth = (t: number): number => t * t * (3 - 2 * t);
 /** Yumuşak üç boyutlu gürültü, 0..1; kürede ek yeri görünmez */
 function noise(x: number, y: number, z: number): number {
-  const [a, b, c] = [Math.floor(x), Math.floor(y), Math.floor(z)];
-  const f = (t: number) => t * t * (3 - 2 * t);
-  const [u, v, w] = [f(x - a), f(y - b), f(z - c)];
+  const a = Math.floor(x);
+  const b = Math.floor(y);
+  const c = Math.floor(z);
+  const u = smooth(x - a);
+  const v = smooth(y - b);
+  const w = smooth(z - c);
   let s = 0;
   for (let i = 0; i < 8; i++) {
-    const [p, q, r] = [i & 1, (i >> 1) & 1, i >> 2];
+    const p = i & 1;
+    const q = (i >> 1) & 1;
+    const r = i >> 2;
     s += hash(a + p, b + q, c + r) * (p ? u : 1 - u) * (q ? v : 1 - v) * (r ? w : 1 - w);
   }
   return s;
 }
 const cloud = (x: number, y: number, z: number): number => noise(x, y, z) * 0.55 + noise(x * 2.1, y * 2.1, z * 2.1) * 0.3 + noise(x * 4.3, y * 4.3, z * 4.3) * 0.15;
+/** Son bakılan hücrenin çevresindeki 27 merkez; yan yana pikseller çoğunlukla aynı hücrededir */
+const hubs = new Float64Array(81);
+const home = [NaN, NaN, NaN];
 /** En yakın hücre merkezine ve ikinciye uzaklık farkı; petek ve benek için */
 function cells(x: number, y: number, z: number): [near: number, gap: number] {
-  let a = 9;
-  let b = 9;
-  const [i, j, k] = [Math.floor(x), Math.floor(y), Math.floor(z)];
-  for (let p = -1; p <= 1; p++)
-    for (let q = -1; q <= 1; q++)
-      for (let r = -1; r <= 1; r++) {
-        const [c, d, e] = [i + p, j + q, k + r];
-        const l = Math.hypot(c + hash(c, d, e) - x, d + hash(e, c, d) - y, e + hash(d, e, c) - z);
-        if (l < a) {
-          b = a;
-          a = l;
-        } else if (l < b) b = l;
-      }
-  return [a, b - a];
+  const i = Math.floor(x);
+  const j = Math.floor(y);
+  const k = Math.floor(z);
+  if (i !== home[0] || j !== home[1] || k !== home[2]) {
+    home[0] = i;
+    home[1] = j;
+    home[2] = k;
+    let n = 0;
+    for (let c = i - 1; c <= i + 1; c++)
+      for (let d = j - 1; d <= j + 1; d++)
+        for (let e = k - 1; e <= k + 1; e++) {
+          hubs[n++] = c + hash(c, d, e);
+          hubs[n++] = d + hash(e, c, d);
+          hubs[n++] = e + hash(d, e, c);
+        }
+  }
+  let a = 81;
+  let b = 81;
+  for (let n = 0; n < 81; n += 3) {
+    const [p, q, r] = [hubs[n]! - x, hubs[n + 1]! - y, hubs[n + 2]! - z];
+    const l = p * p + q * q + r * r;
+    if (l < a) {
+      b = a;
+      a = l;
+    } else if (l < b) b = l;
+  }
+  a = Math.sqrt(a);
+  return [a, Math.sqrt(b) - a];
 }
 
 interface Spot {
@@ -123,41 +154,61 @@ export function makeBallMesh(size: number): BallView {
   const W = size;
   const H = size / 2;
   const list = panels();
+  const hexes = Float64Array.from(list.filter((p) => !p.pent).flatMap((p) => p.c));
+  const pents = Float64Array.from(list.filter((p) => p.pent).flatMap((p) => p.c));
+  /** Yöne en yakın iki panelin açısının kosinüsü */
+  const top = [0, 0] as [number, number];
+  const nearest = (c: Float64Array, x: number, y: number, z: number): void => {
+    let a = -2;
+    let b = -2;
+    for (let i = 0; i < c.length; i += 3) {
+      const d = c[i]! * x + c[i + 1]! * y + c[i + 2]! * z;
+      if (d > a) {
+        b = a;
+        a = d;
+      } else if (d > b) b = d;
+    }
+    top[0] = Math.min(1, a);
+    top[1] = Math.min(1, b);
+  };
+  /** Sütunların yönü */
+  const cu = Float64Array.from({ length: W }, (_, x) => -Math.cos((x / W) * Math.PI * 2));
+  const su = Float64Array.from({ length: W }, (_, x) => Math.sin((x / W) * Math.PI * 2));
   const height = new Float32Array(W * H);
   /** Piksel başına dikiş uzaklığı ve bölge (0 altıgen, 1 beşgen, 2 halka); renk giydirmede yeniden kullanılır */
   const edge = new Float32Array(W * H);
   const zone = new Uint8Array(W * H);
   const pentAt = new Float32Array(W * H);
-  for (let y = 0; y < H; y++) {
+  // Paneller karşılıklıdır: alt yarı, üst yarının yarım tur dönmüş halidir
+  for (let y = 0; y <= H / 2; y++) {
     const th = (y / H) * Math.PI;
     const sy = Math.cos(th);
     const r = Math.sin(th);
     for (let x = 0; x < W; x++) {
-      const ph = (x / W) * Math.PI * 2;
-      const vx = -Math.cos(ph) * r;
-      const vz = Math.sin(ph) * r;
-      let b1 = -2;
-      let b2 = -2;
-      let pent = false;
-      let far = 9;
-      for (const p of list) {
-        // Beşgenler küçük: kenarı altıgen lehine kaydırılır
-        const d = Math.acos(Math.min(1, p.c[0] * vx + p.c[1] * sy + p.c[2] * vz));
-        if (p.pent && d < far) far = d;
-        const s = p.pent ? -d - 0.056 : -d;
-        if (s > b1) {
-          b2 = b1;
-          b1 = s;
-          pent = p.pent;
-        } else if (s > b2) b2 = s;
-      }
-      const e = b1 - b2; // dikişe uzaklık
+      const vx = cu[x]! * r;
+      const vz = su[x]! * r;
+      nearest(hexes, vx, sy, vz);
+      const h1 = Math.acos(top[0]);
+      const h2 = Math.acos(top[1]);
+      nearest(pents, vx, sy, vz);
+      const far = Math.acos(top[0]);
+      // Beşgenler küçük: kenarı altıgen lehine kaydırılır
+      const p1 = far + 0.056;
+      const p2 = Math.acos(top[1]) + 0.056;
+      const pent = p1 < h1;
+      const e = pent ? Math.min(h1, p2) - p1 : Math.min(h2, p1) - h1; // dikişe uzaklık
       const seam = Math.min(1, e / 0.035);
       const o = y * W + x;
       height[o] = Math.sqrt(seam) * 1;
       edge[o] = e;
       pentAt[o] = far;
       zone[o] = pent ? (e > 0.09 && e < 0.125 ? 2 : 1) : 0;
+      if (!y || y === H / 2) continue;
+      const across = (H - y) * W + ((x + W / 2) % W);
+      height[across] = height[o]!;
+      edge[across] = e;
+      pentAt[across] = far;
+      zone[across] = zone[o]!;
     }
   }
   const normal = document.createElement('canvas');
@@ -165,14 +216,21 @@ export function makeBallMesh(size: number): BallView {
   normal.height = H;
   const ng = normal.getContext('2d')!;
   const nm = ng.createImageData(W, H);
-  const at = (x: number, y: number) => height[Math.min(H - 1, Math.max(0, y)) * W + ((x + W) % W)]!;
-  for (let y = 0; y < H; y++)
+  for (let y = 0; y < H; y++) {
+    const row = y * W;
+    const up = Math.max(0, y - 1) * W;
+    const down = Math.min(H - 1, y + 1) * W;
     for (let x = 0; x < W; x++) {
-      const dx = (at(x + 1, y) - at(x - 1, y)) * 1.3;
-      const dy = (at(x, y + 1) - at(x, y - 1)) * 1.3;
-      const l = Math.hypot(dx, dy, 1);
-      nm.data.set([128 - (dx / l) * 127, 128 + (dy / l) * 127, 128 + 127 / l, 255], (y * W + x) * 4);
+      const dx = (height[row + ((x + 1) % W)]! - height[row + ((x + W - 1) % W)]!) * 1.3;
+      const dy = (height[down + x]! - height[up + x]!) * 1.3;
+      const l = Math.sqrt(dx * dx + dy * dy + 1);
+      const o = (row + x) * 4;
+      nm.data[o] = 128 - (dx / l) * 127;
+      nm.data[o + 1] = 128 + (dy / l) * 127;
+      nm.data[o + 2] = 128 + 127 / l;
+      nm.data[o + 3] = 255;
     }
+  }
   ng.putImageData(nm, 0, 0);
   const layer = () => {
     const c = document.createElement('canvas');
@@ -199,26 +257,33 @@ export function makeBallMesh(size: number): BallView {
       const shine = rgb(skin.glow ?? '#000000');
       const img = map.g.createImageData(W, H);
       const lit = glow.g.createImageData(W, H);
-      for (let o = 0; o < W * H; o++) {
-        const seam = Math.min(1, edge[o]! / 0.022);
-        let c = colors[zone[o]!]!;
-        let k = 0.42 + 0.58 * seam;
-        let l = zone[o] === 1 ? 1 : 1 - seam;
-        if (art) {
-          const u = (o % W) / W;
-          const w = Math.floor(o / W) / H;
-          const r = Math.sin(w * Math.PI);
-          const [n, shade = 1, glow = 0] = art({ v: [-Math.cos(u * Math.PI * 2) * r, Math.cos(w * Math.PI), Math.sin(u * Math.PI * 2) * r], u, w, pent: pentAt[o]! });
-          c = colors[n]!;
-          // Dikişler desenin altından hafifçe belli olur
-          k = shade * (0.8 + 0.2 * seam);
-          l = glow;
+      const spot: Spot = { v: [0, 0, 0], u: 0, w: 0, pent: 0 };
+      for (let y = 0, o = 0; y < H; y++) {
+        spot.w = y / H;
+        const r = Math.sin(spot.w * Math.PI);
+        spot.v[1] = Math.cos(spot.w * Math.PI);
+        for (let x = 0; x < W; x++, o++) {
+          const seam = Math.min(1, edge[o]! / 0.022);
+          let c = colors[zone[o]!]!;
+          let k = 0.42 + 0.58 * seam;
+          let l = zone[o] === 1 ? 1 : 1 - seam;
+          if (art) {
+            spot.v[0] = cu[x]! * r;
+            spot.v[2] = su[x]! * r;
+            spot.u = x / W;
+            spot.pent = pentAt[o]!;
+            const p = art(spot);
+            c = colors[p[0]]!;
+            // Dikişler desenin altından hafifçe belli olur
+            k = (p[1] ?? 1) * (0.8 + 0.2 * seam);
+            l = p[2] ?? 0;
+          }
+          for (let i = 0, q = o * 4; i < 3; i++, q++) {
+            img.data[q] = c[i]! * k;
+            lit.data[q] = shine[i]! * l;
+          }
+          img.data[o * 4 + 3] = lit.data[o * 4 + 3] = 255;
         }
-        for (let i = 0; i < 3; i++) {
-          img.data[o * 4 + i] = c[i]! * k;
-          lit.data[o * 4 + i] = shine[i]! * l;
-        }
-        img.data[o * 4 + 3] = lit.data[o * 4 + 3] = 255;
       }
       map.g.putImageData(img, 0, 0);
       glow.g.putImageData(lit, 0, 0);

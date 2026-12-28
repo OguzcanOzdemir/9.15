@@ -1,7 +1,7 @@
 import { BloomEffect, EffectComposer, EffectPass, RenderPass, SMAAEffect, ToneMappingEffect, ToneMappingMode } from 'postprocessing';
 import {
   BackSide, BoxGeometry, Color, DirectionalLight, Fog, HalfFloatType, HemisphereLight, Mesh, MeshBasicMaterial, NoToneMapping, PCFShadowMap,
-  PerspectiveCamera, PMREMGenerator, Scene, SphereGeometry, ShaderMaterial, Vector3, WebGLRenderer, type Object3D,
+  PerspectiveCamera, PMREMGenerator, Scene, SphereGeometry, ShaderMaterial, Vector3, WebGLRenderer, type InstancedMesh, type Light, type Object3D,
 } from 'three';
 import { LensEffect } from './lens';
 import { Pace } from './pace';
@@ -19,6 +19,8 @@ const LAMPS = [
 const SHADE = [0.9, 0.75];
 const AMBIENT = 0.32;
 const MIRROR = 0.42;
+/** Provada yalnızca bu katmandakiler çizilir */
+const REHEARSAL = 7;
 
 /** Çizici, ışıklar, görüntü işleme hattı ve cihaz hızına uyum */
 export class Stage {
@@ -35,6 +37,8 @@ export class Stage {
   constructor(canvas: HTMLCanvasElement, readonly q: Quality) {
     this.renderer = new WebGLRenderer({ canvas, antialias: false, stencil: false, depth: false, powerPreference: 'high-performance' });
     const r = this.renderer;
+    // Her gölgelendiricinin günlüğünü sormak açılışı bekletir; yayındaki oyunda işe yaramaz
+    r.debug.checkShaderErrors = import.meta.env.DEV;
     // Ton eşleme işleme hattının sonunda yapılır; sahne HDR kalır
     r.toneMapping = NoToneMapping;
     r.shadowMap.enabled = true;
@@ -46,10 +50,12 @@ export class Stage {
     this.scene.add(sky());
     this.scene.environment = this.environment();
     this.scene.environmentIntensity = MIRROR;
+    this.ambient.layers.enable(REHEARSAL);
     this.scene.add(this.ambient);
     LAMPS.forEach((l, i) => {
       const d = new DirectionalLight(l.color, l.power);
       d.position.copy(l.at);
+      d.layers.enable(REHEARSAL);
       this.scene.add(d, d.target);
       this.lights.push(d);
       if (i >= q.shadowLights) return;
@@ -64,6 +70,13 @@ export class Stage {
     });
 
     this.composer = new EffectComposer(r, { frameBufferType: HalfFloatType, multisampling: q.samples });
+    // İkinci tampona yalnızca tam ekran bir üçgen çizilir: ne kenarı vardır ne derinliği. Kütüphane onu da dört örnekli
+    // ve derinlikli ayırır: telefonda 54 MB bellek, her karede de boşa kopyalama
+    this.composer.outputBuffer.samples = 0;
+    this.composer.outputBuffer.depthBuffer = false;
+    this.composer.inputBuffer.resolveDepthBuffer = false;
+    // Silinen tamponun eski içeriğini telefon bellekten geri okumaz
+    r.autoClear = true;
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     const bloom = new BloomEffect({ mipmapBlur: true, intensity: 1.05, luminanceThreshold: 0.9, luminanceSmoothing: 0.25, radius: 0.72, levels: q.name === 'low' ? 5 : 7 });
     const tone = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC });
@@ -144,6 +157,55 @@ export class Stage {
     if (dpr !== this.pace.dpr) this.resize();
   }
 
+  /**
+   * Parçaları, bir sonraki karenin sileceği tampona bir kez çizer; gizli, boş ya da kadraj dışı olmaları fark etmez.
+   * Gölgelerin gölgelendiricileri ancak çizerken derlenir, telefon ötekileri de ilk çizimde hazırlar: bu iş oyunun
+   * ortasına kalırsa kare takılır.
+   */
+  private rehearse(what: Object3D): void {
+    const undo: (() => void)[] = [];
+    const lone = what !== this.scene && !what.parent;
+    if (lone) this.scene.add(what);
+    what.traverse((o) => {
+      if ((o as Light).isLight) return;
+      const m = o as InstancedMesh;
+      const { visible, frustumCulled, count } = m;
+      const { mask } = o.layers;
+      undo.push(() => {
+        o.visible = visible;
+        o.frustumCulled = frustumCulled;
+        o.layers.mask = mask;
+        if (m.isInstancedMesh) m.count = count;
+      });
+      o.visible = true;
+      o.frustumCulled = false;
+      o.layers.enable(REHEARSAL);
+      if (m.isInstancedMesh && !count) m.count = 1;
+    });
+    what.traverseAncestors((o) => {
+      const { visible } = o;
+      undo.push(() => (o.visible = visible));
+      o.visible = true;
+    });
+    const r = this.renderer;
+    const film = this.composer.inputBuffer;
+    const was = r.getRenderTarget();
+    const { mask } = this.camera.layers;
+    this.camera.layers.set(REHEARSAL);
+    // Birkaç piksel yeter: hazırlanan şey görüntü değil
+    film.viewport.set(0, 0, 4, 4);
+    try {
+      r.setRenderTarget(film);
+      r.render(this.scene, this.camera);
+    } finally {
+      film.viewport.set(0, 0, film.width, film.height);
+      r.setRenderTarget(was);
+      this.camera.layers.mask = mask;
+      for (const f of undo) f();
+      if (lone) this.scene.remove(what);
+    }
+  }
+
   /** Gölgelendiricileri ve dokuları ilk görünmeden hazırlar. Sahne ekrana değil ara tampona çizilir; derleme de onun ayarıyla yapılmalıdır. */
   async warm(what: Object3D = this.scene): Promise<void> {
     const r = this.renderer;
@@ -157,6 +219,7 @@ export class Stage {
         if (m?.map) r.initTexture(m.map);
       });
     await ready.catch(() => {});
+    this.rehearse(what);
   }
 
   /** Gölgeler sondan başlayarak kapanır. castShadow değişse bütün gölgelendiriciler yeniden derlenir, oyun donardı. */
