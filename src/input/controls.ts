@@ -8,6 +8,8 @@ export interface ControlHooks {
   /** Tarayıcının ses için beklediği ilk kullanıcı hareketi */
   gesture: () => void;
   blocked: () => boolean;
+  /** Düelloda sıra rakipteyken vurmaya çalıştı */
+  early: () => void;
 }
 
 /** Topun bu kadar yakınına basılırsa iz parmağın altında kalır, uzağına basılırsa çizgi topa taşınır. */
@@ -18,6 +20,8 @@ export function bindControls(game: Game, world: World, on: ControlHooks): (dt: n
   const canvas = document.getElementById('stage')!;
   let draw: { id: number; raw: Point[] } | null = null;
 
+  /** Rakip daha vurmadı; sonucu ekrandayken dokunan ise yalnızca beklemeyi atlıyordur */
+  const theirs = () => !game.mine && (game.phase === 'aim' || game.phase === 'run');
   const point = (e: PointerEvent): Point => ({ x: e.clientX, y: e.clientY, t: e.timeStamp });
   /** Parmağın izi, topun merkezinden başlatılmış olarak */
   const read = (now: number): Strike | null => {
@@ -38,6 +42,7 @@ export function bindControls(game: Game, world: World, on: ControlHooks): (dt: n
   canvas.addEventListener('pointerdown', (e) => {
     on.gesture();
     if (e.button !== 0 || draw || on.blocked()) return;
+    if (theirs()) return on.early();
     // Sonuç ekrandayken dokunuş hem sıradaki topu getirir hem yeni fiskeyi başlatır
     game.skip();
     if (!game.ready) return;
@@ -75,6 +80,7 @@ export function bindControls(game: Game, world: World, on: ControlHooks): (dt: n
     e.preventDefault();
     on.gesture();
     if (e.repeat) return;
+    if (e.code === 'Space' && theirs()) return on.early();
     if (e.code === 'Space') game.skip();
     keys.add(e.code);
     if (!game.ready) return;

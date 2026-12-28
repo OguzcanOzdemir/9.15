@@ -248,7 +248,10 @@ async function boot(): Promise<void> {
   });
   const boxes = [pauseBox, helpBox, moreBox, settingsBox, ...net.boxes];
   const blocked = () => boxes.some((b) => b.open);
-  const controls = bindControls(game, world, { gesture: () => sound.unlock(), blocked });
+  const controls = bindControls(game, world, { gesture: () => sound.unlock(), blocked, early: () => {
+    hud.early();
+    buzz([30, 40, 30]);
+  } });
 
   /** Biten görevlerin yerine yenileri gelir. */
   const renew = () => {
@@ -513,7 +516,7 @@ async function boot(): Promise<void> {
   if (import.meta.env.DEV)
     Object.assign(window, {
       oyun: {
-        game, world, stage, saved, spiker, sound, online, opening: () => opening,
+        game, world, stage, hud, saved, spiker, sound, online, opening: () => opening,
         /** Testler için: zamanı elle ilerletir */
         advance(seconds: number, render = true) {
           halted = true;

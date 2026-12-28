@@ -4,7 +4,7 @@ import { levelOf, missionOf, type MissionSpec } from '../core/progress';
 import { CAST, type Who } from '../core/spiker';
 import { kmh, multFor } from '../core/scoring';
 import type { Saved } from '../core/storage';
-import { shotsIn, TURN_TIME } from '../core/rules';
+import { shotsIn, KICKS, TURN_TIME } from '../core/rules';
 import type { Setup } from '../physics/setup';
 import { advice, BONUS, dec, int, missCall, twistBadge } from './text';
 
@@ -110,13 +110,20 @@ export class Hud {
   turn(game: Game): boolean {
     const on = game.mode === 'duello' && (game.phase === 'aim' || (!game.mine && (game.phase === 'run' || game.phase === 'flight')));
     const left = Math.ceil(game.turn);
-    const sign = !on ? '' : !game.mine ? `${this.rival} vuruyor` : game.ready ? 'Sıra sende' : '';
+    // Her yeni frikiği, bir öncekini kapatan oyuncu açar: üst üste iki kez vurur
+    const again = game.kick > 0 && game.kick % 2 === 0;
+    const sign = !on ? '' : !game.mine ? `${again ? 'Yine ' : ''}${this.rival} vuruyor` : game.ready ? (again ? 'Yine sıra sende' : 'Sıra sende') : '';
     const box = $('turn');
     if (sign !== this.sign) {
       this.sign = sign;
       this.count = 0;
       box.hidden = !sign;
       box.classList.toggle('mine', game.mine);
+      if (sign) document.body.dataset.turn = game.mine ? 'ben' : 'o';
+      else delete document.body.dataset.turn;
+      $('watch').hidden = !sign || game.mine;
+      $('watch').classList.remove('nudge');
+      $('watchText').textContent = game.kick === KICKS - 1 ? 'Bu son vuruş, izle' : 'Şimdi izle, sıran gelince haber veririz';
       $('turnText').textContent = sign;
       $('turnTime').hidden = !game.mine;
       box.getAnimations().forEach((a) => (a.currentTime = 0));
@@ -127,6 +134,14 @@ export class Hud {
     $('turnTime').textContent = String(Math.min(TURN_TIME, left));
     box.classList.toggle('low', left <= 3);
     return down && left <= 3;
+  }
+
+  /** Rakibin sırasında vurmaya çalıştı */
+  early(): void {
+    const w = $('watch');
+    w.classList.remove('nudge');
+    void w.offsetWidth; // canlandırmayı yeniden başlatır
+    w.classList.add('nudge');
   }
 
   /** Düelloda bağlantı sorunu; boşsa kalkar */
