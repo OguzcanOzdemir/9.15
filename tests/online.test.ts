@@ -384,7 +384,7 @@ describe.skipIf(!url)('sunucu', () => {
     for (const p of [a, b, c]) await p.deleteAccount();
   }, 40000);
 
-  it('misafir düelloya giremez, arkadaş ekleyemez ve göremez; ad yazması yetmez', async () => {
+  it('misafir düelloya giremez, arkadaş ekleyemez ve eklenemez; ad yazması yetmez', async () => {
     const [a, g] = [await member(), player()];
     const id = Math.floor(Math.random() * 99999);
     await a.setName(`Üye ${id}`);
@@ -393,19 +393,18 @@ describe.skipIf(!url)('sunucu', () => {
     const [pa] = await g.find(`üye ${id}`);
     const tries = [g.seek(true), g.createDuel(), g.joinDuel(t.code), g.rematch(t.code), g.ask(pa!.tag), g.answer(pa!.tag, true), g.unfriend(pa!.tag)];
     expect(await Promise.all(tries.map(why))).toEqual(tries.map(() => 'uyelik_gerek'));
-    // Üyenin gönderdiği istek de misafire düşmez, giriş yapınca görünür
+    // Üye de misafiri ekleyemez
     const [pg] = await a.find(`konuk ${id}`);
-    expect(await a.ask(pg!.tag)).toBe('giden');
+    expect(await why(a.ask(pg!.tag))).toBe('oyuncu_yok');
+    expect(await a.friends()).toEqual([]);
     expect(await g.friends()).toEqual([]);
-    // Ama kimin beklediği söylenir: üye olması için iyi bir neden
-    expect(await g.hello()).toMatchObject({ requests: 0, invite: null, member: false, name: `Konuk ${id}`, fans: [`Üye ${id}`] });
-    expect(await a.hello()).toMatchObject({ member: true, name: `Üye ${id}`, fans: [] });
+    expect(await g.hello()).toMatchObject({ requests: 0, invite: null, member: false, name: `Konuk ${id}` });
+    expect(await a.hello()).toMatchObject({ member: true, name: `Üye ${id}` });
     expect([pa!.guest, pg!.guest]).toEqual([false, true]);
-    // Aynı kişinin başka telefondaki eski misafir hesabı ikinci kez çıkmaz; istek giden satır ve kendisi hep görünür
+    // Aynı kişinin başka telefondaki eski misafir hesabı ikinci kez çıkmaz; kendisi hep görünür
     const old = player();
     await old.setName(`KONUK ${id}`);
-    const names = (await a.find(`konuk ${id}`)).map((p) => [p.name, p.bond]);
-    expect(names).toContainEqual([`Konuk ${id}`, 'giden']);
+    expect((await a.find(`konuk ${id}`)).map((p) => p.bond)).toEqual([null]);
     const twin = player();
     await twin.setName(`üye ${id}`);
     expect((await a.find(`üye ${id}`)).length).toBe(0);
@@ -421,6 +420,10 @@ describe.skipIf(!url)('sunucu', () => {
     const next = await member();
     next.memory.setItem('9.15/tasima', g.memory.getItem('9.15/tasima')!);
     await next.move();
+    // Üye olunca eklenebilir
+    expect(await next.friends()).toEqual([]);
+    const [pn] = await a.find(`konuk ${id}`);
+    expect(await a.ask(pn!.tag)).toBe('giden');
     expect(await next.friends()).toMatchObject([{ name: `Üye ${id}`, bond: 'gelen' }]);
     await next.deleteAccount();
     await a.deleteAccount();

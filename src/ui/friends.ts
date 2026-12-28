@@ -151,7 +151,7 @@ export class FriendsUi {
       } else if (query.length > 1) {
         const rows = this.bonds.fix(await this.online.find(query), asked);
         if (turn !== this.turn) return;
-        this.draw([['Sonuçlar', rows]], rows.length ? '' : 'Bu adla oyuncu yok. Arkadaşın önce takma ad yazmalı.');
+        this.draw([['Sonuçlar', rows]], rows.length ? '' : 'Bu adla oyuncu yok. Arkadaşın önce üye olup takma ad yazmalı.');
       } else {
         const p = await this.online.players();
         if (turn !== this.turn) return;
@@ -248,7 +248,7 @@ export class FriendsUi {
     name.textContent = p.name;
     const small = document.createElement('small');
     const best = p.best ? `Rekoru ${int(p.best)}` : 'Henüz rekoru yok';
-    small.textContent = p.me ? 'Sen' : p.bond === 'gelen' ? 'Arkadaş olmak istiyor' : p.bond === 'giden' ? (p.guest ? 'İstek gitti, üye olunca görecek' : 'İstek gönderildi') : p.bond === 'arkadas' ? (p.guest ? 'Arkadaşın · Üye değil, düello yapamaz' : `Arkadaşın · ${best}`) : p.guest ? `Misafir · ${best}` : best;
+    small.textContent = p.me ? 'Sen' : p.bond === 'gelen' ? 'Arkadaş olmak istiyor' : p.bond === 'giden' ? 'İstek gönderildi' : p.bond === 'arkadas' ? (p.guest ? 'Arkadaşın · Üye değil, düello yapamaz' : `Arkadaşın · ${best}`) : p.guest ? `Misafir · ${best}` : best;
     who.append(name, small);
     li.append(who);
     const add = (text: string, cls: string, run: () => void, label = '') => {
@@ -280,7 +280,7 @@ export class FriendsUi {
         this.on.call(p);
       });
       add('⋯', 'dots', pick(p.tag), `${p.name} için seçenekler`);
-    } else add('Ekle', '', () => this.ask(p.tag, () => this.swap({ ...p, bond: this.bonds.of(p.tag, null, 0) }), li), `${p.name} için arkadaşlık isteği gönder`);
+    } else if (!p.guest) add('Ekle', '', () => this.ask(p.tag, () => this.swap({ ...p, bond: this.bonds.of(p.tag, null, 0) }), li), `${p.name} için arkadaşlık isteği gönder`);
     return li;
   }
 

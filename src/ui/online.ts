@@ -91,8 +91,6 @@ export class OnlineUi {
   private calling = '';
   /** Üyelik penceresi oyuncu istemeden açıldı */
   private nudging = false;
-  /** Haber verilmiş arkadaşlık isteği (misafire) */
-  private fan = '';
   /** Telefondaki ad hesaba yazılmayı denedi */
   private named = false;
   /** Giriş ya da çıkış sürerken sunucunun tanıdığı oyuncu telefondakine yazılmaz */
@@ -254,10 +252,6 @@ export class OnlineUi {
       this.named = true;
       await this.online.setName(name).catch(() => {});
     }
-    const fan = h.fans?.[0];
-    if (this.member || !fan || fan === this.fan || (this.game.phase !== 'menu' && this.game.phase !== 'over')) return;
-    this.fan = fan;
-    this.hud.toast(`${fan} seninle arkadaş olmak istiyor`, 'Üye ol, isteğini yanıtla');
   }
 
   /** Arkadaşı çağırıyor. Oyun sürerken yalnızca haber verir; menüye dönünce hâlâ bekliyorsa penceresi açılır. */
@@ -440,8 +434,7 @@ export class OnlineUi {
     if (ended !== this.ended || this.game.phase !== 'over' || this.member || document.hidden || document.querySelector('dialog[open]')) return;
     saved.nudge = { games: 0, at: Date.now(), no: saved.nudge.no };
     save(saved);
-    if (this.fan) this.askLogin('arkadas', `${this.fan} seni bekliyor`, `Seninle arkadaş olmak istiyor ama misafir oynuyorsun. ${WHY}`, true);
-    else if (place && !saved.name) this.askLogin('tablo', `${place}!`, `Ama misafir oynadığın için adın tabloda yok. ${WHY}`, true);
+    if (place && !saved.name) this.askLogin('tablo', `${place}!`, `Ama misafir oynadığın için adın tabloda yok. ${WHY}`, true);
     else this.askLogin('', 'Misafir oynuyorsun', WHY, true);
   }
 

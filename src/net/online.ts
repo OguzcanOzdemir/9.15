@@ -113,7 +113,7 @@ export interface Person {
   on: boolean;
   me: boolean;
   bond: Bond;
-  /** Üye değil: isteği ancak üye olunca görür, düelloya çağrılamaz */
+  /** Üye değil: arkadaş eklenemez, düelloya çağrılamaz */
   guest: boolean;
   /** Oyna modundaki rekoru */
   best: number | null;
@@ -132,11 +132,9 @@ export interface Players {
 }
 export interface Hello {
   online: number;
-  /** Sunucunun bu telefonu tanıdığı hesap: üye mi, adı ne. Sunucu güncellenmemişse (standings) bu üçü gelmez. */
+  /** Sunucunun bu telefonu tanıdığı hesap: üye mi, adı ne. Sunucu güncellenmemişse (standings) bu ikisi gelmez. */
   member?: boolean;
   name?: string | null;
-  /** Misafirle arkadaş olmak isteyen üyeler, en yenisi önde */
-  fans?: string[];
   /** Bekleyen arkadaşlık isteği */
   requests: number;
   /** Bekleme odasından çağıran arkadaş */
