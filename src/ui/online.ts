@@ -307,7 +307,7 @@ export class OnlineUi {
     list.replaceChildren(
       ...rows.map((r, i) => {
         const li = tag('li', '', r.me ? 'me' : '');
-        // İlk elliye giremeyen oyuncunun satırı arada boşluk bırakılarak gelir
+        // İlk yüze giremeyen oyuncunun satırı arada boşluk bırakılarak gelir
         if (i && r.rank > last + 1 && i === rows.length - 1 && r.me) li.classList.add('far');
         last = r.rank;
         li.append(tag('i', String(r.rank)), tag('span', r.name), tag('b', int(r.total)));

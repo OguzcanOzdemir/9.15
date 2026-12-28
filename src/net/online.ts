@@ -14,7 +14,7 @@ export interface Row {
   out?: boolean;
 }
 export interface Board {
-  /** Tablodaki oyuncu sayısı; satırlar ilk 50 ile oyuncunun kendisidir */
+  /** Tablodaki oyuncu sayısı. Her oyun ayrı satırdır; ilk 100 oyun gelir, oraya giremeyen oyuncunun en iyisi de eklenir */
   players: number;
   rows: Row[];
   /** Oynayıp adını yazmadığı için listede olmayanlar */

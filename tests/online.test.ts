@@ -83,6 +83,11 @@ describe.skipIf(!url)('sunucu', () => {
     expect(named.unnamed).toBe(unnamed! - 1);
     const row = named.rows.find((r) => r.me);
     if (v.total) expect(row).toMatchObject({ name, total: v.total, rank: f.rank });
+    // İkinci oyun birincinin yerine geçmez, tabloda ikisi de durur
+    a.begin('gunluk', 0, today());
+    await wait(7);
+    expect((await a.finish(shots)).total).toBe(v.total);
+    if (v.total) expect((await a.leaders('gunluk', 'hafta')).rows.filter((r) => r.me).map((r) => r.total)).toEqual([v.total, v.total]);
     // Başkası aynı satırı kendisi sanmaz
     expect((await player().leaders('gunluk', 'hafta')).rows.some((r) => r.me)).toBe(false);
     await a.deleteAccount();
