@@ -378,6 +378,8 @@ dialog .people .note { margin: 14px 0; color: #c4cee0; }
 .duels button { width: 100%; min-height: 48px; display: grid; grid-template-columns: minmax(62px, auto) 1fr; align-items: center; gap: 12px; padding: 6px 14px; border-radius: 11px; background: #ffffff12; text-align: left; font-weight: 600; }
 .duels b { font: 850 25px/1 var(--tall); font-variant-numeric: tabular-nums; }
 .duels .new { box-shadow: inset 0 0 0 2px var(--volt); }
+#nameBox .only { font-weight: 750; font-size: 21px; line-height: 1.25; }
+#loginBox .only { margin-top: 14px; font-weight: 700; text-align: center; }
 #nameForm label { display: block; color: #c4cee0; margin-bottom: 10px; }
 :is(#nameForm, #findForm) input { width: 100%; min-height: 56px; padding: 8px 16px; border: 2px solid #ffffff3d; border-radius: 13px; background: #060b18; color: var(--ink); font: 700 22px/1.2 var(--text); -webkit-user-select: text; user-select: text; }
 :is(#nameForm, #findForm) input:focus-visible { border-color: var(--volt); outline: none; }

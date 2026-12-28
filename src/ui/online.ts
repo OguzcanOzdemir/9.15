@@ -45,6 +45,8 @@ const RULES = 'Aynı 5 frikiği sırayla atarsınız, biri vururken öteki izler
 const PING = 10000;
 const LOGIN: Record<Provider, string> = { google: 'Google', apple: 'Apple' };
 /** Misafire üyeliğin ne işe yaradığı */
+/** Misafir ad yazmak isteyince */
+const ONLY = 'Sadece üyeler ad verebilir.';
 const WHY = 'Üyelik ücretsiz, Google hesabın yeter. Adın tabloda görünür, düello yapar, arkadaş eklersin. Telefonun değişse de seviyen ve puanların kaybolmaz.';
 /** Kendiliğinden açılan pencere: önce sonuç görülsün diye bekler, sonra parmak yanlışlıkla değmesin diye kısa süre basılmaz, ms */
 const LOOK = 1700;
@@ -57,7 +59,7 @@ const BACK = '9.15/donus';
 const CAGED = /Instagram|FBAN|FBAV|FB_IAB|TikTok|musical_ly|Snapchat|; wv\)/;
 
 /** Adını yazmamış oyuncu; numarası puanla karışmasın diye tek rakip varken adı yazılmaz */
-const guest = (name: string) => /^Misafir \d{4}$/.test(name);
+const guest = (name: string) => /^Misafir \d{4,5}$/.test(name);
 const nick = (name: string) => (guest(name) ? 'Rakip' : name);
 
 function tag(name: string, text = '', cls = ''): HTMLElement {
@@ -147,10 +149,7 @@ export class OnlineUi {
     this.press('loginName', () => {
       this.nudging = false;
       this.loginBox.close();
-      this.askName(() => {
-        this.overDone?.();
-        if (this.boardBox.open) void this.fillBoard();
-      });
+      this.askName();
     });
     this.loginBox.addEventListener('close', () => {
       if (this.nudging) this.saved.nudge.no++;
@@ -244,6 +243,14 @@ export class OnlineUi {
       this.label();
       return this.hud.toast('Oturumun kapandı', 'Yeniden giriş yapınca kaldığın yerden sürersin');
     }
+    if (!h.member && !this.member) {
+      // Adı yalnızca üyeler verir; misafirin eskiden yazdığı ad telefondan da kalkar
+      if (!name) return;
+      this.saved.name = '';
+      this.on.save();
+      this.label();
+      return this.hud.toast('Adın kaldırıldı', 'Sadece üyeler ad verebilir');
+    }
     if (h.name && h.name !== name) {
       this.saved.name = h.name;
       this.on.save();
@@ -323,7 +330,7 @@ export class OnlineUi {
     for (const b of $('boardModes').querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-pressed', String(b.dataset.mode === this.mode));
     for (const b of $('boardPeriods').querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-pressed', String(b.dataset.period === this.period));
     $('boardPeriods').hidden = this.mode === 'gunluk';
-    $('boardName').textContent = this.canLogin ? (this.saved.name ? 'Üye ol, puanların kaybolmasın' : 'Üye ol, adın tabloya girsin') : this.saved.name ? `${this.saved.name} · Adını değiştir` : 'Adını yaz, tabloya gir';
+    $('boardName').textContent = this.canLogin ? 'Üye ol, adın tabloya girsin' : this.saved.name ? `${this.saved.name} · Adını değiştir` : 'Adını yaz, tabloya gir';
     const list = $('boardTable');
     list.replaceChildren();
     $('boardNote').textContent = 'Yükleniyor';
@@ -346,7 +353,7 @@ export class OnlineUi {
   private note({ rows: { length: rows }, last, unnamed }: Pick<Board, 'last' | 'unnamed'> & { rows: unknown[] }): string {
     const day = this.mode === 'gunluk';
     const first = last ? ` ${day ? 'Dünün' : 'Geçen haftanın'} birincisi ${last.name}, ${int(last.total)} puan.` : '';
-    const shy = unnamed ? `${int(unnamed)} kişi oynadı ama adını yazmadı, ilk yazan zirveye oturur.` : '';
+    const shy = unnamed ? `${int(unnamed)} kişi oynadı ama adı yok, üye olup adını yazan ilk kişi zirveye oturur.` : '';
     if (day) return `${rows ? 'Her gece yenilenir.' : shy ? `Bugünün maçını ${shy}` : 'Bugünün maçını henüz kimse oynamadı.'}${first}`;
     if (this.period === 'tum') return rows ? '' : this.mode === 'duello' ? 'Henüz biten düello yok. İlk kazanan sen ol.' : 'Tablo boş. İlk sırayı kapmak için güzel bir an.';
     if (rows) return `Her pazartesi sıfırlanır.${first}`;
@@ -416,7 +423,7 @@ export class OnlineUi {
     $('loginTitle').textContent = title;
     $('loginText').textContent = text;
     $('loginClose').firstElementChild!.textContent = nudge ? 'Şimdi değil' : 'Misafir olarak devam et';
-    $('loginName').textContent = this.saved.name ? `${this.saved.name} · Adını değiştir` : 'Üye olmadan takma ad yaz';
+    $('loginOnly').textContent = ONLY;
     this.on.open(this.loginBox);
     if (!nudge) return;
     this.loginBox.inert = true;
@@ -448,14 +455,17 @@ export class OnlineUi {
   /** Takma ad ve hesap penceresi; ad kaydedilince then çalışır. fresh: ilk girişten hemen sonra */
   private askName(then: (() => void) | null = null, fresh = false): void {
     const { member } = this;
-    $('nameTitle').textContent = fresh ? 'Hoş geldin!' : member ? 'Hesabım' : 'Takma adın';
-    $('nameText').textContent = fresh ? 'Son bir şey: Rakiplerin seni hangi adla görsün?' : member ? 'Takma adın' : 'Öteki oyuncular seni bu adla görür ve bulur.';
+    $('nameTitle').textContent = fresh ? 'Hoş geldin!' : member ? 'Hesabım' : 'Misafir hesabın';
+    $('nameText').textContent = fresh ? 'Son bir şey: Rakiplerin seni hangi adla görsün?' : 'Takma adın';
+    $('nameForm').hidden = !member;
+    $('nameOnly').textContent = ONLY;
+    $('nameOnly').hidden = !!member;
     $('nameClose').firstElementChild!.textContent = fresh ? 'Sonra' : 'Kapat';
     $('signedWith').textContent = member ? `${LOGIN[member]} ile giriş yaptın` : '';
     $('signedWith').hidden = !member || fresh;
     $('signOut').hidden = !member || fresh;
     $('nameLogin').hidden = !this.canLogin;
-    $('forget').hidden = fresh || (!member && !this.saved.name && !this.saved.duelSeen);
+    $('forget').hidden = fresh;
     $('forget').textContent = 'Hesabımı ve puanlarımı sil';
     $<HTMLInputElement>('nameField').value = this.saved.name;
     $('nameBad').textContent = '';
@@ -1032,9 +1042,9 @@ export class OnlineUi {
     const tell = () => {
       const { name } = this.saved;
       $('overRank').textContent = !place || name ? place : `${place} ama adın tabloda yok`;
-      // Adı olan misafire de üyelik önerilir, üyeye yalnızca eksik adı sorulur
+      // Misafire üyelik önerilir, üyeye yalnızca eksik adı sorulur
       $('overName').hidden = !!name && !this.canLogin;
-      $('overName').firstElementChild!.textContent = !this.canLogin ? 'Adını yaz, tabloya gir' : name ? 'Üye ol, puanların kaybolmasın' : 'Üye ol, adın tabloya girsin';
+      $('overName').firstElementChild!.textContent = this.canLogin ? 'Üye ol, adın tabloya girsin' : 'Adını yaz, tabloya gir';
     };
     this.overDone = tell;
     tell();

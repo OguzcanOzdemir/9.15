@@ -151,7 +151,7 @@ Derlenen oyunun tamamı yaklaşık 7,6 MB'dir, yani ilk yükleme iki hedefin de 
 
 ### Çevrimiçi bölüm
 
-Oyuncu ilk oyununda sessizce misafir hesabı alır; e-posta istenmez, tabloya girmek için takma ad yeter. Misafir oynadığını bilmeyen oyuncuya oyun bitince arada bir üyelik anlatılır (`src/core/nudge.ts`). Misafir hesabı o tarayıcıya bağlıdır; Google ya da Apple ile girilince puanlar o hesaba taşınır. Hesap oyunun içinden bütün puanlarıyla silinebilir. Düello ve arkadaşlık üyelik ister: misafir oyuncu listesine bakar ama arkadaş ekleyemez ve eklenemez, düelloya giremez; bunu sunucu da denetler.
+Oyuncu ilk oyununda sessizce misafir hesabı alır; e-posta istenmez. Takma adı yalnızca üyeler verir; misafirlerin eskiden yazdığı adlar tabloda "Misafir 12345" gibi numaraya çevrildi. Misafir oynadığını bilmeyen oyuncuya oyun bitince arada bir üyelik anlatılır (`src/core/nudge.ts`). Misafir hesabı o tarayıcıya bağlıdır; Google ya da Apple ile girilince puanlar o hesaba taşınır. Hesap oyunun içinden bütün puanlarıyla silinebilir. Düello ve arkadaşlık üyelik ister: misafir oyuncu listesine bakar ama arkadaş ekleyemez ve eklenemez, düelloya giremez; bunu sunucu da denetler.
 
 Düelloda iki oyuncu bekleme odasında buluşur ve sunucunun verdiği ortak anda başlar. Sırayı ve vuruşları sunucu tutar: vuranın vuruşu (altı sayı) rakibe gider, rakibin telefonu aynı atışı aynı fizikle oynatır. Çizilen iz rakibe gösterilmez. Her tur başlayan değişir (A B, B A, ...). On saniyede vurmayanın hakkı yanar; on beş saniye kopan ya da çıkan yenilir. Maç bitince iki puanı da sunucu, kendi tuttuğu vuruşlardan hesaplar.
 
