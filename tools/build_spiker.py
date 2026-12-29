@@ -3,7 +3,7 @@
 Kurulum: pip install faster-whisper librosa soundfile, ffmpeg.
 Sesler ElevenLabs'ten gelir. Anahtar ELEVENLABS_API_KEY değişkeninden okunur, dosyaya yazılmaz.
   python tools/build_spiker.py tasarla KLASOR   kadronun seslerini tarifinden tasarlar (ücretli paket ister), örnekleri KLASOR'e koyar
-  python tools/build_spiker.py sec B 1 KLASOR   beğenilen örneği kaydeder, kimliğini tools/sesler.json dosyasına yazar
+  python tools/build_spiker.py sec D 1 KLASOR   beğenilen örneği kaydeder, kimliğini tools/sesler.json dosyasına yazar
   python tools/build_spiker.py uret KLASOR      eksik sözleri okutur, keser, yazıya dökerek denetler; yanlış okunanı yeniden okutur
   python tools/build_spiker.py paketle KLASOR
 Paket: u32 başlık uzunluğu, JSON {söz: [başlangıç, uzunluk, saniye]}, ardından MP3'ler.
@@ -31,7 +31,6 @@ TAIL = -10
 # Kadronun ses tarifleri; tasarlanıp seçilen seslerin kimlikleri tools/sesler.json dosyasında
 CAST = {
     'S': dict(ad='Spiker', pace=1.05, tarif='A wild Turkish football commentator in his forties, native Turkish. Raspy, cracking, worn-out voice from years of screaming, out of breath, jumping out of his seat, laughing while talking, goes completely mad on goals. Comedic. Real human performance, natural and spontaneous, close microphone, perfect audio quality.'),
-    'B': dict(ad='Mırtaza', pace=1.0, tarif='A skinny, hysterical Turkish man in his thirties from Diyarbakır with a naturally high, nasal, raspy voice. Thick Southeastern Anatolian accent, native Turkish. A brilliant sitcom comedian: constantly panicking, shouting, voice cracking, wheezing squeaky laughter. Real human performance, close microphone, perfect audio quality.'),
     'D': dict(ad='Diva', pace=1.04, tarif='A spoiled young Turkish celebrity-gossip TV presenter, native Istanbul Turkish. Bright, nasal, sugary voice, exaggerated rich-girl drawl, eye-rolling sarcasm, squeals, fake crying and giggling. Comedy actress. Real human performance, natural and spontaneous, close microphone, perfect audio quality.'),
     'R': dict(ad='Dayı', pace=1.06, tarif="An old mustached Turkish coffeehouse uncle in his seventies, native Turkish with a soft Central Anatolian accent. Deep, gravelly smoker's voice, very slow, completely unbothered, dry deadpan humor, wheezy chuckle. Real human performance, close microphone, perfect audio quality."),
 }

@@ -107,6 +107,12 @@ async function boot(): Promise<void> {
       // Süreli oyunda düdük her atışta çalmaz, tempoyu bölmesin; düelloda sıranın geldiğini söyler
       if (game.mine && (game.mode !== 'sure' || !s.index)) sound.whistle();
       if (game.mode === 'duello' && game.mine) buzz(40);
+      // Fiskeyi öğrenene, ikinci atışında bir kez söylenir
+      if (saved.drawn && !saved.turned && game.mine && s.index === 1 && game.mode !== 'sure') {
+        saved.turned = true;
+        save(saved);
+        hud.toast('Açını değiştir', 'Topun uzağından yana kaydır');
+      }
     },
     shot: (f) => {
       world.shoot(f, game.age);
@@ -431,7 +437,7 @@ async function boot(): Promise<void> {
     sound.watch();
     spiker.update(dt, playing && game.ready && !game.armed && !game.strike);
     // İlk vuruşta ya da oyuncu durakladığında fiskeyi gösterir
-    hud.lesson(game.ready && !game.armed && (!saved.drawn || game.age > 4));
+    hud.lesson(game.ready && !game.armed && (!saved.drawn || game.age > 4), world.orbit ? world.ballOnScreen().x : undefined);
   };
   /** Yazı değiştiği anda stattaki olay da başlar. */
   const show = (s: number) => {

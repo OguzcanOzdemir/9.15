@@ -2,13 +2,13 @@ import { endlessLevel, makeSetup, SHOTS_PER_GAME, type Setup } from '../physics/
 import type { Flight } from '../physics/simulate';
 import { isTopCorner, NO_SCORE, scoreGoal, type Score } from './scoring';
 
-/** sonsuz: üç can, bitene kadar. sure: iki dakikada en çok puan. gunluk: herkese aynı on atış. duello: iki oyuncu aynı beş frikiği sırayla atar. */
+/** sonsuz: üç can, bitene kadar. sure: iki dakikada en çok puan. gunluk: herkese aynı on atış. duello: iki oyuncu aynı yedi frikiği sırayla atar. */
 export type Mode = 'sonsuz' | 'sure' | 'gunluk' | 'duello';
 
 export const LIVES = 3;
 /** Süreye karşı modun uzunluğu, s */
 export const START_TIME = 120;
-export const DUEL_SHOTS = 5;
+export const DUEL_SHOTS = 7;
 /** Düelloda iki oyuncunun toplam vuruşu ve bir vuruşun süresi, s */
 export const KICKS = 2 * DUEL_SHOTS;
 export const TURN_TIME = 10;

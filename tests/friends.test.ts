@@ -4,7 +4,7 @@ import { repair } from '../src/core/storage';
 import type { Person } from '../src/net/online';
 import { Bonds } from '../src/ui/friends';
 
-const person = (tag: string, bond: Person['bond']): Person => ({ tag, name: tag, on: true, me: false, bond, guest: false, best: null });
+const person = (tag: string, bond: Person['bond']): Person => ({ tag, name: tag, on: true, me: false, bond, play: false, guest: false, best: null });
 
 describe('arkadaş listesi', () => {
   it('geç gelen eski liste az önce yapılanı geri almaz', () => {

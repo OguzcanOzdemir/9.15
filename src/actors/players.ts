@@ -85,6 +85,8 @@ export class Kicker {
   private wind = 0;
   /** Dik ekranda kadraja girsin diye topa bu kadar yakın bekler, m; koşarken gerçek yoluna döner */
   shift = 0;
+  /** Kamera topun çevresinde dönünce topu kapatmasın diye beklediği yer de döner, radyan; koşarken gerçek yoluna döner */
+  turn = 0;
 
   constructor(readonly c: Character) {
     this.contact = c.clips.info.kick!.contact!;
@@ -105,12 +107,20 @@ export class Kicker {
     const start = rig.root.clone();
     clips.sample('idle2', clock * FPS, temp, true);
     const p = temp.root;
-    p.set(start.x + p.x * 0.4 - this.shift, p.y, start.z + p.z * 0.4);
+    p.set(start.x + p.x * 0.4, p.y, start.z + p.z * 0.4);
+    this.aside(p, 1);
     rig.copy(temp);
     rig.fk();
     void group;
     lookAt(rig, V(0, 1.2, 14), 0.7);
     rig.apply();
+  }
+
+  /** Beklediği yer; k: koştukça 1'den 0'a iner */
+  private aside(p: Vector3, k: number): void {
+    const x = p.x - this.shift * k;
+    const [sin, cos] = [Math.sin(this.turn * k), Math.cos(this.turn * k)];
+    p.set(x * cos - p.z * sin, p.y, p.z * cos + x * sin);
   }
 
   /** Hareket yakalamanın üstüne gerçek bir şutun geriniş ve savruluşu eklenir. */
@@ -208,7 +218,7 @@ export class Kicker {
         temp.root.set(root.x, temp.root.y, root.z);
         rig.blend(temp, w);
       }
-      rig.root.x -= this.shift * (1 - smooth(-APPROACH, -0.16, t));
+      this.aside(rig.root, 1 - smooth(-APPROACH, -0.16, t));
       rig.fk();
       this.swing(t);
       if (t > 0.45) lookAt(rig, V(0, 1.5, 20), smooth(0.45, 0.8, t) * 0.8);

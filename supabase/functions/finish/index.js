@@ -1887,7 +1887,7 @@ const fresh = () => ({
 	lives: 3
 });
 /** Atış sayısı baştan belli olan modlarda oyunun uzunluğu */
-const shotsIn = (mode) => mode === "gunluk" ? 10 : mode === "duello" ? 5 : 1e400;
+const shotsIn = (mode) => mode === "gunluk" ? 10 : mode === "duello" ? 7 : 1e400;
 function setupFor(mode, seed, index) {
 	return makeSetup(seed, index, mode === "sonsuz" ? endlessLevel(index) : mode === "sure" ? .85 * endlessLevel(index) : mode === "duello" ? .2 + .15 * index : void 0);
 }
@@ -1940,16 +1940,20 @@ const LIMITS = [
 const valid = (s) => Array.isArray(s) && s.length === LIMITS.length && LIMITS.every(([lo, hi], i) => typeof s[i] === "number" && s[i] >= lo && s[i] <= hi);
 /** Ağdan gelen düello vuruşu; süresi dolan ya da bozuk olan null'dır, ıska sayılır */
 const kickOf = (s) => valid(s) ? s : null;
-/** Oyunu atışlardan yeniden oynar. Düelloda null, süresi dolan vuruştur. Kurallara uymayan, eksik ya da süreye sığmayan oyunda null döner. */
-function judge(mode, seed, day, shots) {
+/**
+* Oyunu atışlardan yeniden oynar. Düelloda null, süresi dolan vuruştur. Kurallara uymayan, eksik ya da süreye sığmayan oyunda null döner.
+* need: oyuncunun atış sayısı; düelloda sunucu verir, vuruş sayısı değişmeden kurulan maç kendi sayısıyla biter
+*/
+function judge(mode, seed, day, shots, need = shotsIn(mode)) {
 	if (!Array.isArray(shots) || !shots.length || shots.length > 300 || !shots.every((x) => valid(x) || mode === "duello" && x === null)) return null;
 	const from = mode === "gunluk" ? day ? daySeed(day) : null : seed;
 	if (from === null) return null;
 	const s = fresh();
+	const done = () => mode === "sonsuz" ? finished(mode, s) : s.index >= need;
 	let goals = 0;
 	let time = 0;
 	for (const shot of shots) {
-		if (s.index && finished(mode, s)) return null;
+		if (s.index && done()) return null;
 		if (mode === "sure" && time > 120) return null;
 		if (!shot) {
 			countPass(s);
@@ -1970,7 +1974,7 @@ function judge(mode, seed, day, shots) {
 		if (goal) goals++;
 		time += RUNUP + f.decided + (goal ? SHOW_GOAL : SHOW_MISS) + SKIP_AFTER;
 	}
-	if ((mode === "gunluk" || mode === "duello") && !finished(mode, s)) return null;
+	if ((mode === "gunluk" || mode === "duello") && !done()) return null;
 	return {
 		total: s.total,
 		goals,
@@ -2055,7 +2059,7 @@ Deno.serve(async (r) => {
 			if (!g.over) return refuse("surmekte", 409);
 			const rows = g.sides.map((s) => ({
 				player: s.player,
-				...judge("duello", g.seed, null, s.shots.map(kickOf))
+				...judge("duello", g.seed, null, s.shots.map(kickOf), s.shots.length)
 			}));
 			const w = await rpc("record_duel", {
 				p_game: body.game,

@@ -27,6 +27,7 @@ Aynı ağdaki telefondan denemek için `npm run dev -- --host` ile açılan adre
 1. **Fiskeyi at:** Topa bas, kaleye doğru savur ve bırak. Top parmağının kalktığı yere gider.
 2. **Hızlı savur:** Sertliği fiskenin hızı belirler. Ekranda oyalanan vuruş soğur, yavaş topa kaleci yetişir.
 3. **Kavis çiz:** Yana açılan fiske topu da yana açar; top barajın etrafından dolanıp hedefe kıvrılır.
+4. **Açını değiştir:** Topun uzağına basıp yana kaydırınca kamera topun çevresinde döner. Vuruşun ayarı değişmez.
 
 Bırakmakla topun çıkışı arasında 0,07 saniye vardır ve top çıktıktan sonra yapılacak başka hareket yoktur. Çizerken topun yolu görünür, rengi sertliği gösterir: mavi sakin, turuncu sert. Rüzgârı göstermez. Başların üstünden çizilen top barajı her sertlikte aşar. Kalenin dibinde biten çizgi yerden gider ve sıçrayan barajın altından geçebilir. Kaleye varmadan biten hızlı fiske aynı yöne uzatılır.
 
@@ -39,7 +40,7 @@ Direk, doksan, kalecinin parmak ucu ve kıl payı auta giden toplar kendiliğind
 | Oyna | Üç can, bitene kadar. Kaçırmadan vurulan her iki hedef bir can geri verir |
 | Süreye karşı | İki dakikada en çok puan. Saat hiç durmaz; sonuca dokunmak vakit kazandırır |
 | Günün maçı | O gün herkese aynı on frikik |
-| Düello | İki kişi aynı beş frikiği sırayla atar, biri vururken öteki izler; çok puan alan kazanır. Rakibi oyun bulur, çevrim içi arkadaşını çağırırsın ya da link gönderirsin |
+| Düello | İki kişi aynı yedi frikiği sırayla atar, biri vururken öteki izler; çok puan alan kazanır. Rakibi oyun bulur, çevrim içi arkadaşını çağırırsın ya da link gönderirsin |
 
 Üçüncü atıştan sonra sürprizler gelir: rüzgâr, gezen hedef, altın top, altı kişilik baraj. Her beşinci atışta usta kaleci çıkar.
 
@@ -122,7 +123,7 @@ Sahnede 1 birim 1 metredir.
 - Golden sonra kamera golcüye döner. Altmış dört sevinç var, kimini takım birlikte yapar; sahneler bir turda birer kez, kısa sevinçler ile yöre oyunları (Kırşehir'in Gülleri, kolbastı, topal oyun havası, halay), balık avı ve krampon parlatma ikişer kez oynanır; davulu, kaşığı ve alkışı kodla üretilir, spiker onları her seferinde duyurur (`src/actors/party.ts`). Sekizi absürttür: UFO, roket ayakkabı, dev golcü, savunmanın uğurlanması, kendiyle röportaj, kopan bağlantı, VAR odası ve belediye çalışması (`src/actors/efsane.ts`, eşyaları `src/actors/esya.ts`). Otuz sekizi gündelik hayattan, rakibe takılan ya da ters giden küçük sahnelerdir: çay molası, kargo, kapıcı, dolmuş, okey masası, selfie kazası… (`src/actors/saka.ts`, eşyaları `src/actors/saka-esya.ts`, ortak parçalar `src/actors/parca.ts`)
 - Açılışta yazı ne diyorsa statta o olur: ışıklar yanar, taraftar gelir, pankartlar açılır, takımlar çıkar. Dokununca geçilir (`src/scene/show.ts`)
 - Güzel gollerden sonra ağır çekim tekrar
-- Yayın kabininde dört kişi: maçı anlatan alaycı spiker, panik Mırtaza, kaprisli Diva ve hiçbir şeyi umursamayan Dayı. Barajı, rüzgârı, golü ve kaçanı 450'den fazla söz ve atışmayla tiye alır, birbirlerinin lafına girip atışırlar; altyazıda konuşanın adı yazar; sıradaki atışa sığmayacak söze başlamaz, başladıkları cümleyi yarıda bırakmazlar. Memleket şakaları da yapar: Niğde'nin patatesi, Kaman'ın cevizi, Maraş'ın dondurması. Ne söyleyeceğini o an sahada olan belirler (`src/core/spiker.ts`), sözler `src/core/lines.json` dosyasındadır. Her gole konuşmaz, güzel golleri kaçırmaz. Menüden susturulabilir
+- Yayın kabininde üç kişi: maçı anlatan alaycı spiker, kaprisli Diva ve hiçbir şeyi umursamayan Dayı. Barajı, rüzgârı, golü ve kaçanı 450'ye yakın söz ve atışmayla tiye alır, birbirlerinin lafına girip atışırlar; altyazıda konuşanın adı yazar; sıradaki atışa sığmayacak söze başlamaz, başladıkları cümleyi yarıda bırakmazlar. Memleket şakaları da yapar: Niğde'nin patatesi, Kaman'ın cevizi, Maraş'ın dondurması. Ne söyleyeceğini o an sahada olan belirler (`src/core/spiker.ts`), sözler `src/core/lines.json` dosyasındadır. Her gole konuşmaz, güzel golleri kaçırmaz. Menüden susturulabilir
 - Oyuncum: Seviye atladıkça açılan formalar, kramponlar ve toplar; ten, saç, saç rengi ve numara seçimi serbest. Takma ad formanın sırtında Türkçe harflerle yazar (`src/core/locker.ts`)
 - Vuruş, direk, file ve seyirci sesleri; seriyle hızlanan tribün davulu
 
@@ -196,7 +197,7 @@ tools/         Modelleri, klipleri, dokuları ve spikerin sesini üreten betikle
 
 `physics` klasörü Three.js'e bağımlı değildir. Böylece ayrı test edilir ve puanı doğrulayan sunucuda da aynısı çalışır.
 
-Spikere söz eklemek için `src/core/lines.json` dosyasına yaz (`S:` spiker, `B:` Mırtaza, `D:` Diva, `R:` Dayı; ardından köşeli ayraçta İngilizce oyunculuk notu gelir, atışma dizi olarak yazılır), sonra `tools/build_spiker.py` ile seslendirip paketle (ElevenLabs anahtarı gerekir); sesi olmayan söz testten geçmez.
+Spikere söz eklemek için `src/core/lines.json` dosyasına yaz (`S:` spiker, `D:` Diva, `R:` Dayı; ardından köşeli ayraçta İngilizce oyunculuk notu gelir, atışma dizi olarak yazılır), sonra `tools/build_spiker.py` ile seslendirip paketle (ElevenLabs anahtarı gerekir); sesi olmayan söz testten geçmez.
 
 Logo `tools/build_logo.py` ile yazıtipinden üretilir; iPhone ana ekranı için `public/apple-touch-icon.png` kullanılır.
 

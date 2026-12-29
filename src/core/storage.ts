@@ -28,6 +28,8 @@ export interface Saved {
   duelSeen: string;
   /** Fiske atmayı öğrendi */
   drawn: boolean;
+  /** Açının değiştirilebildiği söylendi */
+  turned: boolean;
   /** Kıyafet ya da top bu telefonda değişti, hesaba daha gitmedi */
   chosen: boolean;
   link: Link;
@@ -70,7 +72,7 @@ export function repair(raw: unknown): Saved {
     }
   const s: Saved = {
     best: { sonsuz: num(best.sonsuz), sure: num(best.sure), gunluk: num(best.gunluk), duello: 0 }, rules: RULES, day: typeof o.day === 'string' ? o.day : '', games: num(o.games), xp: num(o.xp),
-    ball: BALLS[0]!.id, look: repairLook(o.look, levelOf(num(o.xp)).level), seenLevel: Math.max(1, num(o.seenLevel)), missions, nextMission: num(o.nextMission), muted: o.muted === true, spiker: o.spiker !== false, name: typeof o.name === 'string' ? o.name.slice(0, 16) : '', duelSeen: typeof o.duelSeen === 'string' ? o.duelSeen : '', drawn: o.drawn === true, chosen: o.chosen === true, link: { ...NO_LINK }, nudge: { ...NO_NUDGE },
+    ball: BALLS[0]!.id, look: repairLook(o.look, levelOf(num(o.xp)).level), seenLevel: Math.max(1, num(o.seenLevel)), missions, nextMission: num(o.nextMission), muted: o.muted === true, spiker: o.spiker !== false, name: typeof o.name === 'string' ? o.name.slice(0, 16) : '', duelSeen: typeof o.duelSeen === 'string' ? o.duelSeen : '', drawn: o.drawn === true, turned: o.turned === true, chosen: o.chosen === true, link: { ...NO_LINK }, nudge: { ...NO_NUDGE },
   };
   const u = (o.nudge && typeof o.nudge === 'object' ? o.nudge : {}) as Record<string, unknown>;
   s.nudge = { games: num(u.games), at: num(u.at), no: num(u.no) };

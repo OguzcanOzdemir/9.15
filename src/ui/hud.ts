@@ -22,6 +22,12 @@ function el(tag: string, text = '', cls = ''): HTMLElement {
 
 /** HTML arayüzü. Oyunun durumunu yalnızca okur. */
 export class Hud {
+  constructor() {
+    // Tablo sonradan dolar: sözün yeri yeniden bulunur
+    const o = new ResizeObserver(() => this.seat());
+    for (const e of document.querySelectorAll('#over :is(.title, .dock)')) o.observe(e);
+  }
+
   private shownTotal = 0;
   private second = -1;
   /** Geçilecek rekor ve bu oyunda geçilip geçilmediği */
@@ -64,6 +70,18 @@ export class Hud {
     p.dataset.who = who;
     p.replaceChildren(name, text.slice(3).replace(/\[.*?\] */g, ''));
     p.getAnimations().forEach((a) => (a.currentTime = 0));
+    this.seat();
+  }
+
+  /** Sonuç ekranında söz, sonuçla düğmelerin arasındaki boşlukta durur; boşluk yetmezse yazısı gizlenir, sesi sürer. */
+  private seat(): void {
+    const booth = $('booth');
+    if (booth.hidden || $('over').hidden) return booth.classList.remove('full');
+    const dock = $('over').querySelector('.dock')!.getBoundingClientRect();
+    const last = [...$('over').querySelector('.title')!.querySelectorAll('*')].reduce((y, e) => Math.max(y, e.getBoundingClientRect().bottom), 0);
+    document.body.style.setProperty('--dock', `${innerHeight - dock.top}px`);
+    // Yatay ekranda düğmeler sağdadır, sözün üstü boştur
+    booth.classList.toggle('full', dock.left < innerWidth / 3 && dock.top - last < booth.offsetHeight + 20);
   }
 
   /** Menüdeki rekorlar, seviye ve görevler */
@@ -272,8 +290,9 @@ export class Hud {
     this.toast(`Görev tamam, +${m.xp} XP`, m.text);
   }
 
-  /** Fiskeyi gösteren parmak */
-  lesson(on: boolean): void {
+  /** Fiskeyi gösteren parmak; x: topun ekrandaki yeri */
+  lesson(on: boolean, x = innerWidth / 2): void {
+    if (on) $('coach').style.setProperty('--ball', `${Math.round(x - innerWidth / 2)}px`);
     if ($('coach').hidden === on) $('coach').hidden = !on;
   }
 

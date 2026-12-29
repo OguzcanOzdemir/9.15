@@ -91,7 +91,7 @@ export interface Rival {
 /** Maçın sunucudaki durumu */
 export interface Live {
   now: string;
-  /** Sıradaki vuruş, 0..9 */
+  /** Sıradaki vuruş, 0..13 */
   kick: number;
   /** İstenen yerden sonraki vuruşlar; null: süresi dolmuş */
   shots: (Shot | null)[];
@@ -111,6 +111,8 @@ export interface Person {
   name: string;
   /** Çevrim içi */
   on: boolean;
+  /** Şu an oyunun içinde */
+  play: boolean;
   me: boolean;
   bond: Bond;
   /** Üye değil: arkadaş eklenemez, düelloya çağrılamaz */
@@ -121,6 +123,8 @@ export interface Person {
 export interface Players {
   /** Çevrim içi kişi sayısı, adını yazmamış olanlarla birlikte */
   online: number;
+  /** Çevrim içi olup şu an oynayanlar, misafirlerle birlikte */
+  playing: number;
   /** Çevrim içi olup adını yazmış olanların sayısı */
   named: number;
   /** Adını yazmış bütün oyuncuların sayısı */
@@ -383,10 +387,10 @@ export class Online implements CloudServer {
     return this.call('set_name', { p_name: name });
   }
   createDuel(): Promise<DuelTicket> {
-    return this.call('duel_open');
+    return this.call('duel_new');
   }
   joinDuel(code: string): Promise<DuelTicket> {
-    return this.call('duel_join', { p_code: code });
+    return this.call('duel_enter', { p_code: code });
   }
   async viewDuel(code: string): Promise<Duel> {
     const d = await this.call<Duel | null>('view_duel', { p_code: code }, false);
@@ -397,9 +401,9 @@ export class Online implements CloudServer {
     return this.call('my_duels');
   }
 
-  /** Sayfanın açık olduğunu bildirir; çevrim içi kişi sayısını, bekleyen istekleri ve çağrıyı alır. */
-  hello(): Promise<Hello> {
-    return this.call('hello', { p_id: this.tab }, false);
+  /** Sayfanın açık olduğunu bildirir; çevrim içi kişi sayısını, bekleyen istekleri ve çağrıyı alır. play: oyunun içinde */
+  hello(play = false): Promise<Hello> {
+    return this.call('hello', { p_id: this.tab, p_play: play }, false);
   }
 
   // Arkadaşlar
@@ -435,7 +439,7 @@ export class Online implements CloudServer {
 
   /** Rakip arar; bulununca düellonun kodunu verir. fresh: yeni arama */
   seek(fresh: boolean): Promise<string | null> {
-    return this.call('duel_seek', { p_fresh: fresh });
+    return this.call('duel_find', { p_fresh: fresh });
   }
   stopSeek(): Promise<void> {
     return this.call('stop_seek');
@@ -452,7 +456,7 @@ export class Online implements CloudServer {
     return this.stubborn(() => this.call('duel_leave', { p_game: game }));
   }
   rematch(code: string): Promise<string> {
-    return this.call('duel_again', { p_code: code });
+    return this.call('duel_next', { p_code: code });
   }
 
   // Giriş

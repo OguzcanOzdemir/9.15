@@ -208,7 +208,7 @@ export class OnlineUi {
     for (;;) {
       try {
         const { name } = this.saved;
-        const h = await this.online.hello();
+        const h = await this.online.hello(this.game.phase !== 'menu' && this.game.phase !== 'over');
         await this.match(h, name);
         $('boardDuel').hidden = h.member === undefined;
         this.people = h.online;

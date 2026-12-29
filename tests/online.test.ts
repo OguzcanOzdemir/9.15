@@ -262,7 +262,7 @@ describe.skipIf(!url)('sunucu', () => {
   it('eski sayfa düelloya giremez, yenilemesi istenir', async () => {
     const a = await member();
     const c = await clientOf(a);
-    for (const [name, args] of [['seek', { p_fresh: true }], ['create_duel', {}], ['join_duel', { p_code: 'x' }], ['rematch', { p_code: 'x' }]] as const)
+    for (const [name, args] of [['seek', { p_fresh: true }], ['create_duel', {}], ['join_duel', { p_code: 'x' }], ['rematch', { p_code: 'x' }], ['duel_seek', { p_fresh: true }], ['duel_open', {}], ['duel_join', { p_code: 'x' }], ['duel_again', { p_code: 'x' }]] as const)
       expect((await c.rpc(name, args)).error?.message).toBe('surum');
     // Hakemin yazdığını oyuncu yazamaz
     expect((await c.rpc('record_duel', { p_game: crypto.randomUUID(), p_player: crypto.randomUUID(), p_rows: [] })).error?.code).toBe('42501');
@@ -273,6 +273,9 @@ describe.skipIf(!url)('sunucu', () => {
     const [a, b] = [player(), await member()];
     const n = (await a.hello()).online;
     expect((await a.hello()).online).toBe(n);
+    // Oyunun içindeki de çevrim içidir
+    expect((await a.hello(true)).online).toBe(n);
+    expect((await a.players()).playing).toBeGreaterThan(0);
     expect((await b.hello()).online).toBeGreaterThan(n - 1);
     a.begin('gunluk', 0, today());
     expect(await why(a.setName('Taşınan'))).toBe('uyelik_gerek');

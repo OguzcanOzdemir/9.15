@@ -64,8 +64,8 @@ function match(seed: number, idle = 0, skip = 0.03): { a: Phone; b: Phone; table
 }
 
 describe('sıralı düello', () => {
-  it('sıra A B, B A, A B, B A, A B döner', () => {
-    expect(Array.from({ length: KICKS }, (_, n) => (firstKicks(n) ? 'A' : 'B')).join('')).toBe('ABBAABBAAB');
+  it('sıra A B, B A, A B diye döner', () => {
+    expect(Array.from({ length: KICKS }, (_, n) => (firstKicks(n) ? 'A' : 'B')).join('')).toBe('ABBAABBAABBAAB');
   });
 
   it('iki telefon aynı maçı aynı sonuçla bitirir, puan sunucununkiyle birdir', () => {
@@ -81,9 +81,9 @@ describe('sıralı düello', () => {
         expect([v.total, v.goals]).toEqual([p.g.total, p.g.goals]);
         goals += v.goals;
       }
-      // Herkes on vuruşu da sırasıyla görür
-      expect(a.order.map((x) => x.replace('-', '')).join(' ')).toBe('ben o o ben ben o o ben ben o');
-      expect(b.order.map((x) => x.replace('-', '')).join(' ')).toBe('o ben ben o o ben ben o o ben');
+      // Herkes on dört vuruşu da sırasıyla görür
+      expect(a.order.map((x) => x.replace('-', '')).join(' ')).toBe('ben o o ben ben o o ben ben o o ben ben o');
+      expect(b.order.map((x) => x.replace('-', '')).join(' ')).toBe('o ben ben o o ben ben o o ben ben o o ben');
     }
     expect(goals).toBeGreaterThan(MATCHES);
   }, 60_000);
@@ -166,8 +166,11 @@ describe('sıralı düello', () => {
 
   it('ağdan gelen bozuk vuruş ıska sayılır, oyunu bozmaz', () => {
     for (const x of ['x', [1, 2], [1, 1, 0, 0, 9, 1], [NaN, 1, 0, 0, 1, 1], {}, null]) expect(kickOf(x)).toBeNull();
-    expect(judge('duello', 5, null, Array(5).fill(null))).toMatchObject({ total: 0, goals: 0 });
+    expect(judge('duello', 5, null, Array(DUEL_SHOTS).fill(null))).toMatchObject({ total: 0, goals: 0 });
     expect(judge('gunluk', null, '2026-12-26', Array(10).fill(null))).toBeNull();
+    // On vuruşla kurulmuş maç kendi sayısıyla biter
+    expect(judge('duello', 5, null, Array(5).fill(null))).toBeNull();
+    expect(judge('duello', 5, null, Array(5).fill(null), 5)).toMatchObject({ total: 0, goals: 0 });
   });
 
   it('maç makul sürer', () => {

@@ -249,6 +249,9 @@ export class World {
     return [this.kicker.c, ...this.wall.map((w) => w.c), this.keeper.c, ...this.field.map((m) => m.c), ...(this.referee ? [this.referee] : [])];
   }
 
+  /** Vuranın kaydırarak seçtiği açı: kameranın topun çevresindeki dönüşü, radyan. Yeni dizilişte sıfırlanır. */
+  orbit = 0;
+
   /** Topun ekrandaki yeri, piksel */
   ballOnScreen(): { x: number; y: number } {
     const p = this.ball.mesh.position.clone().project(this.stage.camera);
@@ -322,6 +325,7 @@ export class World {
   /** mult: hedef vurulursa gelecek çarpan. Düelloda mine: sıra oyuncuda, again: aynı frikiğin ikinci vuruşu */
   setSetup(s: Setup, mult: number, mine = true, again = false): void {
     this.flight = null;
+    this.orbit = 0;
     if (!again) this.meet(s.index);
     this.stadium.change();
     this.pitch.setup(s);
@@ -485,6 +489,7 @@ export class World {
     const want = Math.atan2(aimX - setup.ball.x, setup.ball.z) - Math.atan2(-setup.ball.x, setup.ball.z);
     if (!f) this.yaw += (want - this.yaw) * (1 - Math.exp(-dt * 18));
     this.kicker.shift = 0.66 * clamp((1 - this.stage.camera.aspect) / 0.3, 0, 1);
+    this.kicker.turn = f ? this.kicker.turn : this.kicker.turn + (this.orbit - this.kicker.turn) * (1 - Math.exp(-dt * 8));
     this.kicker.place(setup, this.yaw);
     const scored = !!f && f.outcome === 'goal' && t > f.decided;
     // Golcü barajın olmadığı yandaki köşeye doğru koşar
@@ -578,7 +583,7 @@ export class World {
     this.pitch.update(clock);
     const root = this.kicker.c.rig.root.clone().applyAxisAngle(new Vector3(0, 1, 0), k.rotation.y).add(k.position);
     const closeup = this.closeup && { ...this.closeup, x: this.closeup.at === 'top' ? p.x : root.x, z: this.closeup.at === 'top' ? p.z : root.z, yaw: k.rotation.y };
-    this.rig.update({ phase, setup, t, time: f?.path.time ?? 1, ball: ball.position, dramatic: game.dramatic, scored, star, intro: this.intro, closeup }, dt, clock);
+    this.rig.update({ phase, setup, t, time: f?.path.time ?? 1, ball: ball.position, dramatic: game.dramatic, scored, star, intro: this.intro, closeup, orbit: this.orbit }, dt, clock);
 
     const cam = this.stage.camera;
     cam.updateMatrixWorld();

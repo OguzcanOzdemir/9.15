@@ -6,8 +6,8 @@ import { nearMiss } from './scoring';
 
 export type Cue = keyof typeof RAW;
 
-/** Kabindekiler: maçı ciddiye alan spiker, panik Mırtaza, kaprisli Diva ve hiçbir şeyi umursamayan Dayı */
-export const CAST = { S: 'Spiker', B: 'Mırtaza', D: 'Diva', R: 'Dayı' } as const;
+/** Kabindekiler: maçı ciddiye alan spiker, kaprisli Diva ve hiçbir şeyi umursamayan Dayı */
+export const CAST = { S: 'Spiker', D: 'Diva', R: 'Dayı' } as const;
 export type Who = keyof typeof CAST;
 
 /** Bir sohbet: sırayla söylenen, başında konuşanın harfi ve köşeli ayraçta oyunculuk notu olan cümleler. Dosyada tek cümlelikler düz yazılır. */
@@ -38,7 +38,7 @@ const GREAT: readonly Cue[] = ['rekor', 'can', 'alt', 'direk_gol', 'doksan'];
 const EXTRA = 0.45;
 const SHORT = 3.4;
 /** Duyulan söz, araya en az bu kadar başka sohbet girmeden yinelenmez: on oyundan uzun sürer */
-export const REST = 150;
+export const REST = 120;
 /** Konuşulan golde şakadan önce haykırma olasılığı; her golde olunca hep aynı şey duyuluyordu */
 const CALL = 0.3;
 /** Kaçan atışa laf atma olasılığı */

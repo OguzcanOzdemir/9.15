@@ -54,7 +54,7 @@ Deno.serve(async (r) => {
     // Sıralı düelloda vuruşlar sunucudadır; biten maçın iki puanı birlikte yazılır
     if (g.sides) {
       if (!g.over) return refuse('surmekte', 409);
-      const rows = g.sides.map((s: { player: string; shots: unknown[] }) => ({ player: s.player, ...judge('duello', g.seed, null, s.shots.map(kickOf)) }));
+      const rows = g.sides.map((s: { player: string; shots: unknown[] }) => ({ player: s.player, ...judge('duello', g.seed, null, s.shots.map(kickOf), s.shots.length) }));
       const w = await rpc('record_duel', { p_game: body.game, p_player: player, p_rows: rows });
       return w.ok ? reply(200, w.data) : refuse('sunucu', 502);
     }

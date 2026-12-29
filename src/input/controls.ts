@@ -1,6 +1,7 @@
 import type { Game } from '../core/game';
 import type { Strike } from '../physics/strike';
 import { clamp } from '../physics/vec';
+import { ORBIT } from '../scene/camera';
 import type { World } from '../scene/world';
 import { readStroke, type Point } from './stroke';
 
@@ -14,11 +15,18 @@ export interface ControlHooks {
 
 /** Topun bu kadar yakınına basılırsa iz parmağın altında kalır, uzağına basılırsa çizgi topa taşınır. */
 const GRAB = 0.2;
+/** Topun uzağından başlayan hareket bu kadar yol alınca fiske mi, açı değiştirme mi olduğuna bakılır, piksel */
+const TELL = 12;
+/** Ekranı boydan boya geçen kaydırmanın döndürdüğü açı, radyan */
+const SWEEP = 1;
 
 /** Dokunma, fare ve klavye. Dönen fonksiyon her karede çağrılır. */
 export function bindControls(game: Game, world: World, on: ControlHooks): (dt: number) => void {
   const canvas = document.getElementById('stage')!;
-  let draw: { id: number; raw: Point[] } | null = null;
+  /** told: hareketin fiske olduğu belli oldu */
+  let draw: { id: number; raw: Point[]; told: boolean } | null = null;
+  /** Açı değiştiren parmak */
+  let turn: { id: number; x: number; from: number } | null = null;
 
   /** Rakip daha vurmadı; sonucu ekrandayken dokunan ise yalnızca beklemeyi atlıyordur */
   const theirs = () => !game.mine && (game.phase === 'aim' || game.phase === 'run');
@@ -41,20 +49,38 @@ export function bindControls(game: Game, world: World, on: ControlHooks): (dt: n
 
   canvas.addEventListener('pointerdown', (e) => {
     on.gesture();
-    if (e.button !== 0 || draw || on.blocked()) return;
+    if (e.button !== 0 || draw || turn || on.blocked()) return;
     if (theirs()) return on.early();
     // Sonuç ekrandayken dokunuş hem sıradaki topu getirir hem yeni fiskeyi başlatır
     game.skip();
     if (!game.ready) return;
     canvas.setPointerCapture(e.pointerId);
-    draw = { id: e.pointerId, raw: [point(e)] };
+    const b = world.ballOnScreen();
+    // Topa basan her zaman vurur
+    draw = { id: e.pointerId, raw: [point(e)], told: Math.hypot(b.x - e.clientX, b.y - e.clientY) <= GRAB * Math.min(innerWidth, innerHeight) };
   });
   canvas.addEventListener('pointermove', (e) => {
+    if (turn?.id === e.pointerId) {
+      // Saha parmakla birlikte döner
+      if (game.ready) world.orbit = clamp(turn.from - ((e.clientX - turn.x) / Math.min(innerWidth, 700)) * SWEEP, -ORBIT, ORBIT);
+      return;
+    }
     if (draw?.id !== e.pointerId) return;
     const all = e.getCoalescedEvents?.() ?? [];
     draw.raw.push(...(all.length ? all : [e]).map(point));
+    if (draw.told) return;
+    const a = draw.raw[0]!;
+    const [dx, up] = [Math.abs(e.clientX - a.x), a.y - e.clientY];
+    if (Math.hypot(dx, up) < TELL) return;
+    draw.told = true;
+    // Fiske yukarı gider; yana giden parmak açıyı değiştirir
+    if (dx <= 2.2 * up || dx < TELL / 2) return;
+    draw = null;
+    game.draw(null);
+    turn = { id: e.pointerId, x: e.clientX, from: world.orbit };
   });
   const end = (e: PointerEvent) => {
+    if (turn?.id === e.pointerId) turn = null;
     if (draw?.id !== e.pointerId) return;
     if (e.type === 'pointerup') draw.raw.push(point(e));
     const s = e.type === 'pointerup' ? read(e.timeStamp) : null;
@@ -103,7 +129,7 @@ export function bindControls(game: Game, world: World, on: ControlHooks): (dt: n
   };
   const drop = () => {
     keys.clear();
-    draw = null;
+    draw = turn = null;
     charge = -1;
     game.draw(null);
   };

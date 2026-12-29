@@ -1,6 +1,6 @@
 import { Vector3, type PerspectiveCamera } from 'three';
 import type { Phase } from '../core/game';
-import { WALL_DIST } from '../physics/constants';
+import { GOAL_W, WALL_DIST } from '../physics/constants';
 import type { Setup } from '../physics/setup';
 import { goalDir } from '../physics/strike';
 import type { Flight } from '../physics/simulate';
@@ -8,6 +8,9 @@ import { clamp, lerp, smooth } from '../physics/vec';
 import type { PartyCam } from '../actors/party';
 import { SHOW_END, STEPS } from './show';
 import type { Closeup } from './world';
+
+/** Vuranın kamerayı topun çevresinde en çok döndürebildiği açı, radyan */
+export const ORBIT = 0.38;
 
 const deg = Math.PI / 180;
 const tmp = new Vector3();
@@ -26,6 +29,8 @@ export interface Shot {
   scored: boolean;
   /** Kamera golcüdeyken onun yeri ve koştuğu yön */
   star: { x: number; z: number; yaw: number; s: number; cam: PartyCam } | null;
+  /** Vuranın seçtiği bakış açısı */
+  orbit: number;
   /** Açılış gösterisinin saniyesi */
   intro: number | null;
   /** Soyunma odası: bakılan yer, oyuncunun yönü ve parmakla döndürülen açı */
@@ -195,6 +200,23 @@ export class CameraRig {
       l.set(p.x + d.x * 20 - rx * off * 0.7, high - down, p.z + d.z * 20 - rz * off * 0.7);
       fov = tall ? clamp((2 * Math.atan(Math.tan(11.6 * deg) / aspect)) / deg, 36, 52) : 32;
       rate = 8;
+      // Seçilen açı: kamera topun çevresinde döner, top da kale de karede kalır. Uçuşta yavaşça ortaya döner.
+      const a = s.orbit * (phase !== 'flight' ? 1 : s.dramatic || s.scored ? 0 : 1 - smooth(0.1, 0.8, t / s.time));
+      const [sin, cos] = [Math.sin(a), Math.cos(a)];
+      const mx = (d.x * (1 - cos) - rx * sin) * back;
+      const mz = (d.z * (1 - cos) - rz * sin) * back;
+      if (a) {
+        // Topun ve kalenin kameradan göründüğü yönler; bakış ikisinin ortasına döner
+        const goal = Math.atan2(back * sin, back * cos + setup.distance);
+        const post = Math.atan(GOAL_W / 2 / (setup.distance + back)) * Math.min(1, Math.abs(a) / 0.12);
+        const turn = (a + goal - Math.sign(a) * post) / 2;
+        const [lx, lz] = [l.x - p.x, l.z - p.z];
+        const [ts, tc] = [Math.sin(turn), Math.cos(turn)];
+        l.set(p.x + mx + lx * tc - lz * ts, l.y, p.z + mz + lz * tc + lx * ts);
+        p.set(p.x + mx, high, p.z + mz);
+        const half = (Math.abs(a - goal) + post) / 2 + 0.05;
+        fov = Math.max(fov, (2 * Math.atan(Math.tan(half) / aspect)) / deg);
+      }
       if (phase === 'flight') {
         // Top parmağın çizdiği izi ekranda izlesin diye önce yerinde durur, sonra arkasından kaleye süzülür.
         // Barajı geçmez; oyuncuların başının üstünden bakar.
@@ -204,6 +226,8 @@ export class CameraRig {
         const dist = Math.max(setup.distance - WALL_DIST + 3.4, lerp(full, near, k));
         const side = s.scored || s.dramatic ? 0.45 : 1;
         p.set(-d.x * dist * side + rx * off * (1 - k), high + 0.35 * k, -d.z * dist + rz * off * (1 - k));
+        p.x += mx;
+        p.z += mz;
         const bx = clamp(ball.x, -4.2, 4.2);
         const aim = new Vector3(bx * (s.scored ? 0.6 : s.dramatic ? 0.7 : 0.3), s.scored ? 1.4 : 1.25, 0);
         l.lerp(aim, smooth(0, 0.9, t / s.time));

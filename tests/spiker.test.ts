@@ -66,7 +66,7 @@ describe('spikerin sözleri', () => {
     const heard = LINES.gol.map(next);
     expect(new Set(heard).size).toBe(LINES.gol.length);
     expect(next()).toBe(null);
-    for (const t of [...LINES.laf, ...LINES.basla, ...LINES.bitti].slice(0, REST - LINES.gol.length + 1)) bag.hear(t);
+    for (const t of Object.entries(LINES).flatMap(([k, ts]) => (k === 'gol' ? [] : ts)).slice(0, REST - LINES.gol.length + 1)) bag.hear(t);
     // Defterde en geride kalan ilk söz geri gelir
     expect(next()).toBe(heard[0]);
   });
@@ -88,7 +88,7 @@ describe('spikerin sözleri', () => {
     for (const talk of Object.values(LINES).flat()) {
       expect(talk.length).toBeLessThanOrEqual(3);
       talk.forEach((t, i) => {
-        expect(t).toMatch(/^[SBDR]: \[[^\]]+\] [^[\]]+$/);
+        expect(t).toMatch(/^[SDR]: \[[^\]]+\] [^[\]]+$/);
         expect(CAST).toHaveProperty(t[0]!);
         expect(t[0]).not.toBe(talk[i - 1]?.[0]);
       });
@@ -241,7 +241,7 @@ describe('spikerin sırası', () => {
   });
 
   it('yeni sonuç cümleyi ortasından kesmez: süren cümle biter, sonra yenisi söylenir', () => {
-    const { s, said, seen, run, sec, kept } = make();
+    const { s, said, seen, run, sec, kept } = make(true, 0.1);
     sec.now = 2;
     s.result(shot('goal'), game(), false, 'halay');
     run(0.2);

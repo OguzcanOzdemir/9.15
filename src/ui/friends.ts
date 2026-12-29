@@ -201,7 +201,7 @@ export class FriendsUi {
     const guests = Math.max(0, p.online - p.named);
     this.draw([[`Çevrim içi${guests ? ` · ${p.near.length ? 'ayrıca ' : ''}${int(guests)} misafir` : ''}`, p.near], ['Çevrim dışı', this.far]], p.total ? '' : 'Henüz adını yazan oyuncu yok. İlk sen ol.');
     $('crowd').hidden = false;
-    $('crowd').firstElementChild!.textContent = `${int(p.online)} çevrim içi`;
+    $('crowd').firstElementChild!.textContent = `${int(p.online)} çevrim içi${p.playing ? `, ${int(p.playing)} oyunda` : ''}`;
     $('crowd').lastElementChild!.textContent = `${int(p.total)} oyuncu`;
     $('friendMore').hidden = p.named + this.far.length >= p.total || !p.far.length;
   }
@@ -248,7 +248,7 @@ export class FriendsUi {
     name.textContent = p.name;
     const small = document.createElement('small');
     const best = p.best ? `Rekoru ${int(p.best)}` : 'Henüz rekoru yok';
-    small.textContent = p.me ? 'Sen' : p.bond === 'gelen' ? 'Arkadaş olmak istiyor' : p.bond === 'giden' ? 'İstek gönderildi' : p.bond === 'arkadas' ? (p.guest ? 'Arkadaşın · Üye değil, düello yapamaz' : `Arkadaşın · ${best}`) : p.guest ? `Misafir · ${best}` : best;
+    small.textContent = p.me ? 'Sen' : p.play && p.bond !== 'gelen' && p.bond !== 'giden' ? `${p.bond === 'arkadas' ? 'Arkadaşın · ' : ''}Şu an oynuyor` : p.bond === 'gelen' ? 'Arkadaş olmak istiyor' : p.bond === 'giden' ? 'İstek gönderildi' : p.bond === 'arkadas' ? (p.guest ? 'Arkadaşın · Üye değil, düello yapamaz' : `Arkadaşın · ${best}`) : p.guest ? `Misafir · ${best}` : best;
     who.append(name, small);
     li.append(who);
     const add = (text: string, cls: string, run: () => void, label = '') => {
