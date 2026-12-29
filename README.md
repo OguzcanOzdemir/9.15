@@ -26,7 +26,7 @@ Aynı ağdaki telefondan denemek için `npm run dev -- --host` ile açılan adre
 
 Aynı oyun [Capacitor](https://capacitorjs.com) ile iPhone uygulaması olarak da paketlenir. Oyunun bütün dosyaları uygulamanın içindedir; site kapalıyken ya da bağlantı yokken de açılır. Tarayıcı sürümü bundan etkilenmez: telefona özgü işler (titreşim, paylaşma, giriş penceresi) `src/platform` içindedir, tarayıcı paketine `web.ts`, uygulamaya `ios.ts` girer.
 
-Mac, Xcode 26 ve Node.js 24 gerekir.
+Kendi bilgisayarında denemek için Mac, Xcode 26 ve Node.js 24 gerekir.
 
 ```bash
 npm install
@@ -36,9 +36,13 @@ npx cap open ios   # Xcode'da açar
 
 Oyunun kodu her değiştiğinde `npm run ios` yeniden çalıştırılır. Mağazadaki sürüm geriden gelebileceği için sunucu değişiklikleri yayındaki uygulamayı bozmamalıdır.
 
-App Store'dan önce yapılacaklar:
+#### App Store'a gönderme
 
-- [ ] Apple Geliştirici hesabı; Xcode'da Signing & Capabilities altında takım seçimi
+GitHub'da Actions, **App Store**, Run workflow ile yapılır, Mac gerekmez (`.github/workflows/appstore.yml`). Yüklenen sürüm TestFlight'ta görünür; mağazaya oradan gönderilir. İlk göndermeden önce bir kez:
+
+- [ ] Apple Geliştirici hesabı. Certificates, Identifiers & Profiles altında `io.github.oguzcanozdemir.dokuzonbes` kimliği, App Store Connect'te bu kimlikle yeni uygulama
+- [ ] App Store Connect, Users and Access, Integrations altında **Admin** yetkili bir API anahtarı
+- [ ] Repoda Settings, Secrets and variables, Actions: `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID` ve `ASC_KEY` (inen `.p8` dosyasının bütün içeriği)
 - [ ] Supabase, Authentication, URL Configuration, Redirect URLs listesine `dokuzonbes://**`
 - [ ] Apple ile giriş: Google ile giriş sunan uygulamada App Store bunu da ister. Supabase'de Apple açılınca düğmesi kendiliğinden görünür
 - [ ] Gizlilik sayfasında (`public/gizlilik.html`) uygulamanın da anılması
