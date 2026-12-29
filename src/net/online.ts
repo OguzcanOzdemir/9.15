@@ -2,6 +2,7 @@ import type { Session, SupabaseClient, User } from '@supabase/supabase-js';
 import { ENGINE, type Shot } from '../core/judge';
 import type { Look } from '../core/locker';
 import type { Mode } from '../core/rules';
+import { Backoff, delay } from './backoff';
 import type { CloudServer, State, Synced } from './cloud';
 
 export interface Row {
@@ -177,6 +178,8 @@ export class Online implements CloudServer {
   private login: Promise<void> | null = null;
   /** Yenilenemeyen anahtarın son denendiği an */
   private tried = -Infinity;
+  /** Misafir hesabı açılamadıysa yeniden denemeden önceki bekleme */
+  private readonly opening = new Backoff(5000, 120000);
   private run: Promise<string> | null = null;
   /** Şu an gönderilen oyunlar */
   private readonly sending = new Set<string>();
@@ -239,8 +242,14 @@ export class Online implements CloudServer {
     this.login ??= (async () => {
       const { auth } = await this.client();
       if (await this.session()) return;
+      // Sunucu zorlanırken her istek yeni hesap denemesin; toparlanamaz
+      if (!this.opening.ready) throw new OnlineError('baglanti');
       const { error } = await auth.signInAnonymously();
-      if (error) throw new OnlineError(error.status === 429 ? 'cok_hizli' : 'baglanti');
+      if (error) {
+        this.opening.fail();
+        throw new OnlineError(error.status === 429 ? 'cok_hizli' : 'baglanti');
+      }
+      this.opening.done();
     })().finally(() => (this.login = null));
     return this.login;
   }
@@ -283,7 +292,7 @@ export class Online implements CloudServer {
         return await f();
       } catch (e) {
         if ((i > 1 && !still()) || !(e instanceof OnlineError) || e.code !== 'baglanti') throw e;
-        await sleep(Math.min(1200 * (i + 1), 5000));
+        await sleep(delay(i, 1200, 30000));
       }
   }
 
