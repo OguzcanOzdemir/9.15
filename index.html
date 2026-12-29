@@ -110,6 +110,7 @@
           <p id="overRank"></p>
           <ol class="table" id="overTable"></ol>
           <button class="mode" id="overFriend" hidden><b></b></button>
+          <button class="link" id="overReport" hidden>Rakibi şikâyet et ya da engelle</button>
           <button class="mode" id="overName" hidden><b>Adını yaz, tabloya gir</b></button>
         </div>
       </div>
@@ -142,7 +143,8 @@
       <p><b>Hedefi vur:</b> Asıl puan kaledeki ışıklı halkada. İlk isabet golün puanını ikiye katlar; kaçırmadan vurdukça ×3, ×4, ×5 olur. Hedefi tutmayan gol de sayılır ama çarpan getirmez, kaçan atış çarpanı ×2'ye döndürür.</p>
       <p>Oyna modunda üç canın var; kaçırmadan vurduğun her iki hedef bir can geri verir. Üst üste üçüncü golde top alev alır. Süreye karşı modunda 2 dakikada toplayabildiğin kadar puan toplarsın.</p>
       <p data-online hidden><b>Düello:</b> İki kişi aynı yedi frikiği sırayla atar, biri vururken öteki izler. Her vuruş için 10 saniye var, çok puan alan kazanır. Rakibin çizdiği yolu görmezsin. Maçı bırakan ya da bağlantısı 15 saniye kopan yenilir. Rakibi oyun bulur, çevrim içi bir arkadaşını çağırırsın ya da link gönderirsin. Düello için üye olman gerekir.</p>
-      <p data-online hidden><b>Üye ol:</b> Misafir de oynar ama ad veremez, düello yapamaz, arkadaş ekleyemez, kimse de onu ekleyemez, telefonu değişince puanları kaybolur. Üyelik ücretsizdir, sağ üstteki <b>Üye ol</b> düğmesine dokunup Google hesabını seçmen yeter.</p>
+      <p data-online hidden><b>Üye ol:</b> Misafir de oynar ama ad veremez, düello yapamaz, arkadaş ekleyemez, kimse de onu ekleyemez, telefonu değişince puanları kaybolur. Üyelik ücretsizdir, sağ üstteki <b>Üye ol</b> düğmesine dokunman yeter.</p>
+      <p data-online hidden><b>Şikâyet et, engelle:</b> Uygunsuz bir ad ya da rahatsız eden biri görürsen tabloda adına, oyuncular listesinde ⋯ düğmesine dokun. Engellediğin oyuncuyla birbirinizi görmez, düelloda eşleşmezsiniz.</p>
       <p><b>Seviye atla:</b> Her oyun ve görev deneyim kazandırır. Seviye atladıkça yeni forma, krampon ve top açılır; hepsi Oyuncum'da. Saçını, tenini, numaranı da orada seçersin.</p>
       <p>Rüzgârlı atışta iz rüzgârı göstermez, payını sen bırakırsın.</p>
       <p>Spikerin, Diva'nın ve Dayı'nın sesleri ElevenLabs (elevenlabs.io) yapay zekâsıyla üretildi. Söyledikleri şakadır, alınmaca yok; andığı bütün memleketlere selam olsun.</p>
@@ -177,7 +179,7 @@
       <ol class="table" id="duelTable"></ol>
       <div class="stack" id="duelButtons"></div>
       <div class="stack or" id="duelLogin" hidden>
-        <p>Ücretsiz, Google hesabın yeter. Seviyen ve puanların seninle gelir.</p>
+        <p>Ücretsiz. Seviyen ve puanların seninle gelir.</p>
         <div class="stack" data-logins></div>
         <p class="bad" data-login-bad role="alert"></p>
       </div>
@@ -224,6 +226,7 @@
         <button class="mode" data-sound></button>
         <button class="mode" data-spiker></button>
       </div>
+      <p class="fine legal"><a href="./gizlilik.html" target="_blank" rel="noopener">Gizlilik</a> <a href="./kosullar.html" target="_blank" rel="noopener">Kullanım koşulları</a> <a href="./destek.html" target="_blank" rel="noopener">Destek</a></p>
       <p class="note" id="about"></p>
       <button class="go" id="settingsClose"><b>Tamam</b></button>
     </dialog>
@@ -236,7 +239,7 @@
       <button class="mode" id="loginClose"><b></b></button>
       <p class="only" id="loginOnly"></p>
       <button class="link" id="loginName">Misafir hesabım</button>
-      <p class="fine">E-posta adresin ve adın hesabını tanımak için saklanır, oyunda kimseye gösterilmez. <a href="./gizlilik.html" target="_blank" rel="noopener">Gizlilik</a></p>
+      <p class="fine">E-posta adresin ve adın hesabını tanımak için saklanır, oyunda kimseye gösterilmez. Üye olursan <a href="./kosullar.html" target="_blank" rel="noopener">Kullanım koşullarını</a> kabul etmiş sayılırsın. <a href="./gizlilik.html" target="_blank" rel="noopener">Gizlilik</a></p>
     </dialog>
 
     <dialog id="nameBox">
@@ -255,13 +258,33 @@
         <p class="bad" data-login-bad role="alert"></p>
       </div>
       <button class="mode" id="signOut" hidden><b>Çıkış yap</b></button>
+      <button class="mode" id="blocks" hidden><b>Engellediklerim</b></button>
       <button class="mode" id="nameClose"><b></b></button>
       <button class="link" id="forget">Hesabımı ve puanlarımı sil</button>
     </dialog>
 
+    <dialog id="playerBox">
+      <h2 id="playerName"></h2>
+      <p id="playerNote" role="status"></p>
+      <div id="playerAsk">
+        <h3>Şikâyet et</h3>
+        <div class="stack" id="playerWhy"></div>
+        <h3>Seçenekler</h3>
+        <div class="stack" id="playerActs"></div>
+      </div>
+      <button class="go" id="playerClose"><b>Kapat</b></button>
+    </dialog>
+
+    <dialog id="blockedBox">
+      <h2>Engellediklerim</h2>
+      <p class="bad" id="blockedNote" role="alert"></p>
+      <ul id="blockedList"></ul>
+      <button class="go" id="blockedClose"><b>Tamam</b></button>
+    </dialog>
+
     <template id="logins">
-      <button class="brand" data-provider="google"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>Google ile devam et</button>
       <button class="brand" data-provider="apple"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>Apple ile devam et</button>
+      <button class="brand" data-provider="google"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>Google ile devam et</button>
     </template>
 
     <div class="load" id="load"><p><img src="/src/logo-acilis.svg" alt="9.15" /></p><i><b id="loadBar"></b></i><span id="loadText">Stat hazırlanıyor</span><small>Geçmek için dokun</small></div>

@@ -1,3 +1,5 @@
+import type { AppleId, Provider } from '../net/online';
+
 /**
  * Oyunun çalıştığı yere göre değişen işler. `#platform` tarayıcıda web.ts, iOS uygulamasında ios.ts olur;
  * hangisi olacağını derleme seçer (package.json, imports), öteki pakete hiç girmez.
@@ -12,6 +14,10 @@ export interface Platform {
   /** Takılan oyunu yeniden başlatmanın ve yeni sürüme geçmenin söylenişi */
   readonly reopen: string;
   readonly update: string;
+  /** Oyuncuya gösterilecek giriş yolları, sırasıyla. open: Supabase'te açık olanlar */
+  logins(open: Provider[]): Provider[];
+  /** Apple'ın kendi giriş penceresini açar; oyuncu vazgeçerse null. Tarayıcıda yoktur. */
+  apple?(): Promise<AppleId | null>;
   /** Oyun açılırken bir kez çağrılır */
   start(): void;
   /** Kısa titreşim, ms; dizi sevinç titreşimidir */

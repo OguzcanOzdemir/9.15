@@ -17,5 +17,8 @@
     "email": { "enabled": true, "enable_confirmations": false }
   },
   "edge_runtime": { "enabled": true, "policy": "per_worker", "inspector_port": 8083, "deno_version": 2 },
-  "functions": { "finish": { "enabled": true, "verify_jwt": false, "entrypoint": "./functions/finish/index.js" } }
+  "functions": {
+    "finish": { "enabled": true, "verify_jwt": false, "entrypoint": "./functions/finish/index.js" },
+    "apple": { "enabled": true, "verify_jwt": false, "entrypoint": "./functions/apple/index.js" }
+  }
 }

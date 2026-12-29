@@ -44,8 +44,10 @@ GitHub'da Actions, **App Store**, Run workflow ile yapılır, Mac gerekmez (`.gi
 - [ ] App Store Connect, Users and Access, Integrations altında **Admin** yetkili bir API anahtarı
 - [ ] Repoda Settings, Secrets and variables, Actions: `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID` ve `ASC_KEY` (inen `.p8` dosyasının bütün içeriği)
 - [ ] Supabase, Authentication, URL Configuration, Redirect URLs listesine `dokuzonbes://**`
-- [ ] Apple ile giriş: Google ile giriş sunan uygulamada App Store bunu da ister. Supabase'de Apple açılınca düğmesi kendiliğinden görünür
-- [ ] Gizlilik sayfasında (`public/gizlilik.html`) uygulamanın da anılması
+- [ ] Apple ile giriş: aynı kimlikte **Sign in with Apple** yetkisi açılır. Supabase'de Apple sağlayıcısı açılıp **Client IDs** alanına `io.github.oguzcanozdemir.dokuzonbes` yazılır, gizli anahtar gerekmez. Apple açılmadıkça uygulamada Google düğmesi de görünmez (App Store 4.8)
+- [ ] Hesap silinince Apple'daki iznin geri alınması: Keys altında "Sign in with Apple" için ayrı bir anahtar üretilir; `APPLE_TEAM_ID`, `APPLE_KEY_ID` ve `APPLE_KEY` Supabase'de sunucu işlevlerinin sırlarına yazılır, `npx supabase functions deploy apple` yayınlar
+
+Mağaza sayfasının metinleri, inceleme notu ve sorulara verilecek yanıtlar: [docs/app-store.md](docs/app-store.md)
 
 ## Oynanış
 
@@ -173,11 +175,13 @@ Derlenen oyunun tamamı yaklaşık 7,6 MB'dir, yani ilk yükleme iki hedefin de 
 - [x] **6. Oynanış:** Fiskeyle vuruş, sonsuz mod, süreye karşı, günlük maç, görevler, gece maçı
 - [ ] **7. Yayın:** Mobil performans, gerçek cihaz testleri, web yayını
 - [ ] **8. App Store:** iPhone uygulaması hazır, yayımlanmadı
-- [x] **8. Çevrimiçi:** Misafir hesabı, haftalık ve tüm zamanlar lider tablosu, düello tablosu (oynadı, kazandı, kaybetti), canlı düello, arkadaşlar, oyuncu listesi, Google ve Apple ile giriş
+- [x] **8. Çevrimiçi:** Misafir hesabı, haftalık ve tüm zamanlar lider tablosu, düello tablosu (oynadı, kazandı, kaybetti), canlı düello, arkadaşlar, oyuncu listesi, şikâyet ve engelleme, Google ile giriş (uygulamada Apple ile de)
 
 ### Çevrimiçi bölüm
 
 Oyuncu ilk oyununda sessizce misafir hesabı alır; e-posta istenmez. Takma adı yalnızca üyeler verir; misafirlerin eskiden yazdığı adlar tabloda "Misafir 12345" gibi numaraya çevrildi. Misafir oynadığını bilmeyen oyuncuya oyun bitince arada bir üyelik anlatılır (`src/core/nudge.ts`). Misafir hesabı o tarayıcıya bağlıdır; Google ya da Apple ile girilince puanlar o hesaba taşınır. Hesap oyunun içinden bütün puanlarıyla silinebilir. Düello ve arkadaşlık üyelik ister: misafir oyuncu listesine bakar ama arkadaş ekleyemez ve eklenemez, düelloya giremez; bunu sunucu da denetler.
+
+Her oyuncu, misafir de olsa, bir başkasını şikâyet edebilir ve engelleyebilir (`src/ui/player.ts`). Engellenenle birbirini listede görmez, düelloda eşleşmez. Bir adı üç ayrı üye uygunsuz diye bildirirse ad kendiliğinden numaraya döner. Öteki şikâyetlere oyunun sahibi bakar: `select * from private.open_reports;`. Adı kaldırmanın ve hesabı kapatmanın komutları `supabase/migrations/20270109090000_report_block.sql` dosyasının başındadır.
 
 Düelloda iki oyuncu bekleme odasında buluşur ve sunucunun verdiği ortak anda başlar. Sırayı ve vuruşları sunucu tutar: vuranın vuruşu (altı sayı) rakibe gider, rakibin telefonu aynı atışı aynı fizikle oynatır. Çizilen iz rakibe gösterilmez. Her tur başlayan değişir (A B, B A, ...). On saniyede vurmayanın hakkı yanar; on beş saniye kopan ya da çıkan yenilir. Maç bitince iki puanı da sunucu, kendi tuttuğu vuruşlardan hesaplar.
 
@@ -187,8 +191,8 @@ Kurulum:
 
 1. Supabase projesinde **Authentication → Sign In / Providers → Allow anonymous sign-ins** açılır.
 2. `supabase/migrations` içindeki SQL çalıştırılır.
-3. `npm run sunucu` işlevi `supabase/functions/finish/index.js` dosyasına paketler, `npx supabase functions deploy finish` yayınlar. Paket de repoda durur; yayındaki işlev onu belli bir commit'ten yükler.
-4. Giriş isteniyorsa aynı sayfada Google ve Apple açılır, **Authentication → URL Configuration → Site URL** oyunun adresi yapılır. Açılmayan girişin düğmesi oyunda görünmez.
+3. `npm run sunucu` işlevleri `supabase/functions` altına paketler, `npx supabase functions deploy finish` yayınlar. Paket de repoda durur; yayındaki işlev onu belli bir commit'ten yükler.
+4. Giriş isteniyorsa aynı sayfada Google açılır (Apple yalnızca uygulamadadır), **Authentication → URL Configuration → Site URL** oyunun adresi yapılır. Açılmayan girişin düğmesi oyunda görünmez.
 5. Projenin adresi ve herkese açık (publishable) anahtarı `.env` dosyasına yazılır. Gizli (secret) anahtar repoya hiç girmez.
 
 Bir vuruşun sonucunu değiştiren her düzenlemede `src/core/judge.ts` içindeki `ENGINE` artırılır ve işlev yeniden yayınlanır; unutulursa test uyarır.
@@ -214,7 +218,7 @@ src/
   input/       Dokunma, fare ve klavye
   ui/          Skor ve menüler
   fonts/       Yazı tipleri
-server/        Puanı doğrulayan sunucu işlevi
+server/        Sunucu işlevleri: puanı doğrulayan, Apple iznini geri alan
 supabase/      Veritabanı ve yerel sunucu ayarları
 tests/         Fizik, puanlama ve çevrimiçi testleri
 tools/         Modelleri, klipleri, dokuları ve spikerin sesini üreten betikler

@@ -1,8 +1,13 @@
 import { App } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
+import { registerPlugin } from '@capacitor/core';
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 import { Share } from '@capacitor/share';
+import type { AppleId } from '../net/online';
 import type { Platform } from './platform';
+
+/** ios/App/App/AppleGiris.swift */
+const AppleGiris = registerPlugin<{ ask(): Promise<AppleId> }>('AppleGiris');
 
 /** Yalnızca paylaşılan linkler için: oyunun bütün dosyaları pakettedir, site kapalıyken de çalışır */
 const HOME = 'https://oguzcanozdemir.github.io/9.15/';
@@ -22,6 +27,13 @@ export const platform: Platform = {
   caged: false,
   reopen: 'uygulamayı kapatıp yeniden aç',
   update: 'App Store\'dan güncelle',
+  // App Store 4.8: Google ile giriş ancak yanında Apple da varsa gösterilir
+  logins: (open) => (open.includes('apple') ? (['apple', 'google'] as const).filter((p) => open.includes(p)) : []),
+  apple: () =>
+    AppleGiris.ask().catch((e: { code?: string }) => {
+      if (e.code === 'vazgecti') return null;
+      throw e;
+    }),
   start() {
     void App.addListener('appUrlOpen', (e) => void arrive(e.url));
     // Yeni sekme yoktur, paketteki sayfa oyunun yerinde açılır

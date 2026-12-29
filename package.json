@@ -16,7 +16,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "sunucu": "rolldown server/finish.ts --platform neutral --format esm --file supabase/functions/finish/index.js",
+    "sunucu": "for f in finish apple; do rolldown server/$f.ts --platform neutral --format esm --file supabase/functions/$f/index.js || exit 1; done",
     "ios": "tsc --noEmit && vite build --mode app && cap sync ios"
   },
   "dependencies": {

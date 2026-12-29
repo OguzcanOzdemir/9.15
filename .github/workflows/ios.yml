@@ -1,4 +1,4 @@
-# Uygulamayı derler, iPhone benzetiminde açar ve ekran görüntüsünü saklar. App Store'a göndermez.
+# Uygulamayı derler, iPhone ve iPad benzetiminde açar, ekran görüntülerini saklar. Apple incelemeyi iPad'de de yapar. App Store'a göndermez.
 name: iOS
 
 on:
@@ -29,21 +29,27 @@ jobs:
         run: xcodebuild build -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
       - name: Aç
         run: |
-          id=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][-1].udid')
-          xcrun simctl bootstatus "$id" -b
-          xcrun simctl install "$id" build/Build/Products/Debug-iphonesimulator/App.app
-          xcrun simctl launch --stdout="$PWD/kayit.txt" --stderr="$PWD/kayit.txt" "$id" io.github.oguzcanozdemir.dokuzonbes
-          for s in 15 60; do
-            sleep $s
-            xcrun simctl io "$id" screenshot "ekran-$s.png"
-          done
-          cat kayit.txt
-          # Süreç hâlâ açık olmalı
-          xcrun simctl spawn "$id" launchctl list | grep dokuzonbes
+          app=io.github.oguzcanozdemir.dokuzonbes
+          ac() {
+            id=$(xcrun simctl list devices available -j | jq -r --arg ad "$1" '[.devices[][] | select(.name | startswith($ad))][-1].udid')
+            xcrun simctl bootstatus "$id" -b
+            xcrun simctl install "$id" build/Build/Products/Debug-iphonesimulator/App.app
+            xcrun simctl launch --stdout="$PWD/kayit-$1.txt" --stderr="$PWD/kayit-$1.txt" "$id" $app
+            for s in 15 60; do
+              sleep $s
+              xcrun simctl io "$id" screenshot "ekran-$1-$s.png"
+            done
+            cat "kayit-$1.txt"
+            # Süreç hâlâ açık olmalı
+            xcrun simctl spawn "$id" launchctl list | grep dokuzonbes
+            xcrun simctl shutdown "$id"
+          }
+          ac iPhone
+          ac iPad
       - uses: actions/upload-artifact@v5
         if: always()
         with:
           name: ekran
           path: |
             ekran-*.png
-            kayit.txt
+            kayit-*.txt

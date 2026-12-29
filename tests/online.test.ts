@@ -395,6 +395,29 @@ describe.skipIf(!url)('sunucu', () => {
     for (const p of [a, b, c]) await p.deleteAccount();
   }, 40000);
 
+  it('şikâyet ve engel: engellenen görünmez, eşleşmez; üç üyenin bildirdiği ad kalkar', async () => {
+    const [a, b, c, d] = await Promise.all([member(), member(), member(), member()]);
+    const mark = Math.floor(Math.random() * 99999);
+    await a.setName(`A ${mark}`);
+    await b.setName(`B ${mark}`);
+    const seen = async (o: Online) => (await o.find(String(mark))).map((p) => p.name);
+    const [x] = await a.find(`B ${mark}`);
+    await a.block(x!.tag);
+    expect(await seen(a)).toEqual([]);
+    expect(await seen(b)).toEqual([]);
+    expect(await a.blocks()).toEqual([{ tag: x!.tag, name: `B ${mark}` }]);
+    expect(await why(a.ask(x!.tag))).toBe('oyuncu_yok');
+    await a.unblock(x!.tag);
+    expect(await seen(a)).toEqual([`B ${mark}`]);
+    for (const o of [a, c]) await o.report(x!.tag, 'ad');
+    // Misafirin ve aynı üyenin yeniden bildirmesi sayılmaz
+    for (const o of [player(), a]) await o.report(x!.tag, 'ad');
+    expect(await b.myName()).toBe(`B ${mark}`);
+    await d.report(x!.tag, 'ad');
+    expect(await b.myName()).toBeNull();
+    expect(await why(b.setName(`b ${mark}`))).toBe('ad_uygunsuz');
+  });
+
   it('misafir düelloya giremez, arkadaş ekleyemez, ad veremez', async () => {
     const [a, g] = [await member(), player()];
     const id = Math.floor(Math.random() * 99999);

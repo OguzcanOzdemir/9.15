@@ -295,6 +295,8 @@ kbd { font: 700 13px var(--text); background: #ffffff1f; border-radius: 5px; pad
 .table i { font-style: normal; color: var(--dim); }
 .table span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .table b { font: 850 24px/1 var(--tall); }
+.table .who { min-width: 0; padding: 0; background: none; color: inherit; font: inherit; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.table .who::after { content: ' ⋯'; color: var(--dim); }
 .table .me { background: var(--volt); color: #10160a; }
 .table .me i { color: inherit; }
 .table .far { margin-top: 12px; }
@@ -322,6 +324,8 @@ dialog h3 { font: 850 25px/1.1 var(--tall); margin: 20px 0 8px; }
 dialog > .link, .fine { font-size: 15px; }
 dialog > .fine { color: var(--dim); margin-top: 16px; }
 dialog > .fine a { color: inherit; }
+.legal { display: flex; flex-wrap: wrap; gap: 0 18px; margin: 16px 10px 0; }
+.legal a { padding: 8px 0; }
 #duelText:empty { display: none; }
 #duelTable:not(:empty) { margin-top: 14px; }
 #duelBox { text-align: left; }
@@ -361,8 +365,16 @@ dialog > .signed { margin: -8px 0 16px; color: var(--volt); font-weight: 650; }
 #friendList .yes { background: var(--volt); color: #10160a; }
 #friendList .no { background: #ff4d3d; color: #fff; }
 #friendList .sent small { color: var(--volt); }
+/* Üç düğme dar ekranda ada yer bırakmaz */
+@media (max-width: 480px) { #friendList .asks { flex-wrap: wrap; padding: 10px 0; } #friendList .asks span { flex-basis: calc(100% - 24px); } #friendList .asks .yes { margin-left: 22px; } }
 #friendList .dots { min-width: 44px; padding: 0; background: none; font-size: 22px; }
 dialog .people .note { margin: 14px 0; color: #c4cee0; }
+#playerBox .no { background: #ff4d3d; color: #fff; }
+#playerName { overflow-wrap: anywhere; }
+#playerNote:empty, h3:has(+ #playerWhy:empty) { display: none; }
+#playerBox .go { margin-top: 18px; }
+#blockedList li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; }
+#blockedList .mode { flex: none; width: auto; min-height: 44px; padding: 0 14px; }
 #findForm { margin: 10px 0 0; }
 #findForm #findField { min-height: 50px; font-size: 18px; font-weight: 600; }
 #findForm input::-webkit-search-cancel-button { filter: invert(1); }

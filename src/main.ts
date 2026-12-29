@@ -48,7 +48,7 @@ async function boot(): Promise<void> {
     stage = new Stage($<HTMLCanvasElement>('stage'), guessQuality());
   } catch (e) {
     console.error(e);
-    return fail('Bu tarayıcı WebGL 2 desteklemiyor. Güncel bir tarayıcıyla dene.');
+    return fail('Bu cihaz oyunun grafiklerini açamadı. Yazılımını güncelleyip yeniden dene.');
   }
   const assets = new Assets();
   try {
@@ -177,7 +177,7 @@ async function boot(): Promise<void> {
   const send = async (text: string, url: string) => {
     const how = await platform.share(text, url);
     if (how === 'kopyalandi') hud.toast('Panoya kopyalandı', 'İstediğin yere yapıştır');
-    else if (how === 'olmadi') hud.toast('Kopyalanamadı', 'Tarayıcı panoya izin vermedi');
+    else if (how === 'olmadi') hud.toast('Kopyalanamadı', 'Panoya izin verilmedi');
   };
   const online = new Online(import.meta.env.VITE_SUPABASE_URL ?? '', import.meta.env.VITE_SUPABASE_KEY ?? '');
   /** Hesaptan gelen kıyafet oyunun ortasında değil, menüye dönünce giyilir. */

@@ -10,6 +10,8 @@ export interface Row {
   total: number;
   goals: number;
   me: boolean;
+  /** Oyuncunun kimliği; adını yazmamış misafirde boştur */
+  tag?: string | null;
   /** Düelloyu yarıda bıraktı, puanı yetse de yenildi */
   out?: boolean;
 }
@@ -30,6 +32,7 @@ export interface Duelist {
   won: number;
   lost: number;
   me: boolean;
+  tag?: string | null;
 }
 export interface Duel {
   code: string;
@@ -103,6 +106,16 @@ export interface Live {
   rival: Rival | null;
 }
 export type Provider = 'google' | 'apple';
+/** Apple'ın giriş penceresinden dönen kimlik. code: iznin geri alınmasında kullanılan tek kullanımlık kod */
+export interface AppleId {
+  token: string;
+  nonce: string;
+  code: string;
+  /** Apple adı yalnızca ilk girişte verir */
+  name: string;
+}
+/** Şikâyetin nedeni */
+export type Why = 'ad' | 'hile' | 'davranis';
 /** giden: istek gönderildi, gelen: o istedi; null: aralarında bir şey yok */
 export type Bond = 'arkadas' | 'giden' | 'gelen' | null;
 export interface Person {
@@ -435,6 +448,22 @@ export class Online implements CloudServer {
     return this.call('decline_call', { p_code: code });
   }
 
+  // Şikâyet ve engel
+
+  report(tag: string, why: Why): Promise<void> {
+    return this.call('report_player', { p_tag: tag, p_why: why });
+  }
+  /** Engellenenle birbirini listede görmez, düelloda eşleşmez; arkadaşsa ayrılırlar. */
+  block(tag: string): Promise<void> {
+    return this.call('block_player', { p_tag: tag });
+  }
+  unblock(tag: string): Promise<void> {
+    return this.call('unblock_player', { p_tag: tag });
+  }
+  blocks(): Promise<Pick<Person, 'tag' | 'name'>[]> {
+    return this.call('my_blocks', {}, false);
+  }
+
   // Canlı düello
 
   /** Rakip arar; bulununca düellonun kodunu verir. fresh: yeni arama */
@@ -482,6 +511,10 @@ export class Online implements CloudServer {
   async account(): Promise<Provider | null> {
     return ((await this.holder())?.app_metadata.provider as Provider) ?? null;
   }
+  /** Hesaba Apple ile de giriliyor mu; aynı e-postayla iki yoldan girenin hesabı birdir */
+  async hasApple(): Promise<boolean> {
+    return !!((await this.holder())?.app_metadata.providers as string[] | undefined)?.includes('apple');
+  }
   async userId(): Promise<string | null> {
     return (await this.holder())?.id ?? null;
   }
@@ -497,10 +530,14 @@ export class Online implements CloudServer {
   myName(): Promise<string | null> {
     return this.call('my_name');
   }
-  /** Giriş sayfasının adresini verir. Misafirin puanları dönüşte yeni hesaba taşınsın diye anahtar saklanır. */
+  /** Misafirin puanları girişten sonra yeni hesaba taşınsın diye anahtar saklanır. */
+  private async pack(): Promise<void> {
+    if (await this.session()) this.keep.setItem(MOVE, await this.call<string>('make_transfer'));
+  }
+  /** Giriş sayfasının adresini verir. */
   async signIn(provider: Provider, back: string): Promise<string> {
     const { auth } = await this.client();
-    if (await this.session()) this.keep.setItem(MOVE, await this.call<string>('make_transfer'));
+    await this.pack();
     const { data, error } = await auth.signInWithOAuth({ provider, options: { redirectTo: back, skipBrowserRedirect: true, ...(provider === 'google' && { queryParams: { prompt: 'select_account' } }) } });
     if (error || !data.url) throw new OnlineError('baglanti');
     return data.url;
@@ -511,6 +548,19 @@ export class Online implements CloudServer {
     if (error) throw new OnlineError('giris_olmadi');
     // Taşıma o an olmazsa anahtar durur, sayfa bir daha açılınca denenir
     await this.move().catch(() => {});
+  }
+  /** Apple'ın kendi penceresinden alınan kimlikle girer. */
+  async enterApple({ token, nonce }: AppleId): Promise<void> {
+    const { auth } = await this.client();
+    await this.pack();
+    const { error } = await auth.signInWithIdToken({ provider: 'apple', token, nonce });
+    if (error) throw new OnlineError('giris_olmadi');
+    await this.move().catch(() => {});
+  }
+  /** Oyunun Apple hesabındaki iznini geri alır; hesap silinmeden önce çağrılır. */
+  async revokeApple(code: string): Promise<void> {
+    const { error } = await (await this.client()).functions.invoke('apple', { body: { code } });
+    if (error) throw new OnlineError('baglanti');
   }
   /** Bekleyen misafir puanlarını bu hesaba taşır. */
   async move(): Promise<void> {

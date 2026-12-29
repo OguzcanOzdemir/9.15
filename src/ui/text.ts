@@ -65,6 +65,7 @@ export function trouble(code: string): string {
     case 'uyelik_gerek': return 'Ad, düello ve arkadaşlık yalnızca üyelere açık.';
     case 'oyuncu_yok': return 'Bu oyuncuya artık ulaşılamıyor.';
     case 'cok_istek': return 'Bekleyen çok isteğin var. Önce yanıtlanmalarını bekle.';
+    case 'hesap_kapali': return 'Kurallara uymadığı için bu hesabın adı, düellosu ve arkadaşlığı kapatıldı.';
     case 'cagri_ret': return 'Arkadaşın şimdi oynayamıyor.';
     case 'cok_hizli': return 'Çok fazla deneme oldu. Biraz sonra yeniden dene.';
     case 'tarayici': return 'Google bu uygulamanın içinden girişe izin vermiyor. Sayfayı Chrome ya da Safari\'de açıp yeniden dene.';

@@ -15,6 +15,8 @@ export const platform: Platform = {
   },
   reopen: 'sayfayı yenile',
   update: 'Sayfayı yenile',
+  // Apple ile giriş uygulamadadır; tarayıcıda da istenirse Apple'dan ayrıca Services ID alınması gerekir
+  logins: (open) => open.filter((p) => p === 'google'),
   start() {},
   buzz(pattern) {
     navigator.vibrate?.(pattern);

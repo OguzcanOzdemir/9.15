@@ -1,6 +1,7 @@
 import type { Saved } from '../core/storage';
 import type { Bond, Hello, Online, Person, Players } from '../net/online';
 import { OnlineError } from '../net/online';
+import type { PlayerUi } from './player';
 import { int } from './text';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -54,8 +55,6 @@ export class FriendsUi {
   /** Bildirilmiş istek sayısı */
   private told = 0;
   private typing = 0;
-  /** Seçenekleri açılmış oyuncu */
-  private picked = '';
   /** Listelenmiş oyuncular ve "Daha fazla göster" ile gelmiş sayfa sayısı */
   private far: Person[] = [];
   private pages = 0;
@@ -64,7 +63,7 @@ export class FriendsUi {
   /** Çizilmiş listenin içeriği: değişmeyen liste yeniden çizilip parmağın altından çekilmez */
   private drawn = '';
 
-  constructor(private readonly online: Online, private readonly saved: Saved, private readonly on: FriendHooks) {
+  constructor(private readonly online: Online, private readonly saved: Saved, private readonly sheet: PlayerUi, private readonly on: FriendHooks) {
     $('friends').addEventListener('click', () => this.open('arkadas'));
     $('live').addEventListener('click', () => this.open('oyuncu'));
     $('friendMore').addEventListener('click', () => void this.more());
@@ -105,7 +104,6 @@ export class FriendsUi {
 
   private show(tab: Tab): void {
     this.tab = tab;
-    this.picked = '';
     for (const b of $('friendTabs').querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-pressed', String(b.dataset.tab === tab));
     this.pages = 0;
     $('findForm').hidden = tab !== 'oyuncu';
@@ -123,7 +121,7 @@ export class FriendsUi {
     $('friendNews').textContent = h.requests ? String(h.requests) : '';
     if (this.on.member() && h.requests > this.told && !this.box.open) this.on.toast('Arkadaşlık isteği', 'Arkadaşlar\'dan yanıtlayabilirsin');
     this.told = h.requests;
-    if (!this.box.open || this.picked) return;
+    if (!this.box.open || this.sheet.box.open) return;
     // Uzun listede gezinen oyuncunun altından liste çekilmesin: yalnızca durumu değişen satırlar yenilenir
     if (this.pages || this.query) void this.renew();
     else void this.fill();
@@ -243,6 +241,7 @@ export class FriendsUi {
     const born = performance.now();
     li.classList.toggle('on', p.on);
     li.classList.toggle('sent', p.bond === 'giden');
+    li.classList.toggle('asks', p.bond === 'gelen');
     const who = document.createElement('span');
     const name = document.createElement('b');
     name.textContent = p.name;
@@ -262,26 +261,29 @@ export class FriendsUi {
       li.append(b);
     };
     const act = (f: () => Promise<Bond | void>) => () => void this.act(p, f);
-    const pick = (tag: string) => () => {
-      this.picked = tag;
-      this.swap(p);
-    };
-    if (p.me || !this.on.member()) return li;
+    // Şikâyet ve engel misafire de açıktır
+    const more = () => add('⋯', 'dots', () => this.options(p), `${p.name} için seçenekler`);
+    if (p.me) return li;
+    if (!this.on.member()) {
+      more();
+      return li;
+    }
     if (p.bond === 'gelen') {
       add('Kabul', 'yes', act(() => this.online.answer(p.tag, true)));
       add('Reddet', '', act(() => this.online.answer(p.tag, false)));
-    } else if (p.bond && this.picked === p.tag) {
-      // Geri dönüşü olan iş iki dokunuş ister
-      add(p.bond === 'giden' ? 'Geri çek' : 'Çıkar', 'no', act(() => this.online.unfriend(p.tag)), p.bond === 'giden' ? `${p.name} için gönderdiğin isteği geri çek` : `${p.name} arkadaşlıktan çıksın`);
-      add('Vazgeç', '', pick(''));
-    } else if (p.bond) {
-      if (p.bond === 'arkadas' && p.on && !p.guest) add('Düello', 'yes', () => {
-        this.box.close();
-        this.on.call(p);
-      });
-      add('⋯', 'dots', pick(p.tag), `${p.name} için seçenekler`);
-    } else if (!p.guest) add('Ekle', '', () => this.ask(p.tag, () => this.swap({ ...p, bond: this.bonds.of(p.tag, null, 0) }), li), `${p.name} için arkadaşlık isteği gönder`);
+    } else if (p.bond === 'arkadas' && p.on && !p.guest) add('Düello', 'yes', () => {
+      this.box.close();
+      this.on.call(p);
+    });
+    else if (!p.bond && !p.guest) add('Ekle', '', () => this.ask(p.tag, () => this.swap({ ...p, bond: this.bonds.of(p.tag, null, 0) }), li), `${p.name} için arkadaşlık isteği gönder`);
+    more();
     return li;
+  }
+
+  /** Arkadaşlıktan çıkarma, şikâyet ve engel ayrı pencerededir */
+  private options(p: Person): void {
+    const drop = p.bond === 'arkadas' ? 'Arkadaşlıktan çıkar' : p.bond === 'giden' ? 'İsteği geri çek' : '';
+    this.sheet.open(p, () => void this.fill(), drop ? [drop, () => this.act(p, () => this.online.unfriend(p.tag))] : null);
   }
 
   /** İş sürerken satırın düğmelerine yeniden basılamaz */
@@ -296,7 +298,6 @@ export class FriendsUi {
     try {
       const bond = (await f()) ?? null;
       this.bonds.set(p.tag, bond);
-      this.picked = '';
       if (this.tab === 'arkadas') await this.fill();
       else this.swap({ ...p, bond });
     } catch (e) {
