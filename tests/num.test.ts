@@ -1,5 +1,4 @@
 // Tarayıcı projesinde node türleri yok; dosyayı yalnızca bu test okur
-// @ts-expect-error
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { atan2, cos, exp, hypot, log, sin } from '../src/physics/num';

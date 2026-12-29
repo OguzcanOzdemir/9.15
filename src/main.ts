@@ -1,4 +1,5 @@
 import './style.css';
+import { platform } from '#platform';
 import { ACTS, danceOf } from './actors/party';
 import { Sound } from './core/audio';
 import { Game, type Mode } from './core/game';
@@ -33,12 +34,8 @@ function fail(text: string): void {
   $('loadText').textContent = text;
 }
 
-/** Destekleyen telefonlarda kısa titreşim */
-function buzz(pattern: number | number[]): void {
-  navigator.vibrate?.(pattern);
-}
-
 async function boot(): Promise<void> {
+  platform.start();
   const saved = load();
   const sound = new Sound(saved.muted);
   const hud = new Hud();
@@ -61,7 +58,7 @@ async function boot(): Promise<void> {
     ]);
   } catch (e) {
     console.error(e);
-    return fail('Dosyalar yüklenemedi. Bağlantını kontrol edip sayfayı yenile.');
+    return fail(`Dosyalar yüklenemedi. Bağlantını kontrol edip ${platform.reopen}.`);
   }
   const world = new World(stage, assets, calm, loadAlbum(WORN.slice(0, 6)));
   world.beat = (b) => sound.drum(b);
@@ -106,7 +103,7 @@ async function boot(): Promise<void> {
       world.scoreboard(int(game.total), shotsIn(game.mode) < Infinity ? `PUAN · ${s.index + 1}/${shotsIn(game.mode)}` : `${s.index + 1}. FRİKİK`);
       // Süreli oyunda düdük her atışta çalmaz, tempoyu bölmesin; düelloda sıranın geldiğini söyler
       if (game.mine && (game.mode !== 'sure' || !s.index)) sound.whistle();
-      if (game.mode === 'duello' && game.mine) buzz(40);
+      if (game.mode === 'duello' && game.mine) platform.buzz(40);
       // Fiskeyi öğrenene, ikinci atışında bir kez söylenir
       if (saved.drawn && !saved.turned && game.mine && s.index === 1 && game.mode !== 'sure') {
         saved.turned = true;
@@ -126,7 +123,7 @@ async function boot(): Promise<void> {
       sound.hit(e.type, replay ? e.speed * 0.55 : e.speed);
       world.impact(e, replay, game.fire);
       if (e.type === 'kick' && !replay) hud.radar(kmh(game.flight!), game.flight!.strike.power);
-      if (!replay && game.mine) buzz(e.type === 'kick' ? Math.round(12 + 30 * game.flight!.strike.power) : e.type === 'post' ? 45 : e.type === 'goal' ? [30, 50, 70] : 0);
+      if (!replay && game.mine) platform.buzz(e.type === 'kick' ? Math.round(12 + 30 * game.flight!.strike.power) : e.type === 'post' ? 45 : e.type === 'goal' ? [30, 50, 70] : 0);
     },
     result: (r) => {
       const f = r.flight;
@@ -177,13 +174,10 @@ async function boot(): Promise<void> {
     // Odak alttaki düğmeye gider ve kısa ekranda pencereyi aşağı kaydırır
     d.scrollTop = 0;
   };
-  const send = (text: string, url: string) => {
-    if (navigator.share) void navigator.share({ text, url }).catch(() => {});
-    else
-      void navigator.clipboard.writeText(`${text}\n${url}`).then(
-        () => hud.toast('Panoya kopyalandı', 'İstediğin yere yapıştır'),
-        () => hud.toast('Kopyalanamadı', 'Tarayıcı panoya izin vermedi'),
-      );
+  const send = async (text: string, url: string) => {
+    const how = await platform.share(text, url);
+    if (how === 'kopyalandi') hud.toast('Panoya kopyalandı', 'İstediğin yere yapıştır');
+    else if (how === 'olmadi') hud.toast('Kopyalanamadı', 'Tarayıcı panoya izin vermedi');
   };
   const online = new Online(import.meta.env.VITE_SUPABASE_URL ?? '', import.meta.env.VITE_SUPABASE_KEY ?? '');
   /** Hesaptan gelen kıyafet oyunun ortasında değil, menüye dönünce giyilir. */
@@ -256,7 +250,7 @@ async function boot(): Promise<void> {
   const blocked = () => boxes.some((b) => b.open);
   const controls = bindControls(game, world, { gesture: () => sound.unlock(), blocked, early: () => {
     hud.early();
-    buzz([30, 40, 30]);
+    platform.buzz([30, 40, 30]);
   } });
 
   /** Biten görevlerin yerine yenileri gelir. */
@@ -320,7 +314,7 @@ async function boot(): Promise<void> {
     const name = { duello: 'Düello', sonsuz: 'Sonsuz', sure: 'Süreye karşı', gunluk: `Günün maçı ${new Date().toLocaleDateString('tr-TR')}` }[game.mode];
     const marks = game.results.slice(-20).map((r) => (r.flight.outcome !== 'goal' ? '❌' : r.topCorner ? '🎯' : '⚽')).join('');
     const text = `9.15 · ${name}\n${int(game.total)} puan, ${game.goals} gol\n${marks}`;
-    send(text, location.origin + location.pathname);
+    void send(text, platform.home);
   });
   /** Düello iki kişiliktir, beklemeye alınamaz: pencere açıkken de sürer. */
   const live = () => game.mode === 'duello' && game.phase !== 'menu' && game.phase !== 'over';
@@ -408,7 +402,7 @@ async function boot(): Promise<void> {
     if (again) {
       halted = true;
       $('load').classList.remove('done');
-      return fail('Telefonun görüntüsü durdu. Öteki uygulamaları kapatıp sayfayı yenile.');
+      return fail(`Telefonun görüntüsü durdu. Öteki uygulamaları kapat, sonra ${platform.reopen}.`);
     }
     if (!document.hidden) return location.reload();
     document.addEventListener('visibilitychange', () => location.reload(), { once: true });

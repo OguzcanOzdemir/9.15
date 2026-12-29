@@ -1,5 +1,4 @@
 // Tarayıcı projesinde node türleri yok; dosyayı yalnızca bu test okur
-// @ts-expect-error
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Game, ShotResult } from '../src/core/game';

@@ -497,12 +497,13 @@ export class Online implements CloudServer {
   myName(): Promise<string | null> {
     return this.call('my_name');
   }
-  /** Giriş sayfasına gider. Misafirin puanları dönüşte yeni hesaba taşınsın diye anahtar saklanır. */
-  async signIn(provider: Provider, back: string): Promise<void> {
+  /** Giriş sayfasının adresini verir. Misafirin puanları dönüşte yeni hesaba taşınsın diye anahtar saklanır. */
+  async signIn(provider: Provider, back: string): Promise<string> {
     const { auth } = await this.client();
     if (await this.session()) this.keep.setItem(MOVE, await this.call<string>('make_transfer'));
-    const { error } = await auth.signInWithOAuth({ provider, options: { redirectTo: back, ...(provider === 'google' && { queryParams: { prompt: 'select_account' } }) } });
-    if (error) throw new OnlineError('baglanti');
+    const { data, error } = await auth.signInWithOAuth({ provider, options: { redirectTo: back, skipBrowserRedirect: true, ...(provider === 'google' && { queryParams: { prompt: 'select_account' } }) } });
+    if (error || !data.url) throw new OnlineError('baglanti');
+    return data.url;
   }
   /** Giriş sayfasından dönüşü tamamlar; code adresteki tek kullanımlık koddur. */
   async signedIn(code: string): Promise<void> {

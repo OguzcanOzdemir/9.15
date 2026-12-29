@@ -1,3 +1,4 @@
+import { platform } from '#platform';
 import type { Game, Mode } from '../core/game';
 import { kickOf, MAX_SHOTS, packShot, type Shot } from '../core/judge';
 import { due } from '../core/nudge';
@@ -55,8 +56,6 @@ const GUARD = 700;
 const TEASE = 0.25;
 /** Giriş sayfasından dönünce sürdürülecek iş: 'duello', 'tablo', 'arkadas' ya da 'd:KOD' */
 const BACK = '9.15/donus';
-/** Google, Instagram gibi uygulamaların içindeki tarayıcıda giriş sayfasını açmaz */
-const CAGED = /Instagram|FBAN|FBAV|FB_IAB|TikTok|musical_ly|Snapchat|; wv\)/;
 
 /** Adını yazmamış oyuncu; numarası puanla karışmasın diye tek rakip varken adı yazılmaz */
 const guest = (name: string) => /^Misafir \d{4,5}$/.test(name);
@@ -486,13 +485,14 @@ export class OnlineUi {
   private async signIn(b: HTMLButtonElement): Promise<void> {
     this.waiting(b);
     try {
-      if (CAGED.test(navigator.userAgent)) throw new OnlineError('tarayici');
+      if (platform.caged) throw new OnlineError('tarayici');
       try {
         sessionStorage.setItem(BACK, this.back);
       } catch {
         /* kayıt kapalıysa dönüşte ana ekran açılır */
       }
-      await this.online.signIn(b.dataset.provider as Provider, location.origin + location.pathname);
+      await platform.visit(await this.online.signIn(b.dataset.provider as Provider, platform.back));
+      this.waiting(null);
     } catch (e) {
       this.waiting(null);
       for (const x of document.querySelectorAll('[data-login-bad]')) x.textContent = reason(e);
@@ -768,7 +768,7 @@ export class OnlineUi {
   }
 
   private link(code: string): string {
-    return `${location.origin}${location.pathname}?d=${code}`;
+    return `${platform.home}?d=${code}`;
   }
 
   /** Odada rakibi bekler, gelince sayıp başlatır. limit saniyede kimse gelmezse false döner. */

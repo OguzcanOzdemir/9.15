@@ -22,6 +22,27 @@ npm run preview    # derlenmiş sürümü yerelde açar
 
 Aynı ağdaki telefondan denemek için `npm run dev -- --host` ile açılan adresi kullan.
 
+### iOS uygulaması
+
+Aynı oyun [Capacitor](https://capacitorjs.com) ile iPhone uygulaması olarak da paketlenir. Oyunun bütün dosyaları uygulamanın içindedir; site kapalıyken ya da bağlantı yokken de açılır. Tarayıcı sürümü bundan etkilenmez: telefona özgü işler (titreşim, paylaşma, giriş penceresi) `src/platform` içindedir, tarayıcı paketine `web.ts`, uygulamaya `ios.ts` girer.
+
+Mac, Xcode 26 ve Node.js 24 gerekir.
+
+```bash
+npm install
+npm run ios        # oyunu dist-app/ klasörüne derler, ios/ projesine kopyalar
+npx cap open ios   # Xcode'da açar
+```
+
+Oyunun kodu her değiştiğinde `npm run ios` yeniden çalıştırılır. Mağazadaki sürüm geriden gelebileceği için sunucu değişiklikleri yayındaki uygulamayı bozmamalıdır.
+
+App Store'dan önce yapılacaklar:
+
+- [ ] Apple Geliştirici hesabı; Xcode'da Signing & Capabilities altında takım seçimi
+- [ ] Supabase, Authentication, URL Configuration, Redirect URLs listesine `dokuzonbes://**`
+- [ ] Apple ile giriş: Google ile giriş sunan uygulamada App Store bunu da ister. Supabase'de Apple açılınca düğmesi kendiliğinden görünür
+- [ ] Gizlilik sayfasında (`public/gizlilik.html`) uygulamanın da anılması
+
 ## Oynanış
 
 1. **Fiskeyi at:** Topa bas, kaleye doğru savur ve bırak. Top parmağının kalktığı yere gider.
@@ -147,7 +168,7 @@ Derlenen oyunun tamamı yaklaşık 7,6 MB'dir, yani ilk yükleme iki hedefin de 
 - [x] **5. Görsellik:** Modeller, animasyonlar, ışık, çim, file, ses
 - [x] **6. Oynanış:** Fiskeyle vuruş, sonsuz mod, süreye karşı, günlük maç, görevler, gece maçı
 - [ ] **7. Yayın:** Mobil performans, gerçek cihaz testleri, web yayını
-- [ ] **Sonra:** Mağaza paketleri (Capacitor)
+- [ ] **8. App Store:** iPhone uygulaması hazır, yayımlanmadı
 - [x] **8. Çevrimiçi:** Misafir hesabı, haftalık ve tüm zamanlar lider tablosu, düello tablosu (oynadı, kazandı, kaybetti), canlı düello, arkadaşlar, oyuncu listesi, Google ve Apple ile giriş
 
 ### Çevrimiçi bölüm

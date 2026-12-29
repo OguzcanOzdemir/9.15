@@ -1,3 +1,4 @@
+import { platform } from '#platform';
 import { nearMiss, type BonusId } from '../core/scoring';
 import type { Setup } from '../physics/setup';
 import type { Outcome } from '../physics/simulate';
@@ -68,7 +69,7 @@ export function trouble(code: string): string {
     case 'cok_hizli': return 'Çok fazla deneme oldu. Biraz sonra yeniden dene.';
     case 'tarayici': return 'Google bu uygulamanın içinden girişe izin vermiyor. Sayfayı Chrome ya da Safari\'de açıp yeniden dene.';
     case 'giris_olmadi': return 'Giriş tamamlanmadı. İstersen yeniden dene, misafir olarak da oynayabilirsin.';
-    case 'surum': return 'Oyunun yeni sürümü çıktı. Sayfayı yenile.';
+    case 'surum': return `Oyunun yeni sürümü çıktı. ${platform.update}.`;
     default: return 'Sunucuya ulaşılamadı. Bağlantını kontrol edip yeniden dene.';
   }
 }

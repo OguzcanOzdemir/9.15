@@ -1,0 +1,7 @@
+{
+  "appId": "io.github.oguzcanozdemir.dokuzonbes",
+  "appName": "9.15",
+  "webDir": "dist-app",
+  "backgroundColor": "#0a1020",
+  "ios": { "contentInset": "never", "scrollEnabled": false, "allowsLinkPreview": false }
+}
