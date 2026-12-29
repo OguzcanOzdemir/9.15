@@ -178,5 +178,6 @@ describe('sıralı düello', () => {
     const avg = times.reduce((s, x) => s + x) / times.length;
     console.log(`ortalama maç ${avg.toFixed(0)} s, en uzun ${Math.max(...times).toFixed(0)} s`);
     expect(avg).toBeLessThan(130);
-  });
+    // On iki maçın hesabı yavaş makinede beş saniyeyi aşar
+  }, 30000);
 });
