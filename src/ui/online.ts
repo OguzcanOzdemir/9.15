@@ -2,7 +2,7 @@ import type { Game, Mode } from '../core/game';
 import { kickOf, MAX_SHOTS, packShot, type Shot } from '../core/judge';
 import { due } from '../core/nudge';
 import { levelOf } from '../core/progress';
-import { firstKicks } from '../core/rules';
+import { DUEL_SHOTS, firstKicks } from '../core/rules';
 import { freshProgress, NO_LINK, save, type Saved } from '../core/storage';
 import { OnlineError, type Board, type Duel, type DuelEntry, type Duelist, type Finish, type Hello, type Live, type Online, type Period, type Person, type Provider, type Rival, type Room, type Row } from '../net/online';
 import { FriendsUi } from './friends';
@@ -40,7 +40,7 @@ const awake = () => new Promise<void>((r) => {
   };
   document.addEventListener('visibilitychange', f);
 });
-const RULES = 'Aynı 5 frikiği sırayla atarsınız, biri vururken öteki izler. Çok puan alan kazanır.';
+const RULES = `Aynı ${DUEL_SHOTS} frikiği sırayla atarsınız, biri vururken öteki izler. Çok puan alan kazanır.`;
 /** Çevrim içi sayısı, istekler ve düello çağrısı bu aralıkla sorulur, ms */
 const PING = 10000;
 const LOGIN: Record<Provider, string> = { google: 'Google', apple: 'Apple' };
@@ -758,7 +758,7 @@ export class OnlineUi {
     try {
       const t = await this.online.createDuel();
       if (turn !== this.turn) return;
-      const link = () => this.on.share('9.15\'te sana düello teklif ediyorum! Aynı 5 frikiği sırayla atacağız, çok puan alan kazanır. Bekliyorum!', this.link(t.code));
+      const link = () => this.on.share(`9.15'te sana düello teklif ediyorum! Aynı ${DUEL_SHOTS} frikiği sırayla atacağız, çok puan alan kazanır. Bekliyorum!`, this.link(t.code));
       turn = this.scene('Arkadaşını çağır', 'Linki gönder, sonra bu ekrana dön. Arkadaşın gelince maç başlar.', [['Linki gönder', '', link]], 'Vazgeç');
       $('duelSeek').hidden = false;
       await this.wait(t.code, turn, Infinity);
