@@ -5,6 +5,7 @@ import { due } from '../core/nudge';
 import { levelOf } from '../core/progress';
 import { DUEL_SHOTS, firstKicks } from '../core/rules';
 import { freshProgress, NO_LINK, save, type Saved } from '../core/storage';
+import { delay } from '../net/backoff';
 import { OnlineError, type Board, type Duel, type DuelEntry, type Duelist, type Finish, type Hello, type Live, type Online, type Period, type Person, type Provider, type Rival, type Room, type Row } from '../net/online';
 import { FriendsUi } from './friends';
 import type { Hud } from './hud';
@@ -44,7 +45,7 @@ const awake = () => new Promise<void>((r) => {
 });
 const RULES = `Aynı ${DUEL_SHOTS} frikiği sırayla atarsınız, biri vururken öteki izler. Çok puan alan kazanır.`;
 /** Çevrim içi sayısı, istekler ve düello çağrısı bu aralıkla sorulur, ms */
-const PING = 10000;
+const PING = 30000;
 const LOGIN: Record<Provider, string> = { google: 'Google', apple: 'Apple' };
 /** Misafir ad yazmak isteyince */
 const ONLY = 'Sadece üyeler ad verebilir.';
@@ -207,7 +208,7 @@ export class OnlineUi {
 
   /** Sayfa görünürken çevrim içi sayısını yazar, istekleri ve çağrıyı bildirir. */
   private async crowd(): Promise<void> {
-    for (;;) {
+    for (let fails = 0; ; ) {
       try {
         const { name } = this.saved;
         const h = await this.online.hello(this.game.phase !== 'menu' && this.game.phase !== 'over');
@@ -219,10 +220,15 @@ export class OnlineUi {
         this.friends.hello(h);
         if (h.invite) this.ring(h.invite);
         void this.settle();
+        // Sayfa sunucu yanıt vermezken açıldıysa giriş düğmeleri şimdi gelir
+        if (fails && !this.member && !this.canLogin) void this.who();
+        fails = 0;
       } catch {
         $('live').hidden = true;
+        fails++;
       }
-      await sleep(PING);
+      // Yanıt gelmedikçe seyrekleşir, kalabalık zorlanan sunucuya yüklenmez
+      await sleep(delay(fails, PING, 4 * PING));
       if (document.hidden) await new Promise((r) => document.addEventListener('visibilitychange', r, { once: true }));
     }
   }
