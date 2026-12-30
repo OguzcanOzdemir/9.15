@@ -3,14 +3,12 @@ import { Browser } from '@capacitor/browser';
 import { registerPlugin } from '@capacitor/core';
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 import { Share } from '@capacitor/share';
+import { HOME } from '../net/move';
 import type { AppleId } from '../net/online';
 import type { Platform } from './platform';
 
 /** ios/App/App/AppleGiris.swift */
 const AppleGiris = registerPlugin<{ ask(): Promise<AppleId> }>('AppleGiris');
-
-/** Yalnızca paylaşılan linkler için: oyunun bütün dosyaları pakettedir, site kapalıyken de çalışır */
-const HOME = 'https://oguzcanozdemir.github.io/9.15/';
 
 /** `dokuzonbes://…?code=` girişten, `?d=` düello linkinden gelir. Sayfa aynı soruyla yüklenir, gerisi tarayıcıdaki gibi yürür. */
 async function arrive(url: string): Promise<void> {
@@ -21,6 +19,7 @@ async function arrive(url: string): Promise<void> {
 }
 
 export const platform: Platform = {
+  // Yalnızca paylaşılan linkler için: oyunun bütün dosyaları pakettedir, site kapalıyken de çalışır
   home: HOME,
   // ios/App/App/Info.plist içindeki şema; Supabase'in izinli dönüş adreslerinde de durur
   back: 'dokuzonbes://giris',

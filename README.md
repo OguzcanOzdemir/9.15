@@ -4,7 +4,7 @@ Telefonda ve bilgisayarda, tarayıcıdan oynanan 3D frikik oyunu. Topu bir parma
 
 Adını, frikikte barajın topa olması gereken en az mesafeden alır: **9,15 metre**.
 
-**[Oyna](https://oguzcanozdemir.github.io/9.15/)**
+**[Oyna](https://915gol.com/)**
 
 > **Durum:** İlk sürüm oynanabilir durumda. Gerçek telefonlarda kare hızı denemesi henüz yapılmadı.
 
@@ -205,7 +205,7 @@ Yerel deneme (Docker gerekir): `npm run sunucu`, `npx supabase start`, sonra ç�
 
 `915gol.com` Cloudflare'dadır (`wrangler.jsonc`): depo Cloudflare'a bağlıdır, `main` dalına her gönderimde orası da kendi derler. Telefondaki kayıt adrese bağlı olduğu için eski adresten gelen oyuncunun kaydını `src/net/move.ts` taşır.
 
-Yayın adresi: <https://oguzcanozdemir.github.io/9.15/>
+Yayın adresi: <https://915gol.com/>
 
 ## Klasör yapısı
 

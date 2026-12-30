@@ -2,6 +2,7 @@
  * Oyunun eski adresinden yenisine taşınma. Telefondaki kayıt adrese bağlıdır, yeni adres onu göremez; bu yüzden
  * eski adres kaydı linkin # bölümünde yeni adrese verir. Bu bölüm sunuculara gitmez, okunur okunmaz da silinir.
  */
+export const HOME = 'https://915gol.com/';
 const OLD = 'oguzcanozdemir.github.io';
 
 const PREFIX = '9.15/';
@@ -10,6 +11,8 @@ const TAG = '#tasi=';
 const MOVED = '9.15/tasindi';
 /** Hesabı taşıyan anahtarlar; oyunun kendi adresinden gelmediği bilinmiyorsa alınmaz */
 const ACCOUNT = /^9\.15\/(oturum|tasima|bekleyen)/;
+/** Yeni adres bu kadar sürede yanıt vermezse oyun eskisinde açılır, ms */
+const TIMEOUT = 4000;
 
 type Store = Pick<Storage, 'length' | 'key' | 'getItem' | 'setItem'>;
 
@@ -49,8 +52,9 @@ export function unpack(store: Store, text: string, trusted: boolean): boolean {
   }
 }
 
-/** Oyun kaydını okumadan önce çağrılır; eski adresten gelen kaydı alır. */
-export function move(): void {
+/** Oyun kaydını okumadan önce çağrılır. Eski adreste yeni adrese geçer ve dönmez; yeni adres yanıt vermiyorsa oyun burada açılır. */
+export async function move(): Promise<void> {
+  if (location.hostname === OLD) return leave();
   if (!location.hash.startsWith(TAG)) return;
   const text = location.hash.slice(TAG.length);
   history.replaceState(null, '', location.pathname + location.search);
@@ -59,4 +63,24 @@ export function move(): void {
   } catch {
     /* depolama kapalıysa taşınacak yer de yoktur */
   }
+}
+
+async function leave(): Promise<void> {
+  // Yarım kalan giriş başladığı adreste biter, oyuncu sonraki açılışta taşınır
+  if (/[?&#](code|error)=/.test(location.href)) return;
+  let text: string;
+  try {
+    // Hesabın anahtarı bir kez geçtiyse burada artık kullanılmaz: iki adres birden kullanırsa sunucu oturumu kapatır
+    if (!localStorage.getItem(MOVED)) {
+      const r = await fetch(`${HOME}manifest.webmanifest`, { cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT) });
+      if (!r.ok) return;
+      localStorage.setItem(MOVED, '1');
+    }
+    text = TAG + pack(localStorage);
+  } catch {
+    // Bağlantı yok, yeni adres kapalı ya da depolama kapalı
+    return;
+  }
+  location.replace(HOME + location.search + text);
+  await new Promise(() => {});
 }

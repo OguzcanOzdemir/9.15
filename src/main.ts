@@ -36,7 +36,7 @@ function fail(text: string): void {
 }
 
 async function boot(): Promise<void> {
-  move();
+  await move();
   platform.start();
   const saved = load();
   const sound = new Sound(saved.muted);

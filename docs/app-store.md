@@ -38,8 +38,8 @@ Düello videosu App Review Information altındaki **Attachment** alanına ekleni
 - **Ad:** 9.15 Frikik (en çok 30 harf)
 - **Alt başlık:** Fiskeyi at, doksana as
 - **Kategori:** Games, Sports
-- **Destek adresi:** <https://oguzcanozdemir.github.io/9.15/destek.html>
-- **Gizlilik adresi:** <https://oguzcanozdemir.github.io/9.15/gizlilik.html>
+- **Destek adresi:** <https://915gol.com/destek.html>
+- **Gizlilik adresi:** <https://915gol.com/gizlilik.html>
 - **Ekran görüntüleri:** Oyunun içinden olmalı; yalnızca açılış ya da giriş ekranı reddedilir. Fiyat, başka marka ve başka telefon görünmemeli.
 - **Açıklama:** Tarayıcı sürümünden, Android'den ve gerçek kulüplerden söz edilmez.
 
