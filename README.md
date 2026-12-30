@@ -39,7 +39,7 @@ Oyunun kodu her değiştiğinde `npm run ios` yeniden çalıştırılır. Mağaz
 
 #### App Store'a gönderme
 
-GitHub'da Actions, **App Store**, Run workflow ile yapılır, Mac gerekmez (`.github/workflows/appstore.yml`). Yüklenen sürüm TestFlight'ta görünür; mağazaya oradan gönderilir. İlk göndermeden önce bir kez:
+GitHub'da Actions, **App Store**, Run workflow ile ya da `ios-1.0` gibi bir etiket gönderilerek yapılır, Mac gerekmez (`.github/workflows/appstore.yml`). Yüklenen sürüm TestFlight'ta görünür; mağazaya oradan gönderilir. İlk göndermeden önce bir kez:
 
 - [ ] Apple Geliştirici hesabı. Certificates, Identifiers & Profiles altında `com.gol915.frikik` kimliği, App Store Connect'te bu kimlikle yeni uygulama
 - [ ] App Store Connect, Users and Access, Integrations altında **Admin** yetkili bir API anahtarı
