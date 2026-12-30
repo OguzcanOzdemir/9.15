@@ -40,7 +40,7 @@ function buzz(pattern: number | number[]): void {
 }
 
 async function boot(): Promise<void> {
-  move();
+  await move();
   const saved = load();
   const sound = new Sound(saved.muted);
   const hud = new Hud();
