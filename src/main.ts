@@ -16,6 +16,7 @@ import { SHOW_END, SHOW_TAIL, STEPS } from './scene/show';
 import { Stage } from './scene/stage';
 import { World } from './scene/world';
 import { Cloud } from './net/cloud';
+import { move } from './net/move';
 import { Online } from './net/online';
 import { Hud } from './ui/hud';
 import { LockerUi } from './ui/locker';
@@ -39,6 +40,7 @@ function buzz(pattern: number | number[]): void {
 }
 
 async function boot(): Promise<void> {
+  move();
   const saved = load();
   const sound = new Sound(saved.muted);
   const hud = new Hud();
