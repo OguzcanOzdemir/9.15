@@ -472,11 +472,11 @@ export class Online implements CloudServer {
 
   // Giriş
 
-  /** Supabase panelinde açılmış giriş yolları; açılmayanın düğmesi görünmez */
+  /** Supabase panelinde açılmış giriş yolları; açılmayanın düğmesi görünmez. Apple ile giriş yalnızca iPhone uygulamasındadır. */
   async providers(): Promise<Provider[]> {
     const r = await fetch(`${this.url}/auth/v1/settings`, { headers: { apikey: this.key }, signal: AbortSignal.timeout(TIMEOUT) });
     const { external } = (await r.json()) as { external: Record<string, boolean> };
-    return (['google', 'apple'] as const).filter((p) => external[p]);
+    return external.google ? ['google'] : [];
   }
   /** Giriş yapmış oyuncu; misafirse ya da hesap yoksa null. Bağlantı kopukken de telefondaki oturumdan bilinir. */
   private async holder(): Promise<User | null> {
