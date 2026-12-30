@@ -49,6 +49,30 @@ GitHub'da Actions, **App Store**, Run workflow ile yapılır, Mac gerekmez (`.gi
 
 Mağaza sayfasının metinleri, inceleme notu ve sorulara verilecek yanıtlar: [docs/app-store.md](docs/app-store.md)
 
+### Android uygulaması
+
+iPhone'dakiyle aynı paket, `android/` projesinde. Telefona özgü ortak işler `src/platform/app.ts`, farklar (geri tuşu, giriş yolları) `android.ts` içindedir. Bilgisayarda denemek için Android Studio, Java 21 ve Node.js 24 gerekir.
+
+```bash
+npm install
+npm run android        # oyunu dist-app/ klasörüne derler, android/ projesine kopyalar
+npx cap open android   # Android Studio'da açar
+```
+
+Uygulama telefondaki Android System WebView ile çalışır; 111'den eskiyse oyun yerine güncelleme sayfası (`guncelle.html`) açılır. Her değişiklikte `.github/workflows/android.yml` uygulamayı telefon ve tablet benzetiminde açar, `tools/android_dene.mjs` geri tuşunu ve linkle dönüşü dener.
+
+#### Google Play'e gönderme
+
+Actions, **Google Play**, Run workflow imzalı paketi (`.aab`) hazırlar; paket Play Console'a elle yüklenir. İlk göndermeden önce bir kez:
+
+- [ ] Play Console hesabı ve orada `io.github.oguzcanozdemir.dokuzonbes` kimlikli uygulama
+- [ ] Yükleme anahtarı. Repoya konmaz, yedeği saklanır:
+  `keytool -genkeypair -storetype PKCS12 -keystore anahtar.p12 -alias yukleme -keyalg RSA -keysize 4096 -validity 10000`
+- [ ] Repoda Settings, Secrets and variables, Actions: `ANDROID_ANAHTAR` (`base64 -w0 anahtar.p12` çıktısı) ve `ANDROID_ANAHTAR_PAROLASI`
+- [ ] Supabase, Authentication, URL Configuration, Redirect URLs listesinde `dokuzonbes://**` (iPhone ile ortak)
+
+Kurallar, mağaza metinleri ve formların yanıtları: [docs/google-play.md](docs/google-play.md)
+
 ## Oynanış
 
 1. **Fiskeyi at:** Topa bas, kaleye doğru savur ve bırak. Top parmağının kalktığı yere gider.
