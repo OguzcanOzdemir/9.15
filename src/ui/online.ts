@@ -905,11 +905,13 @@ export class OnlineUi {
       let wait = 1000;
       try {
         const asked = performance.now();
-        const l = await this.online.live(t.game, this.kicks.length, this.outbox[0]);
+        const sent = this.outbox[0];
+        const l = await this.online.live(t.game, this.kicks.length, sent);
         if (!here()) return;
         lost = 0;
         this.kicks.push(...l.shots.map(kickOf));
-        this.outbox = this.outbox.filter((k) => k.n >= this.kicks.length);
+        // Biten maç vuruş almaz
+        this.outbox = l.over ? [] : this.outbox.filter((k) => k.n >= this.kicks.length);
         if (game.sync(this.kicks)) hud.toast('Maç sensiz ilerledi', 'Kaldığı yerden sürüyor');
         if (l.rival) this.rival = l.rival.name;
         const name = nick(this.rival ?? 'Rakip');
@@ -933,8 +935,8 @@ export class OnlineUi {
           $('again').firstElementChild!.textContent = 'Rövanşı kabul et';
           hud.toast('Rövanş isteği', `${name} bir daha oynamak istiyor`);
         }
-        // Sıra rakipteyken vuruşu bekletmeden gelsin
-        wait = this.outbox.length ? 0 : this.posted ? 2500 : l.over ? 400 : firstKicks(l.kick) === t.first ? 2000 : 700;
+        // Sıradaki vuruş hemen gider, sunucunun almadığı aralıkla denenir. Sıra rakipteyken vuruşu bekletmeden gelsin
+        wait = this.outbox.length && this.outbox[0] !== sent ? 0 : this.posted ? 2500 : l.over ? 400 : firstKicks(l.kick) === t.first ? 2000 : 700;
       } catch (e) {
         if (!here()) return;
         lost ||= performance.now();

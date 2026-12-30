@@ -121,6 +121,17 @@ describe('biten oyunun puanı', () => {
     expect(kept(map)).toEqual([]);
   });
 
+  it('sunucu kimliği o an soramadıysa puan silinmez, sonra gönderilir', async () => {
+    const { online, world, run } = await phone(3600);
+    online.begin('sonsuz', 7, '');
+    world.refuse = 'giris_gerek';
+    expect(await run(online.finish([[0, 6, 0, 0, 0.6, 1]]))).toBe('saklandi');
+    world.refuse = '';
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(await run(online.settle())).toMatchObject({ total: 900 });
+    expect(await run(online.settle())).toBeNull();
+  });
+
   it('sunucunun saymadığı oyun saklanmaz, bırakılan oyun yeniden denenmez', async () => {
     const { online, map, world, seen, run } = await phone(3000);
     world.refuse = 'cok_hizli';

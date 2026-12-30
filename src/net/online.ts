@@ -374,11 +374,13 @@ export class Online implements CloudServer {
   private judge(game: string, shots: Shot[]): Promise<Finish> {
     return this.stubborn(async () => {
       const c = await this.client();
-      await this.session();
+      const known = await this.session();
       const { data, error } = await c.functions.invoke<Finish>('finish', { body: { engine: ENGINE, game, shots } });
       if (!error) return data!;
       const why = error.context instanceof Response ? await error.context.json().catch(() => null) : null;
-      throw new OnlineError(why?.error && why.error !== 'sunucu' ? why.error : 'baglanti');
+      // Oturum telefonda dururken gelen 'giris_gerek', kimlik sunucusunun o an yanıt veremediğidir; puan silinmez
+      const passing = why?.error === 'sunucu' || (known && why?.error === 'giris_gerek');
+      throw new OnlineError(why?.error && !passing ? why.error : 'baglanti');
     });
   }
 
