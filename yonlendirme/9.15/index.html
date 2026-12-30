@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>915gol · 9.15 Frikik Oyunu</title>
+    <meta name="description" content="Oyunun yeni adresi 915gol.com" />
+    <link rel="canonical" href="https://915gol.com/" />
+    <meta name="theme-color" content="#060b18" />
+    <style>
+      body { margin: 0; min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 20px; padding: 24px; box-sizing: border-box; background: #060b18; color: #fff; font: 18px/1.5 sans-serif; text-align: center; }
+      p { margin: 0; }
+      a { padding: 14px 24px; border-radius: 14px; background: #d8ff3e; color: #0a1020; font-weight: bold; text-decoration: none; }
+    </style>
+  </head>
+  <body>
+    <p>Oyun yeni adresinde açılıyor</p>
+    <a href="https://915gol.com/">915gol.com'a git</a>
+    <script>
+      // Kayıt linkin # bölümünde yeni adrese verilir (oyunun src/net/move.ts dosyası okur). Bu bölüm sunuculara gitmez.
+      const HOME = 'https://915gol.com/';
+      const MOVED = '9.15/tasindi';
+
+      function link() {
+        const query = new URLSearchParams(location.search);
+        // Yarım kalmış girişten kalanlar yeni adreste işe yaramaz
+        for (const k of ['code', 'error', 'error_code', 'error_description']) query.delete(k);
+        const home = HOME + (query.size ? `?${query}` : '');
+        try {
+          const all = {};
+          for (const k of Object.keys(localStorage)) if (k.startsWith('9.15/') && k !== MOVED) all[k] = localStorage.getItem(k);
+          const bytes = new TextEncoder().encode(JSON.stringify(all));
+          return `${home}#tasi=${btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join('')).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')}`;
+        } catch {
+          return home;
+        }
+      }
+
+      // Yönlendirme takılırsa düğme de kaydı taşır
+      document.querySelector('a').href = link();
+      location.replace(link());
+    </script>
+  </body>
+</html>

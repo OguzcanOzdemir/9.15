@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <title>9.15</title>
+    <script>
+      // Oyunun eski adresindeki öteki sayfalar (gizlilik, destek) yeni adreste aynı adla durur
+      const page = /^\/9\.15(\/.*)?$/.exec(location.pathname);
+      if (page) location.replace(`https://915gol.com${page[1] ?? '/'}`);
+    </script>
+  </head>
+  <body>
+    <p>Sayfa bulunamadı.</p>
+  </body>
+</html>

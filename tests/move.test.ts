@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { pack, unpack } from '../src/net/move';
 
@@ -67,5 +68,27 @@ describe('yeni adrese taşınma', () => {
       expect(unpack(to, bad, true)).toBe(false);
       expect(to.getItem('9.15/v2')).toBe(save(10));
     }
+  });
+});
+
+describe('eski adresteki yönlendirme sayfası (yonlendirme/9.15/index.html)', () => {
+  /** Sayfadaki kodu verilen adres ve kayıtla çalıştırır, gittiği linki döner */
+  const go = (search: string, saved: Record<string, string>): URL => {
+    const code = readFileSync(new URL('../yonlendirme/9.15/index.html', import.meta.url), 'utf8').match(/<script>(.*)<\/script>/s)![1]!;
+    const store = Object.defineProperty({ ...saved }, 'getItem', { value: (k: string) => saved[k] ?? null });
+    let to = '';
+    new Function('location', 'localStorage', 'document', code)({ search, replace: (x: string) => (to = x) }, store, { querySelector: () => ({}) });
+    return new URL(to);
+  };
+
+  it('kaydı oyunun okuduğu biçimde taşır', () => {
+    const from = old();
+    const url = go('?d=abc', Object.fromEntries(from.map));
+    expect(url.origin + url.search).toBe('https://915gol.com?d=abc');
+    expect(url.hash).toBe(`#tasi=${pack(from)}`);
+  });
+
+  it('yarım kalmış girişten kalanları götürmez', () => {
+    expect(go('?code=x&error=y', {}).search).toBe('');
   });
 });
