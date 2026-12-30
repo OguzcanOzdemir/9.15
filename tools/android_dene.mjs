@@ -23,20 +23,28 @@ function install(kind) {
   launch();
 }
 
-/** Sayfada kod çalıştırır. Bağlantı her seferinde yeniden kurulur: sayfa yenilenince eskisi düşer. */
-async function run(code) {
+/** Sayfaya sırayla komut yollar, son yanıtı döner. Bağlantı her seferinde yeniden kurulur: sayfa yenilenince eskisi düşer. */
+async function send(method, ...params) {
   adb('forward', 'tcp:9333', `localabstract:webview_devtools_remote_${pid()}`);
   const pages = await (await fetch('http://127.0.0.1:9333/json')).json();
   const socket = new WebSocket(pages.find((p) => p.type === 'page').webSocketDebuggerUrl);
   await new Promise((done, fail) => Object.assign(socket, { onopen: done, onerror: fail }));
   try {
-    const answer = new Promise((done, fail) => Object.assign(socket, { onmessage: (e) => done(JSON.parse(e.data)), onclose: fail }));
-    socket.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: code, returnByValue: true, awaitPromise: true } }));
-    return (await answer).result.result.value;
+    let answer;
+    for (const [id, p] of params.entries()) {
+      const reply = new Promise((done, fail) => Object.assign(socket, { onmessage: (e) => done(JSON.parse(e.data)), onclose: fail }));
+      socket.send(JSON.stringify({ id, method, params: p }));
+      answer = await reply;
+      if (answer.error) throw new Error(answer.error.message);
+    }
+    return answer.result;
   } finally {
     socket.close();
   }
 }
+
+/** Sayfada kod çalıştırır */
+const run = async (expression) => (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result.value;
 
 async function until(what, test, seconds = 30) {
   for (const end = Date.now() + seconds * 1000; Date.now() < end; await sleep(1))
@@ -48,6 +56,17 @@ async function until(what, test, seconds = 30) {
 const phase = "document.body.dataset.phase";
 const open = "document.querySelector('dialog[open]')?.id ?? ''";
 const click = (id) => run(`document.getElementById('${id}').click()`);
+
+/** Ekrana dokunur. Android, dokunuşla açılmamış sayfayı geri tuşunda atladığı için linke kodla basmak yetmez. */
+async function tap(selector) {
+  const point = await run(`(() => {
+    const e = document.querySelector(${JSON.stringify(selector)});
+    e.scrollIntoView({ block: 'center' });
+    const r = e.getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  })()`);
+  await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] }, { type: 'touchEnd', touchPoints: [] });
+}
 
 try {
   install('release');
@@ -75,7 +94,9 @@ try {
   await click('quit');
   await until('menüye dönülüyor', async () => (await run(phase)) === 'menu');
 
-  await run("document.querySelector('a[href*=gizlilik]').click()");
+  await tap('#settings');
+  await until('ayarlar açılıyor', async () => (await run(open)) === 'settingsBox');
+  await tap('#settingsBox a[href*=gizlilik]');
   await until('gizlilik sayfası açılıyor', async () => (await run('location.pathname')).includes('gizlilik'));
   await sleep(1);
   back();
