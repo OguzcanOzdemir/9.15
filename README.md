@@ -203,6 +203,8 @@ Yerel deneme (Docker gerekir): `npm run sunucu`, `npx supabase start`, sonra ç�
 
 `dist/` klasörü herhangi bir statik sunucuya konabilir. GitHub Pages için hazır iş akışı `.github/workflows/pages.yml` dosyasındadır: `main` dalına her gönderimde testleri çalıştırır, oyunu derler ve yayınlar. İlk yayından önce depo ayarlarında **Settings → Pages → Source** altında bir kez **GitHub Actions** seçilmelidir.
 
+`915gol.com` Cloudflare'dadır (`wrangler.jsonc`): depo Cloudflare'a bağlıdır, `main` dalına her gönderimde orası da kendi derler. Telefondaki kayıt adrese bağlı olduğu için eski adresten gelen oyuncunun kaydını `src/net/move.ts` taşır.
+
 Yayın adresi: <https://oguzcanozdemir.github.io/9.15/>
 
 ## Klasör yapısı

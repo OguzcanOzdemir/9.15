@@ -1,0 +1,9 @@
+// Cloudflare'daki yayın: yalnızca dist klasörü sunulur, sunucuda çalışan kod yoktur
+{
+  "name": "915gol",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist" },
+  "routes": [{ "pattern": "915gol.com", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false
+}
