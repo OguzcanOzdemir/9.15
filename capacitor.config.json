@@ -3,5 +3,7 @@
   "appName": "9.15",
   "webDir": "dist-app",
   "backgroundColor": "#0a1020",
+  "plugins": { "SystemBars": { "style": "DARK", "initialViewportFitValueHint": "cover" } },
+  "android": { "minWebViewVersion": 111 },
   "ios": { "contentInset": "never", "scrollEnabled": false, "allowsLinkPreview": false }
 }

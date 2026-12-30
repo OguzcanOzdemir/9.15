@@ -1,0 +1,53 @@
+# Google Play'e yüklenecek imzalı paketi (.aab) hazırlar. Yalnızca elle başlatılır; paketi Play Console'a yüklemek sende kalır.
+# Sırlar: ANDROID_ANAHTAR (yükleme anahtarı dosyasının base64 hali), ANDROID_ANAHTAR_PAROLASI
+name: Google Play
+
+on:
+  workflow_dispatch:
+    inputs:
+      surum:
+        description: Uygulamanın sürümü
+        default: '1.0'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency: google-play
+
+jobs:
+  hazirla:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm test
+      - run: npm run android
+      - name: Derle ve imzala
+        env:
+          ANDROID_ANAHTAR: ${{ secrets.ANDROID_ANAHTAR }}
+          ANAHTAR_PAROLASI: ${{ secrets.ANDROID_ANAHTAR_PAROLASI }}
+          SURUM: ${{ inputs.surum }}
+        run: |
+          [ -n "$ANDROID_ANAHTAR" ] || { echo '::error::ANDROID_ANAHTAR sırrı yok'; exit 1; }
+          export ANAHTAR_DOSYASI="$RUNNER_TEMP/anahtar.p12" YAPIM="$GITHUB_RUN_NUMBER"
+          trap 'rm -f "$ANAHTAR_DOSYASI"' EXIT
+          (umask 077; base64 -d <<< "$ANDROID_ANAHTAR" > "$ANAHTAR_DOSYASI")
+          (cd android && ./gradlew bundleRelease --console=plain -q)
+          paket="9.15-$SURUM-$YAPIM.aab"
+          mv android/app/build/outputs/bundle/release/app-release.aab "$paket"
+          jarsigner -verify "$paket" | grep 'jar verified'
+      - uses: actions/upload-artifact@v5
+        with:
+          name: google-play
+          path: '*.aab'
+          if-no-files-found: error

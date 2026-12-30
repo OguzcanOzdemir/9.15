@@ -1,7 +1,7 @@
 import type { AppleId, Provider } from '../net/online';
 
 /**
- * Oyunun çalıştığı yere göre değişen işler. `#platform` tarayıcıda web.ts, iOS uygulamasında ios.ts olur;
+ * Oyunun çalıştığı yere göre değişen işler. `#platform` tarayıcıda web.ts, uygulamalarda ios.ts ya da android.ts olur;
  * hangisi olacağını derleme seçer (package.json, imports), öteki pakete hiç girmez.
  */
 export interface Platform {

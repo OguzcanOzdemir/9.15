@@ -1,0 +1,43 @@
+apply plugin: 'com.android.application'
+
+def anahtar = System.getenv('ANAHTAR_DOSYASI')
+
+android {
+    namespace = "io.github.oguzcanozdemir.dokuzonbes"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId = "io.github.oguzcanozdemir.dokuzonbes"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        // Google Play her yüklemede daha büyük bir sayı ister; .github/workflows/google-play.yml verir
+        versionCode = (System.getenv('YAPIM') ?: '1').toInteger()
+        versionName = System.getenv('SURUM') ?: '1.0'
+    }
+    signingConfigs {
+        magaza {
+            if (anahtar) {
+                storeFile = file(anahtar)
+                storePassword = System.getenv('ANAHTAR_PAROLASI')
+                keyAlias = 'yukleme'
+                keyPassword = System.getenv('ANAHTAR_PAROLASI')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            // Anahtar yoksa deneme anahtarı: mağaza sürümü bilgisayarda ve benzetimde de açılabilsin. Google Play onu kabul etmez.
+            signingConfig = anahtar ? signingConfigs.magaza : signingConfigs.debug
+        }
+    }
+}
+
+dependencies {
+    implementation "androidx.appcompat:appcompat:$rootProject.ext.androidxAppCompatVersion"
+    implementation "androidx.core:core-splashscreen:$rootProject.ext.coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+}
+
+apply from: 'capacitor.build.gradle'

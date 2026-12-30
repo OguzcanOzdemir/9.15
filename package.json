@@ -6,7 +6,8 @@
   "type": "module",
   "imports": {
     "#platform": {
-      "app": "./src/platform/ios.ts",
+      "ios": "./src/platform/ios.ts",
+      "android": "./src/platform/android.ts",
       "default": "./src/platform/web.ts"
     }
   },
@@ -17,9 +18,11 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "sunucu": "for f in finish apple; do rolldown server/$f.ts --platform neutral --format esm --file supabase/functions/$f/index.js || exit 1; done",
-    "ios": "tsc --noEmit && vite build --mode app && cap sync ios"
+    "ios": "tsc --noEmit && vite build --mode ios && cap sync ios",
+    "android": "tsc --noEmit && vite build --mode android && cap sync android"
   },
   "dependencies": {
+    "@capacitor/android": "^9.2.1",
     "@capacitor/app": "^9.0.3",
     "@capacitor/browser": "^9.0.3",
     "@capacitor/core": "^9.2.1",

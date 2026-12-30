@@ -1,0 +1,20 @@
+# Derleme çıktıları
+build/
+.gradle/
+.idea/
+*.iml
+*.apk
+*.aab
+local.properties
+
+# İmza anahtarı: repoya asla girmez
+*.jks
+*.keystore
+*.p12
+
+# "npm run android" her seferinde yeniden üretir
+capacitor-cordova-android-plugins/
+app/src/main/assets/public/
+app/src/main/assets/capacitor.config.json
+app/src/main/assets/capacitor.plugins.json
+app/src/main/res/xml/config.xml

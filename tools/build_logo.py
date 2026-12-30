@@ -1,5 +1,5 @@
 """Logoyu yazıtipinin çizgilerinden üretir: public/icon.svg, src/logo.svg (menü),
-src/logo-acilis.svg (açılış, hareketli) ve telefon simgeleri.
+src/logo-acilis.svg (açılış, hareketli), telefon simgeleri ve Google Play'in tanıtım görseli.
 
 Kurulum: pip install fonttools brotli; simgeler için node + playwright.
   python tools/build_logo.py
@@ -66,10 +66,25 @@ def icon(pad):
             f'<g transform="translate({pad} {256 - 50 * k:.1f}) scale({k:.3f})">{body}</g></svg>')
 
 
-def png(svg, size, to):
+def layer(ink, ball):
+    """Android simgesinin üst katmanı ve açılış logosu: zeminsiz. Telefon kenarı keser, logo ortadaki dairede kalır"""
+    body, w = mark(ink, ball)
+    k = 270 / w
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><g transform="translate(121 {256 - 50 * k:.1f}) scale({k:.3f})">{body}</g></svg>'
+
+
+def banner():
+    """Google Play sayfasının üst görseli, 1024x500"""
+    body, w = mark('#fff', VOLT)
+    k = 560 / w
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 500"><path fill="{NIGHT}" d="M0 0h1024v500H0z"/>'
+            f'<g transform="translate(232 {250 - 50 * k:.1f}) scale({k:.3f})">{body}</g></svg>')
+
+
+def png(svg, size, to, height=None):
     with tempfile.NamedTemporaryFile('w', suffix='.cjs', delete=False) as f:
-        html = f'<body style="margin:0">{svg.replace("<svg ", f"<svg width={size} height={size} style=display:block ", 1)}'
-        f.write(f"const {{chromium}}=require('playwright');(async()=>{{const b=await chromium.launch();const p=await b.newPage({{viewport:{{width:{size},height:{size}}}}});await p.setContent({html!r});await p.screenshot({{path:{str(to)!r}}});await b.close()}})()")
+        html = f'<body style="margin:0">{svg.replace("<svg ", f"<svg width={size} height={height or size} style=display:block ", 1)}'
+        f.write(f"const {{chromium}}=require('playwright');(async()=>{{const b=await chromium.launch();const p=await b.newPage({{viewport:{{width:{size},height:{height or size}}}}});await p.setContent({html!r});await p.screenshot({{path:{str(to)!r},omitBackground:true}});await b.close()}})()")
     subprocess.run(['node', f.name], check=True)
 
 
@@ -83,3 +98,7 @@ if __name__ == '__main__':
     png(square, 192, ROOT / 'public/icon-192.png')
     png(square, 512, ROOT / 'public/icon-512.png')
     png(icon(92), 512, ROOT / 'public/icon-maskable.png')
+    app = ROOT / 'android/app/src/main/res/drawable-xxxhdpi'
+    png(layer('#fff', VOLT), 432, app / 'logo.png')
+    png(layer('#fff', '#fff'), 432, app / 'logo_tek_renk.png')
+    png(banner(), 1024, ROOT / 'docs/google-play-tanitim.png', 500)
