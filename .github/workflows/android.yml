@@ -17,6 +17,8 @@ jobs:
   derle:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      ANDROID_AVD_HOME: /home/runner/avd
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -42,6 +44,7 @@ jobs:
           araclar="$ANDROID_HOME/cmdline-tools/latest/bin"
           goruntu='system-images;android-36;google_apis;x86_64'
           yes | "$araclar/sdkmanager" --install emulator platform-tools "$goruntu" > /dev/null
+          mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$araclar/avdmanager" create avd -n telefon -k "$goruntu" -d pixel_7
           echo no | "$araclar/avdmanager" create avd -n tablet -k "$goruntu" -d pixel_tablet
           echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
@@ -50,7 +53,8 @@ jobs:
         run: |
           for cihaz in telefon tablet; do
             emulator -avd $cihaz -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > "kayit-$cihaz-benzetim.txt" 2>&1 &
-            timeout 300 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
+            timeout 240 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done' ||
+              { cat "kayit-$cihaz-benzetim.txt"; exit 1; }
             node tools/android_dene.mjs $cihaz
             adb emu kill
             wait
@@ -63,3 +67,15 @@ jobs:
             ekran-*.png
             kayit-*.txt
             android/app/build/reports/lint-results-release.txt
+      # GEÇİCİ: ekran görüntülerini kayıttan görmek için
+      - if: always()
+        run: |
+          pip install -q pillow
+          python3 - <<'P'
+          import base64, glob, io
+          from PIL import Image
+          for f in sorted(glob.glob('ekran-*.png')):
+              i = Image.open(f).convert('RGB'); i.thumbnail((700, 700)); b = io.BytesIO(); i.save(b, 'JPEG', quality=70)
+              print('RESIM', f, base64.b64encode(b.getvalue()).decode())
+          P
+          grep -hE 'chromium|Capacitor|AndroidRuntime|FATAL' kayit-telefon.txt kayit-tablet.txt | tail -60 | cut -c1-300 || true
