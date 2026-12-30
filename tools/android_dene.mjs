@@ -8,6 +8,8 @@ import { writeFileSync } from 'node:fs';
 
 const APP = 'io.github.oguzcanozdemir.dokuzonbes';
 const device = process.argv[2];
+/** Oyunun açılması için verilen süre, saniye: benzetimde ekran kartı yoktur, sahne ağır ağır çizilir */
+const LOAD = 300;
 const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 1 << 28 });
 const sleep = (s) => new Promise((r) => setTimeout(r, s * 1000));
 const pid = () => adb('shell', `pidof ${APP} || true`).trim();
@@ -70,13 +72,13 @@ async function tap(selector) {
 
 try {
   install('release');
-  await sleep(45);
+  await sleep(100);
   shot('magaza');
   if (!pid() || !front()) throw new Error('mağaza sürümü açık kalmadı');
   console.log('tamam  mağaza sürümü açılıyor');
 
   install('debug');
-  await until('menü geliyor', async () => (await run(phase)) === 'menu', 120);
+  await until('menü geliyor', async () => (await run(phase)) === 'menu', LOAD);
   console.log('WebView', await run('navigator.userAgent'), '| üst boşluk', await run("getComputedStyle(document.documentElement).getPropertyValue('--t')"));
   shot('menu');
 
@@ -100,7 +102,7 @@ try {
   await until('gizlilik sayfası açılıyor', async () => (await run('location.pathname')).includes('gizlilik'));
   await sleep(1);
   back();
-  await until('geri tuşu oyuna döndürüyor', async () => (await run(phase)) === 'menu', 120);
+  await until('geri tuşu oyuna döndürüyor', async () => (await run(phase)) === 'menu', LOAD);
 
   back();
   await until('menüde geri tuşu uygulamayı arkaya alıyor', () => !front());

@@ -16,7 +16,7 @@ concurrency:
 jobs:
   derle:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       ANDROID_AVD_HOME: /home/runner/avd
     steps:
@@ -52,7 +52,7 @@ jobs:
       - name: Aç ve dene
         run: |
           for cihaz in telefon tablet; do
-            emulator -avd $cihaz -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > "kayit-$cihaz-benzetim.txt" 2>&1 &
+            emulator -avd $cihaz -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > "kayit-$cihaz-benzetim.txt" 2>&1 &
             timeout 240 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done' ||
               { cat "kayit-$cihaz-benzetim.txt"; exit 1; }
             node tools/android_dene.mjs $cihaz
