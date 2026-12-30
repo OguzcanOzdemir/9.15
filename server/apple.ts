@@ -7,7 +7,7 @@ import { env, refuse, reply, serve, whoIs } from './kimlik';
 
 const APPLE = 'https://appleid.apple.com';
 /** Uygulamanın kimliği (capacitor.config.json, appId) */
-const APP = 'io.github.oguzcanozdemir.dokuzonbes';
+const APP = 'com.gol915.frikik';
 
 const b64 = (x: Uint8Array | string): string => btoa(typeof x === 'string' ? x : String.fromCharCode(...x)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 

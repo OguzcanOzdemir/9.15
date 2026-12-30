@@ -1,4 +1,4 @@
-package io.github.oguzcanozdemir.dokuzonbes;
+package com.gol915.frikik;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;

@@ -41,11 +41,11 @@ Oyunun kodu her değiştiğinde `npm run ios` yeniden çalıştırılır. Mağaz
 
 GitHub'da Actions, **App Store**, Run workflow ile yapılır, Mac gerekmez (`.github/workflows/appstore.yml`). Yüklenen sürüm TestFlight'ta görünür; mağazaya oradan gönderilir. İlk göndermeden önce bir kez:
 
-- [ ] Apple Geliştirici hesabı. Certificates, Identifiers & Profiles altında `io.github.oguzcanozdemir.dokuzonbes` kimliği, App Store Connect'te bu kimlikle yeni uygulama
+- [ ] Apple Geliştirici hesabı. Certificates, Identifiers & Profiles altında `com.gol915.frikik` kimliği, App Store Connect'te bu kimlikle yeni uygulama
 - [ ] App Store Connect, Users and Access, Integrations altında **Admin** yetkili bir API anahtarı
 - [ ] Repoda Settings, Secrets and variables, Actions: `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID` ve `ASC_KEY` (inen `.p8` dosyasının bütün içeriği)
 - [ ] Supabase, Authentication, URL Configuration, Redirect URLs listesine `dokuzonbes://**`
-- [ ] Apple ile giriş: aynı kimlikte **Sign in with Apple** yetkisi açılır. Supabase'de Apple sağlayıcısı açılıp **Client IDs** alanına `io.github.oguzcanozdemir.dokuzonbes` yazılır, gizli anahtar gerekmez. Apple açılmadıkça uygulamada Google düğmesi de görünmez (App Store 4.8)
+- [ ] Apple ile giriş: aynı kimlikte **Sign in with Apple** yetkisi açılır. Supabase'de Apple sağlayıcısı açılıp **Client IDs** alanına `com.gol915.frikik` yazılır, gizli anahtar gerekmez. Apple açılmadıkça uygulamada Google düğmesi de görünmez (App Store 4.8)
 - [ ] Hesap silinince Apple'daki iznin geri alınması: Keys altında "Sign in with Apple" için ayrı bir anahtar üretilir; `APPLE_TEAM_ID`, `APPLE_KEY_ID` ve `APPLE_KEY` Supabase'de sunucu işlevlerinin sırlarına yazılır, `npx supabase functions deploy apple` yayınlar
 
 Mağaza sayfasının metinleri, inceleme notu ve sorulara verilecek yanıtlar: [docs/app-store.md](docs/app-store.md)
@@ -66,7 +66,7 @@ Uygulama telefondaki Android System WebView ile çalışır; 111'den eskiyse oyu
 
 Actions, **Google Play**, Run workflow imzalı paketi (`.aab`) hazırlar; paket Play Console'a elle yüklenir. İlk göndermeden önce bir kez:
 
-- [ ] Play Console hesabı ve orada `io.github.oguzcanozdemir.dokuzonbes` kimlikli uygulama
+- [ ] Play Console hesabı ve orada `com.gol915.frikik` kimlikli uygulama
 - [ ] Yükleme anahtarı. Repoya konmaz, yedeği saklanır:
   `keytool -genkeypair -storetype PKCS12 -keystore anahtar.p12 -alias yukleme -keyalg RSA -keysize 4096 -validity 10000`
 - [ ] Repoda Settings, Secrets and variables, Actions: `ANDROID_ANAHTAR` (`base64 -w0 anahtar.p12` çıktısı) ve `ANDROID_ANAHTAR_PAROLASI`

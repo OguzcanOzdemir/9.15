@@ -6,7 +6,7 @@
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 
-const APP = 'io.github.oguzcanozdemir.dokuzonbes';
+const APP = 'com.gol915.frikik';
 const device = process.argv[2];
 /** Oyunun açılması için verilen süre, saniye: benzetimde ekran kartı yoktur, sahne ağır ağır çizilir */
 const LOAD = 300;

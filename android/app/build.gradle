@@ -3,10 +3,10 @@ apply plugin: 'com.android.application'
 def anahtar = System.getenv('ANAHTAR_DOSYASI')
 
 android {
-    namespace = "io.github.oguzcanozdemir.dokuzonbes"
+    namespace = "com.gol915.frikik"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId = "io.github.oguzcanozdemir.dokuzonbes"
+        applicationId = "com.gol915.frikik"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         // Google Play her yüklemede daha büyük bir sayı ister; .github/workflows/google-play.yml verir

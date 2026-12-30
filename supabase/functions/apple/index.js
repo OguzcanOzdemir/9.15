@@ -47,7 +47,7 @@ function serve(f) {
 */
 const APPLE = "https://appleid.apple.com";
 /** Uygulamanın kimliği (capacitor.config.json, appId) */
-const APP = "io.github.oguzcanozdemir.dokuzonbes";
+const APP = "com.gol915.frikik";
 const b64 = (x) => btoa(typeof x === "string" ? x : String.fromCharCode(...x)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 /** Apple'a uygulamanın kendisi olduğumuzu gösteren kısa ömürlü imza */
 async function secret(team, id, pem) {

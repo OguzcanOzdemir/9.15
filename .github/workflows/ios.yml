@@ -29,7 +29,7 @@ jobs:
         run: xcodebuild build -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
       - name: Aç
         run: |
-          app=io.github.oguzcanozdemir.dokuzonbes
+          app=com.gol915.frikik
           ac() {
             id=$(xcrun simctl list devices available -j | jq -r --arg ad "$1" '[.devices[][] | select(.name | startswith($ad))][-1].udid')
             xcrun simctl bootstatus "$id" -b
@@ -41,7 +41,7 @@ jobs:
             done
             cat "kayit-$1.txt"
             # Süreç hâlâ açık olmalı
-            xcrun simctl spawn "$id" launchctl list | grep dokuzonbes
+            xcrun simctl spawn "$id" launchctl list | grep "$app"
             xcrun simctl shutdown "$id"
           }
           ac iPhone
