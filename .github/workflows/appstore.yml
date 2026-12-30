@@ -1,11 +1,11 @@
-# Uygulamayı App Store Connect'e (TestFlight) yükler. Sürüm .github/surum-ios içindedir: dosya main dışındaki bir dalda değişince ya da elle başlatılır. İncelemeye göndermek App Store Connect'te kalır.
+# Uygulamayı App Store Connect'e (TestFlight) yükler. Sürüm .github/surum-ios içindedir: o dosya ya da bu dosya main dışındaki bir dalda değişince, ya da elle başlatılır. İncelemeye göndermek App Store Connect'te kalır.
 # Sırlar: APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY (indirilen .p8 dosyasının içeriği)
 name: App Store
 
 on:
   push:
     branches-ignore: [main]
-    paths: [.github/surum-ios]
+    paths: [.github/surum-ios, .github/workflows/appstore.yml]
   workflow_dispatch:
 
 permissions:
@@ -39,6 +39,7 @@ jobs:
           codesign --force --sign - --entitlements ios/App/App/App.entitlements "$app"
           codesign -d --entitlements - "$app" | grep applesignin
       - name: İmzala ve yükle
+        shell: bash
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -51,10 +52,24 @@ jobs:
           options="$RUNNER_TEMP/ayar.plist"
           plutil -create xml1 "$options"
           plutil -insert method -string app-store-connect "$options"
-          plutil -insert destination -string upload "$options"
+          plutil -insert destination -string export "$options"
           plutil -insert signingStyle -string automatic "$options"
           plutil -insert teamID -string "$APPLE_TEAM_ID" "$options"
           plutil -insert manageAppVersionAndBuildNumber -bool false "$options"
-          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" -exportPath "$RUNNER_TEMP/cikti" \
-            -exportOptionsPlist "$options" -allowProvisioningUpdates \
-            -authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          gonder() {
+            xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" -exportPath "$RUNNER_TEMP/cikti" \
+              -exportOptionsPlist "$options" -allowProvisioningUpdates \
+              -authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          }
+          gonder
+          # Takım adında ASCII dışı harf varsa Xcode'un attığı imza kendi koşulunu sağlamaz ve Apple yüklemeyi
+          # geri çevirir (90035, developer.apple.com/forums/thread/843700); çözümü Apple'ın takım adını düzeltmesidir
+          unzip -q "$RUNNER_TEMP"/cikti/*.ipa -d "$RUNNER_TEMP/ipa"
+          app="$RUNNER_TEMP/ipa/Payload/App.app"
+          kosul=$(codesign -d -r- "$app" 2>/dev/null | xxd -p | tr -d '\n')
+          for harf in 4fcc88 c396 346663633838 63333936; do
+            case "$kosul" in *$harf*) echo "Koşulda $harf var" ;; esac
+          done
+          codesign --verify --strict "$app" 2>&1 | sed "s|$app|App.app|g"
+          plutil -replace destination -string upload "$options"
+          gonder
