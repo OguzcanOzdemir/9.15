@@ -36,6 +36,16 @@ jobs:
       - name: Derle
         run: ./gradlew assembleDebug assembleRelease lintRelease --console=plain -q
         working-directory: android
+      # google-play.yml'nin adımları, tek kullanımlık bir anahtarla
+      - name: Mağaza paketini imzala
+        env:
+          ANAHTAR_PAROLASI: tek-kullanimlik
+        run: |
+          export ANAHTAR_DOSYASI="$RUNNER_TEMP/deneme.p12" YAPIM=7 SURUM=1.2
+          keytool -genkeypair -storetype PKCS12 -keystore "$ANAHTAR_DOSYASI" -storepass "$ANAHTAR_PAROLASI" -alias yukleme -keyalg RSA -keysize 2048 -dname CN=deneme
+          (cd android && ./gradlew bundleRelease --console=plain -q)
+          jarsigner -verify -verbose:summary -certs android/app/build/outputs/bundle/release/app-release.aab | grep -E 'jar verified|CN=deneme' | sort -u
+          ls -l android/app/build/outputs/bundle/release
       - name: Benzetimi kur
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -67,15 +77,3 @@ jobs:
             ekran-*.png
             kayit-*.txt
             android/app/build/reports/lint-results-release.txt
-      # GEÇİCİ: ekran görüntülerini kayıttan görmek için
-      - if: always()
-        run: |
-          pip install -q pillow
-          python3 - <<'P'
-          import base64, glob, io
-          from PIL import Image
-          for f in sorted(glob.glob('ekran-*.png')):
-              i = Image.open(f).convert('RGB'); i.thumbnail((700, 700)); b = io.BytesIO(); i.save(b, 'JPEG', quality=70)
-              print('RESIM', f, base64.b64encode(b.getvalue()).decode())
-          P
-          grep -hE 'chromium|Capacitor|AndroidRuntime|FATAL' kayit-telefon.txt kayit-tablet.txt | tail -60 | cut -c1-300 || true
