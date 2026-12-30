@@ -1,4 +1,5 @@
 # 9.15
+9.15 · 3D frikik oyunu. Developed by Gizem Özdemir
 
 Telefonda ve bilgisayarda, tarayıcıdan oynanan 3D frikik oyunu. Topu bir parmak fiskesiyle vurursun; top parmağının çizdiği yoldan gider.
 
