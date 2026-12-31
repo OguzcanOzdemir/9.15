@@ -3,10 +3,11 @@ import { unlocksAt } from '../core/locker';
 import { levelOf, missionOf, type MissionSpec } from '../core/progress';
 import { CAST, type Who } from '../core/spiker';
 import { kmh, multFor } from '../core/scoring';
-import type { Saved } from '../core/storage';
+import { today, type Saved } from '../core/storage';
+import { streakDays } from '../core/streak';
 import { shotsIn, KICKS, TURN_TIME } from '../core/rules';
 import type { Setup } from '../physics/setup';
-import { advice, BONUS, dec, int, missCall, twistBadge } from './text';
+import { advice, BONUS, dec, int, missCall, motto, streakCall, twistBadge } from './text';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const all = (q: string) => document.querySelectorAll<HTMLElement>(q);
@@ -90,6 +91,9 @@ export class Hud {
     $('play').lastElementChild!.textContent = best(s.best.sonsuz) || 'Tek başına, üç can';
     $('bestSure').textContent = best(s.best.sure);
     $('bestDay').textContent = best(s.best.gunluk);
+    const days = streakDays(s.streak, today());
+    $('streak').textContent = days ? `${days} gün üst üste` : '';
+    $('motto').textContent = motto(days, s.streak.last === today());
     this.progress(s);
   }
 
@@ -274,7 +278,7 @@ export class Hud {
     // Sıradaki ödül, bir oyun daha oynamak için
     const { level } = levelOf(saved.xp);
     const next = [level + 1, level + 2, level + 3, level + 4].find((l) => unlocksAt(l).length);
-    $('overNext').textContent = next ? `Seviye ${next}: ${unlocksAt(next).join(', ')}` : '';
+    $('overNext').textContent = game.mode === 'gunluk' ? streakCall(streakDays(saved.streak, today())) : next ? `Seviye ${next}: ${unlocksAt(next).join(', ')}` : '';
     this.progress(saved);
   }
 

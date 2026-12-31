@@ -7,6 +7,7 @@ import { repairLook, unlocksAt } from './core/locker';
 import { BALLS, fillMissions, levelOf, missionOf, trackMissions } from './core/progress';
 import { keyOf, LINES, Spiker, WORN } from './core/spiker';
 import { load, loadAlbum, loadHeard, save, today } from './core/storage';
+import { joinStreak } from './core/streak';
 import { kmh, multFor } from './core/scoring';
 import { bindControls } from './input/controls';
 import { Assets } from './scene/assets';
@@ -162,6 +163,8 @@ async function boot(): Promise<void> {
     kick: (n, shot) => net.kicked(n, shot),
     pass: () => hud.passed(game),
     over: () => {
+      // Yarıda bırakılan maç seriye sayılmaz; gece yarısını geçen maç başladığı günündür
+      if (game.mode === 'gunluk') saved.streak = joinStreak(saved.streak, { from: saved.day, last: saved.day });
       const s = settle();
       hud.over(game, s.record, s.best, s.gained, saved);
       void net.over();

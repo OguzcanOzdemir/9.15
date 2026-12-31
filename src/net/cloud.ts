@@ -1,8 +1,9 @@
 import { freshProgress, NO_LINK, repair, type Saved } from '../core/storage';
+import { joinStreak } from '../core/streak';
 import type { Mode } from '../core/rules';
 
 /** Hesapta duran, telefonların kazancı gibi toplanmayan her şey */
-export type State = Pick<Saved, 'best' | 'rules' | 'day' | 'ball' | 'look' | 'seenLevel' | 'missions' | 'nextMission' | 'drawn'>;
+export type State = Pick<Saved, 'best' | 'rules' | 'day' | 'streak' | 'ball' | 'look' | 'seenLevel' | 'missions' | 'nextMission' | 'drawn'>;
 
 export interface Synced {
   /** false: araya başka telefon girdi, kayıt yazılmadı */
@@ -23,8 +24,8 @@ export interface CloudServer {
   syncProgress(owner: string, device: string, xp: number, games: number, rev: number, state: State): Promise<Synced>;
 }
 
-const pack = ({ best, rules, day, ball, look, seenLevel, missions, nextMission, drawn }: Saved): State =>
-  structuredClone({ best, rules, day, ball, look, seenLevel, missions, nextMission, drawn });
+const pack = ({ best, rules, day, streak, ball, look, seenLevel, missions, nextMission, drawn }: Saved): State =>
+  structuredClone({ best, rules, day, streak, ball, look, seenLevel, missions, nextMission, drawn });
 const outfit = (s: Pick<Saved, 'ball' | 'look'>) => JSON.stringify([s.ball, s.look]);
 
 /** Hesaptaki kaydı telefondakiyle birleştirir: rekorun ve görevin ilerisi, kıyafetin son seçileni kalır. */
@@ -36,6 +37,7 @@ export function merge(s: Saved, raw: unknown): void {
     s.best.gunluk = 0;
   }
   for (const m of Object.keys(s.best) as Mode[]) s.best[m] = Math.max(s.best[m], r.best[m]);
+  s.streak = joinStreak(s.streak, r.streak);
   s.seenLevel = Math.max(s.seenLevel, r.seenLevel);
   s.drawn ||= r.drawn;
   if (r.nextMission > s.nextMission) [s.missions, s.nextMission] = [r.missions, r.nextMission];
