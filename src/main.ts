@@ -23,7 +23,7 @@ import { ShareCard } from './ui/card';
 import { Hud } from './ui/hud';
 import { LockerUi } from './ui/locker';
 import { OnlineUi } from './ui/online';
-import { dareLink, fastest, int, MODES, placeOf } from './ui/text';
+import { fastest, int, MODES, placeOf } from './ui/text';
 
 /** Ses paketinin özeti: yeni sözler gelince telefon eskisini önbellekten çalmasın */
 declare const __SES__: string;
@@ -45,7 +45,7 @@ async function boot(): Promise<void> {
   await move();
   const saved = load();
   const sound = new Sound(saved.muted);
-  const hud = new Hud(location.search);
+  const hud = new Hud();
   const heard = loadHeard(WORN.flatMap((c) => LINES[c].map(keyOf)));
   const spiker = new Spiker(sound, (t) => hud.subtitle(t), saved.spiker, Math.random, heard);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -329,7 +329,7 @@ async function boot(): Promise<void> {
     void card.show({
       name: saved.name, mode: MODES[game.mode], total: int(game.total), foot: placeOf(game.mode, net.rank, 'sıradayım'),
       stats: [[`${game.goals}/${game.results.length}`, 'gol'], [int(game.topStreak), 'en uzun seri'], [int(fastest(game.results)), 'en sert gol, km/s']],
-    }, text, HOME + dareLink(game.mode, game.total));
+    }, text, HOME);
   });
   /** Düello iki kişiliktir, beklemeye alınamaz: pencere açıkken de sürer. */
   const live = () => game.mode === 'duello' && game.phase !== 'menu' && game.phase !== 'over';

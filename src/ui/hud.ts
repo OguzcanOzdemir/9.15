@@ -7,7 +7,7 @@ import { today, type Saved } from '../core/storage';
 import { streakDays } from '../core/streak';
 import { shotsIn, KICKS, TURN_TIME } from '../core/rules';
 import type { Setup } from '../physics/setup';
-import { advice, BONUS, dared, dec, fastest, int, missCall, motto, streakCall, twistBadge } from './text';
+import { advice, BONUS, dec, fastest, int, missCall, motto, streakCall, twistBadge } from './text';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const all = (q: string) => document.querySelectorAll<HTMLElement>(q);
@@ -23,8 +23,7 @@ function el(tag: string, text = '', cls = ''): HTMLElement {
 
 /** HTML arayüzü. Oyunun durumunu yalnızca okur. */
 export class Hud {
-  /** link: sayfanın adresindeki sorgu; skor linkiyle gelene o skor hatırlatılır */
-  constructor(private readonly link = '') {
+  constructor() {
     // Tablo sonradan dolar: sözün yeri yeniden bulunur
     const o = new ResizeObserver(() => this.seat());
     for (const e of document.querySelectorAll('#over :is(.title, .dock)')) o.observe(e);
@@ -94,7 +93,7 @@ export class Hud {
     $('bestDay').textContent = best(s.best.gunluk);
     const days = streakDays(s.streak, today());
     $('streak').textContent = days ? `${days} gün üst üste` : '';
-    $('motto').textContent = dared(this.link) || motto(days, s.streak.last === today());
+    $('motto').textContent = motto(days, s.streak.last === today());
     this.progress(s);
   }
 

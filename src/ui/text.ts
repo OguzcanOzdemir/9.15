@@ -96,16 +96,3 @@ export const placeOf = (mode: Mode, rank: number | undefined, end: 'sıradasın'
 
 /** En sert golün hızı, km/s; gol yoksa 0 */
 export const fastest = (results: readonly ShotResult[]): number => Math.max(0, ...results.filter((r) => r.flight.outcome === 'goal').map((r) => kmh(r.flight)));
-
-/** Skor linkinin sonundaki parça: açan kişi geçeceği puanı görür */
-export const dareLink = (mode: Mode, total: number): string => `?skor=${total}${mode === 'sonsuz' ? '' : `&mod=${mode}`}`;
-
-/** Skor linkiyle gelene söylenen söz; link skor taşımıyorsa boş */
-export function dared(search: string): string {
-  const q = new URLSearchParams(search);
-  const total = Number(q.get('skor'));
-  if (!Number.isInteger(total) || total <= 0 || total > 1e8) return '';
-  const mode = q.get('mod');
-  const where = mode === 'sure' ? 'süreye karşı ' : mode === 'gunluk' ? 'günün maçında ' : '';
-  return `Arkadaşın ${where}${int(total)} puan yaptı. Geçebilir misin?`;
-}
