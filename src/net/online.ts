@@ -1,5 +1,5 @@
 import type { Session, SupabaseClient, User } from '@supabase/supabase-js';
-import { ENGINE, type Shot } from '../core/judge';
+import { ENGINE, PART, type Shot } from '../core/judge';
 import type { Look } from '../core/locker';
 import type { Mode } from '../core/rules';
 import { Backoff, delay } from './backoff';
@@ -371,11 +371,20 @@ export class Online implements CloudServer {
   finishDuel(game: string): Promise<Finish> {
     return this.judge(game, []);
   }
-  private judge(game: string, shots: Shot[]): Promise<Finish> {
+  /** Uzun oyun parça parça doğrulanır: sunucu her parçadan sonra imzalı ara durumu verir, sonraki parça onunla gider */
+  private async judge(game: string, shots: Shot[]): Promise<Finish> {
+    let at: string | undefined;
+    for (let i = 0; ; i += PART) {
+      const f = await this.part({ engine: ENGINE, game, shots: shots.slice(i, i + PART), at, more: i + PART < shots.length });
+      if (!('at' in f)) return f;
+      at = f.at;
+    }
+  }
+  private part(body: object): Promise<Finish | { at: string }> {
     return this.stubborn(async () => {
       const c = await this.client();
       const known = await this.session();
-      const { data, error } = await c.functions.invoke<Finish>('finish', { body: { engine: ENGINE, game, shots } });
+      const { data, error } = await c.functions.invoke<Finish | { at: string }>('finish', { body });
       if (!error) return data!;
       const why = error.context instanceof Response ? await error.context.json().catch(() => null) : null;
       // Oturum telefonda dururken gelen 'giris_gerek', kimlik sunucusunun o an yanıt veremediğidir; puan silinmez

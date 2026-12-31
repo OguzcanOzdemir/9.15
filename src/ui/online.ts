@@ -70,7 +70,6 @@ function tag(name: string, text = '', cls = ''): HTMLElement {
   return e;
 }
 
-/** Sunucu en çok bu kadar atışı doğrular; daha uzun oyunun başı sayılır */
 const shotsOf = (game: Game) => game.results.slice(0, MAX_SHOTS).map((r) => packShot(r.flight));
 
 /** Lider tablosu, takma ad ve düello pencereleri */
