@@ -1,4 +1,5 @@
 # Uygulamayı App Store Connect'e (TestFlight) yükler. Sürüm .github/surum-ios içindedir: o dosya, bu dosya ya da yükleme aracı main dışındaki bir dalda değişince, ya da elle başlatılır. İncelemeye göndermek App Store Connect'te kalır.
+# Sürüm App Store'da yayınlanana kadar aynı kalır; her yükleme kendi yapım numarasını alır.
 # Sırlar: APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY (indirilen .p8 dosyasının içeriği)
 name: App Store
 
