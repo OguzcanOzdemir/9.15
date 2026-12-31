@@ -79,3 +79,11 @@ export const motto = (days: number, played: boolean): string =>
 
 /** Günün maçı bitince gün serisi; gece yarısından sonra biten maçta da sürer */
 export const streakCall = (days: number): string => `${days > 1 ? `${days} gün üst üste!` : 'Seri başladı!'} Yarın da oyna, ${days + 1} gün olsun.`;
+
+/** Üyeliğin oyuncuya ne kazandırdığı; elindekini adıyla söyler */
+export const perks = (level: number, days: number): string[] => [
+  'Adın tabloda görünür',
+  `${level > 1 ? `${level}. seviyeni` : 'Seviyeni'}${days > 1 ? `, ${days} günlük serini` : ''} ve rekorlarını kaybetmezsin`,
+  'Düello yapar, arkadaş eklersin',
+  'Ücretsiz, Google hesabın yeter',
+];

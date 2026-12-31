@@ -167,7 +167,7 @@ async function boot(): Promise<void> {
       if (game.mode === 'gunluk') saved.streak = joinStreak(saved.streak, { from: saved.day, last: saved.day });
       const s = settle();
       hud.over(game, s.record, s.best, s.gained, saved);
-      void net.over();
+      void net.over(s.record);
       void cloud.sync();
       world.cheer(s.record ? 0.9 : 0.25);
       spiker.over(s.record, net.tease);

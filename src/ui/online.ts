@@ -3,12 +3,13 @@ import { kickOf, MAX_SHOTS, packShot, type Shot } from '../core/judge';
 import { due } from '../core/nudge';
 import { levelOf } from '../core/progress';
 import { DUEL_SHOTS, firstKicks } from '../core/rules';
-import { freshProgress, NO_LINK, save, type Saved } from '../core/storage';
+import { freshProgress, NO_LINK, save, today, type Saved } from '../core/storage';
 import { delay } from '../net/backoff';
+import { streakDays } from '../core/streak';
 import { OnlineError, type Board, type Duel, type DuelEntry, type Duelist, type Finish, type Hello, type Live, type Online, type Period, type Person, type Provider, type Rival, type Room, type Row } from '../net/online';
 import { FriendsUi } from './friends';
 import type { Hud } from './hud';
-import { int, trouble } from './text';
+import { int, perks, trouble } from './text';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const reason = (e: unknown): string => {
@@ -45,16 +46,14 @@ const RULES = `Aynı ${DUEL_SHOTS} frikiği sırayla atarsınız, biri vururken 
 /** Çevrim içi sayısı, istekler ve düello çağrısı bu aralıkla sorulur, ms */
 const PING = 30000;
 const LOGIN: Record<Provider, string> = { google: 'Google', apple: 'Apple' };
-/** Misafire üyeliğin ne işe yaradığı */
 /** Misafir ad yazmak isteyince */
 const ONLY = 'Sadece üyeler ad verebilir.';
-const WHY = 'Üyelik ücretsiz, Google hesabın yeter. Adın tabloda görünür, düello yapar, arkadaş eklersin. Telefonun değişse de seviyen ve puanların kaybolmaz.';
 /** Kendiliğinden açılan pencere: önce sonuç görülsün diye bekler, sonra parmak yanlışlıkla değmesin diye kısa süre basılmaz, ms */
 const LOOK = 1700;
 const GUARD = 700;
 /** Hatırlatma sırası gelmediyse de adsız misafire spikerin laf atma olasılığı */
 const TEASE = 0.25;
-/** Giriş sayfasından dönünce sürdürülecek iş: 'duello', 'tablo', 'arkadas' ya da 'd:KOD' */
+/** Giriş sayfasından dönünce sürdürülecek iş: 'duello', 'meydan', 'tablo', 'arkadas' ya da 'd:KOD' */
 const BACK = '9.15/donus';
 /** Google, Instagram gibi uygulamaların içindeki tarayıcıda giriş sayfasını açmaz */
 const CAGED = /Instagram|FBAN|FBAV|FB_IAB|TikTok|musical_ly|Snapchat|; wv\)/;
@@ -167,6 +166,7 @@ export class OnlineUi {
         void this.fillBoard();
       });
     this.press('duel', () => this.openDuels());
+    this.press('dare', () => this.dare());
     this.press('duelClose', () => this.duelBox.close());
     this.duelBox.addEventListener('close', () => {
       this.turn++;
@@ -422,11 +422,13 @@ export class OnlineUi {
   }
 
   /** Üyelik penceresi. back: dönüşte sürdürülecek iş; nudge: oyuncu istemeden, oyun sonunda açıldı */
-  private askLogin(back = '', title = 'Üye ol', text = WHY, nudge = false): void {
+  private askLogin(back = '', title = 'Üye ol', text = '', nudge = false): void {
     this.back = back;
     this.nudging = nudge;
     $('loginTitle').textContent = title;
     $('loginText').textContent = text;
+    const { saved } = this;
+    $('loginPerks').replaceChildren(...perks(levelOf(saved.xp).level, streakDays(saved.streak, today())).map((t) => tag('li', t)));
     $('loginClose').firstElementChild!.textContent = nudge ? 'Şimdi değil' : 'Misafir olarak devam et';
     $('loginOnly').textContent = ONLY;
     this.on.open(this.loginBox);
@@ -441,15 +443,16 @@ export class OnlineUi {
   }
 
   /** Misafir oynadığını bilmeyene arada bir, oyun bitince üyeliği anlatır. place: "Bu hafta 3. sıradasın" */
-  private async nudge(place = ''): Promise<void> {
+  private async nudge(record: boolean, place = ''): Promise<void> {
     const { ended, saved } = this;
-    if (this.member || !this.canLogin || !due(saved.nudge)) return;
+    if (this.member || !this.canLogin || !due(saved.nudge, record)) return;
     await sleep(LOOK);
     if (ended !== this.ended || this.game.phase !== 'over' || this.member || document.hidden || document.querySelector('dialog[open]')) return;
     saved.nudge = { games: 0, at: Date.now(), no: saved.nudge.no };
     save(saved);
-    if (place && !saved.name) this.askLogin('tablo', `${place}!`, `Ama misafir oynadığın için adın tabloda yok. ${WHY}`, true);
-    else this.askLogin('', 'Misafir oynuyorsun', WHY, true);
+    const total = int(this.game.total);
+    if (place && !saved.name) this.askLogin('tablo', record ? 'Yeni rekor!' : `${place}!`, `${record ? `${total} puanla ${place.replace('Bu', 'bu')}. ` : ''}Misafir oynadığın için adın tabloda yok.`, true);
+    else this.askLogin('', record ? 'Yeni rekor!' : 'Misafir oynuyorsun', record ? `${total} puanlık rekorun yalnızca bu telefonda duruyor.` : '', true);
   }
 
   /** Soyunma odasından: sırttaki ad takma addır */
@@ -514,10 +517,9 @@ export class OnlineUi {
       /* kayıt kapalıysa ana ekranda kalır */
     }
     const resume = () => {
-      if (back === 'duello') this.openDuels();
-      else if (back === 'tablo') this.openBoard();
+      if (back === 'tablo') this.openBoard();
       else if (back === 'arkadas') this.friends.open('arkadas');
-      else if (back.startsWith('d:')) void this.showDuel(back.slice(2));
+      else if (back) this.enter(back);
     };
     try {
       if (!code) throw new OnlineError('giris_olmadi');
@@ -653,12 +655,19 @@ export class OnlineUi {
     return ++this.turn;
   }
 
+  /** Düelloya kalınan yerden girer. back: 'duello', 'meydan' ya da 'd:KOD' */
+  private enter(back: string): void {
+    if (back === 'duello') this.openDuels();
+    else if (back === 'meydan') void this.pick();
+    else void this.showDuel(back.slice(2));
+  }
+
   /** Misafire düello yerine girişi gösterir; dönüşte aynı pencere açılır. */
   private async door(back: string, title: string, text: string): Promise<void> {
     const turn = this.scene(title, text, []);
     if (!this.canLogin) await this.who();
     if (turn !== this.turn) return;
-    if (this.member) return back === 'duello' ? this.openDuels() : this.showDuel(back.slice(2));
+    if (this.member) return this.enter(back);
     this.back = back;
     if (this.canLogin) $('duelLogin').hidden = false;
     else $('duelText').textContent = trouble('');
@@ -728,6 +737,12 @@ export class OnlineUi {
     } catch (e) {
       if (turn === this.turn) this.trouble(e);
     }
+  }
+
+  /** Oyun sonundan: arkadaşını düelloya çağırır */
+  private dare(): void {
+    if (this.member) void this.pick();
+    else void this.door('meydan', 'Meydan oku', `Arkadaşına link gönder, canlı düello yapın. ${RULES} İkinizin de üye olması gerekir.`);
   }
 
   /** Çevrim içi arkadaşı varsa kimi çağıracağını sorar, yoksa doğrudan link hazırlar. */
@@ -1008,7 +1023,7 @@ export class OnlineUi {
   }
 
   /** Oyun bitti: atışlar gönderilir, sıra ya da düello sonucu gelince yazılır. */
-  async over(): Promise<void> {
+  async over(record: boolean): Promise<void> {
     const { game } = this;
     this.turn++;
     const { ended } = this;
@@ -1019,6 +1034,8 @@ export class OnlineUi {
     $('overTable').replaceChildren();
     $('overName').hidden = $('overFriend').hidden = true;
     this.overDone = null;
+    // Düellonun sonunda rövanş ve yeni düello düğmeleri var
+    $('dare').hidden = duel || !this.online.enabled;
     $('overOnline').hidden = !this.online.enabled || (!duel && (!game.results.length || !game.total));
     if (duel) {
       // Sonucu follow yazar
@@ -1034,11 +1051,11 @@ export class OnlineUi {
     try {
       const f = await this.online.finish(shotsOf(game));
       // Geciken yanıt, bu arada başlayan yeni oyuna yazılmaz
-      if (ended === this.ended) void this.nudge(this.placed(f));
+      if (ended === this.ended) void this.nudge(record, this.placed(f));
     } catch (e) {
       const code = e instanceof OnlineError ? e.code : '';
       if (code === 'saklandi') this.late = ended;
-      void this.nudge();
+      void this.nudge(record);
       if (ended === this.ended) line.textContent = code === 'surum' ? trouble('surum') : code === 'saklandi' ? 'İnternet yok. Puanın saklandı, bağlanınca tabloya yazılır.' : 'Puanın sunucuya gönderilemedi, sayılmadı.';
     }
   }
@@ -1052,6 +1069,7 @@ export class OnlineUi {
       // Misafire üyelik önerilir, üyeye yalnızca eksik adı sorulur
       $('overName').hidden = !!name && !this.canLogin;
       $('overName').firstElementChild!.textContent = this.canLogin ? 'Üye ol, adın tabloya girsin' : 'Adını yaz, tabloya gir';
+      $('overName').lastElementChild!.textContent = this.canLogin ? 'Ücretsiz, Google hesabın yeter' : '';
     };
     this.overDone = tell;
     tell();

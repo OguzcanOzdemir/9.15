@@ -143,11 +143,12 @@
           <p id="overRank"></p>
           <ol class="table" id="overTable"></ol>
           <button class="mode" id="overFriend" hidden><b></b></button>
-          <button class="mode" id="overName" hidden><b>Adını yaz, tabloya gir</b></button>
+          <button class="mode" id="overName" hidden><b></b><small></small></button>
         </div>
       </div>
       <div class="dock">
         <button class="go" id="again"><b>Yeniden oyna</b></button>
+        <button class="go vs" id="dare" hidden><b>Meydan oku</b><small>Arkadaşınla düello</small></button>
         <div class="pair">
           <button class="mode" id="share"><b>Paylaş</b></button>
           <button class="mode" id="home"><b>Ana menü</b></button>
@@ -265,6 +266,7 @@
     <dialog id="loginBox">
       <h2 id="loginTitle"></h2>
       <p id="loginText"></p>
+      <ul class="perks" id="loginPerks"></ul>
       <div class="stack" data-logins></div>
       <p class="bad" data-login-bad role="alert"></p>
       <button class="mode" id="loginClose"><b></b></button>
