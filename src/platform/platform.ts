@@ -22,8 +22,10 @@ export interface Platform {
   start(): void;
   /** Kısa titreşim, ms; dizi sevinç titreşimidir */
   buzz(pattern: number | number[]): void;
-  /** Paylaşım penceresini açar, yoksa panoya kopyalar */
-  share(text: string, url: string): Promise<'acildi' | 'kopyalandi' | 'olmadi'>;
+  /** Resim tarayıcıdaki gibi indirilebilir; uygulamada paylaşım penceresinden kaydedilir */
+  readonly saves: boolean;
+  /** Paylaşım penceresini açar, yoksa yazıyı panoya kopyalar. image gönderilemiyorsa yalnızca yazı gider */
+  share(text: string, url: string, image?: File | null): Promise<'acildi' | 'kopyalandi' | 'olmadi'>;
   /** Giriş sayfasını açar. Giriş olursa oyun baştan yüklenir; söz yalnızca oyuncu vazgeçip dönerse tutulur. */
   visit(url: string): Promise<void>;
 }

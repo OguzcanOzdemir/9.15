@@ -1,5 +1,6 @@
 import { platform } from '#platform';
-import { nearMiss, type BonusId } from '../core/scoring';
+import type { Mode, ShotResult } from '../core/game';
+import { kmh, nearMiss, type BonusId } from '../core/scoring';
 import type { Setup } from '../physics/setup';
 import type { Outcome } from '../physics/simulate';
 
@@ -74,3 +75,26 @@ export function trouble(code: string): string {
     default: return 'Sunucuya ulaşılamadı. Bağlantını kontrol edip yeniden dene.';
   }
 }
+
+/** Menüdeki söz: süren gün serisini hatırlatır. played: bugünün maçı oynandı */
+export const motto = (days: number, played: boolean): string =>
+  days && !played ? `Günün maçıyla serini ${days + 1} güne çıkar.` : days > 1 ? `${days} gün üst üste oynadın.` : 'Fiskeyi at, doksana as.';
+
+/** Günün maçı bitince gün serisi; gece yarısından sonra biten maçta da sürer */
+export const streakCall = (days: number): string => `${days > 1 ? `${days} gün üst üste!` : 'Seri başladı!'} Yarın da oyna, ${days + 1} gün olsun.`;
+
+/** Üyeliğin oyuncuya ne kazandırdığı; elindekini adıyla söyler */
+export const perks = (level: number, days: number): string[] => [
+  'Adın tabloda görünür',
+  `${level > 1 ? `${level}. seviyeni` : 'Seviyeni'}${days > 1 ? `, ${days} günlük serini` : ''} ve rekorlarını kaybetmezsin`,
+  'Düello yapar, arkadaş eklersin',
+  'Ücretsiz, şifre gerekmez',
+];
+
+export const MODES: Record<Mode, string> = { duello: 'Düello', sonsuz: 'Sonsuz', sure: 'Süreye karşı', gunluk: 'Günün maçı' };
+
+/** "Bu hafta 3. sıradasın"; sıra bilinmiyorsa boş */
+export const placeOf = (mode: Mode, rank: number | undefined, end: 'sıradasın' | 'sıradayım'): string => (rank ? `${mode === 'gunluk' ? 'Bugünün maçında' : 'Bu hafta'} ${int(rank)}. ${end}` : '');
+
+/** En sert golün hızı, km/s; gol yoksa 0 */
+export const fastest = (results: readonly ShotResult[]): number => Math.max(0, ...results.filter((r) => r.flight.outcome === 'goal').map((r) => kmh(r.flight)));

@@ -4,6 +4,9 @@
 --   select private.ban('OYUNCU');                  adı ve puanları kaldırır; ad vermeyi, düelloyu ve arkadaşlığı kapatır
 --   update private.reports set closed = true where player = 'OYUNCU';   bakıldı, yapılacak bir şey yok
 
+-- Oyuncu kaydına yazan istekler sıraya girmesin: kilit hemen alınamazsa kurulum vazgeçer
+set local lock_timeout = '2s';
+
 -- a, b'yi engelledi
 create table private.blocks (
   a uuid not null references auth.users (id) on delete cascade,
@@ -180,34 +183,136 @@ begin
   return d.next;
 end $$;
 
-/* tag: satırdaki oyuncu bildirilebilsin ve engellenebilsin diye; numaralı misafirin yoktur. Oyuncunun engellediği kişi ona görünmez. */
-create or replace function public.leaders(p_mode text, p_period text default 'hafta') returns jsonb language sql stable security definer set search_path = '' as $$
-  with b as materialized (select * from private.scores(p_mode, case when p_period = 'tum' then '-infinity' else private.week_start() end, 'infinity', private.today())),
-  ranked as (select *, rank() over (order by total desc) as rank, row_number() over (order by total desc, at) as n,
-    row_number() over (partition by player order by total desc, at) as own from b where name is not null)
-  select jsonb_build_object(
-    'players', (select count(distinct player) from ranked),
-    'unnamed', (select count(distinct player) from b where name is null),
-    'rows', coalesce((select jsonb_agg(jsonb_build_object('rank', r.rank, 'name', r.name, 'total', r.total, 'goals', r.goals, 'me', r.player is not distinct from auth.uid(),
-        'tag', (select p.tag from public.players p where p.id = r.player and not p.guest)) order by r.n)
-      from ranked r where (r.n <= 100 or (r.player = auth.uid() and r.own = 1)) and not exists (select from private.blocks where a = auth.uid() and b = r.player)), '[]'),
-    'last', case when p_mode = 'gunluk' or p_period <> 'tum' then (select jsonb_build_object('name', name, 'total', total)
-      from private.scores(p_mode, private.week_start() - interval '7 days', private.week_start(), private.today() - 1) where name is not null order by total desc, at limit 1) end)
-$$;
+/* tag: satırdaki oyuncu bildirilebilsin ve engellenebilsin diye tabloyla birlikte saklanır; numaralı misafirin yoktur */
+create or replace function private.board(p_mode text, p_start date, p_age interval) returns private.boards
+language plpgsql volatile set search_path = '' as $$
+declare
+  b private.boards;
+  since timestamptz := p_start::timestamp at time zone 'Europe/Istanbul';
+begin
+  select * into b from private.boards where mode = p_mode and start = p_start;
+  if not private.turn(p_mode || p_start, b.at, p_age) then return b; end if;
 
-create or replace function public.duelists(p_period text default 'tum') returns jsonb language sql stable security definer set search_path = '' as $$
-  with tally as (
-    select g.player, p.name, p.tag, count(*) as played, count(*) filter (where g.result = 1) as won, count(*) filter (where g.result = -1) as lost, max(g.finished_at) as at
-    from public.games g join public.players p on p.id = g.player and not p.guest
-    where g.result is not null and (p_period = 'tum' or g.finished_at >= private.week_start())
-    group by g.player, p.name, p.tag
-  ), ranked as (
-    select *, rank() over (order by won desc, lost, played desc) as rank, row_number() over (order by won desc, lost, played desc, at) as n from tally
-  )
+  with s as materialized (
+    select p.id as player, p.name, case when not p.guest then p.tag end as tag, g.total, g.finished_at as at from public.players p join public.games g on g.player = p.id
+    where p.name is not null and g.mode = p_mode and g.total > 0 and case when p_mode = 'gunluk' then g.day = p_start else g.finished_at >= since end
+  ),
+  top as (
+    select t.*, (select g.goals from public.games g where g.player = t.player and g.mode = p_mode and g.total = t.total and g.finished_at = t.at limit 1) as goals
+    from (select *, rank() over (order by total desc) as rank from s order by total desc, at limit 100) t
+  ),
+  n as (select count(distinct player) as named from s),
+  -- Adı olan olmayan bütün oyuncular
+  a as (select count(*) as everyone from (
+    select from public.games g where g.player is not null and g.mode = p_mode and g.total > 0
+      and case when p_mode = 'gunluk' then g.day = p_start else g.finished_at >= since end group by g.player) x)
+  select p_mode, p_start, clock_timestamp(), jsonb_build_object(
+    'players', n.named,
+    'unnamed', a.everyone - n.named,
+    'rows', coalesce((select jsonb_agg(jsonb_build_object('player', player, 'tag', tag, 'rank', rank, 'name', name, 'total', total, 'goals', goals, 'at', at) order by total desc, at) from top), '[]'),
+    -- Geçen haftanın ya da dünün birincisi; her oyuncunun en iyisine dizinden bakılır
+    'last', case when p_mode = 'gunluk' or isfinite(p_start) then (
+      select jsonb_build_object('name', p.name, 'total', x.total) from public.players p cross join lateral (
+        select g.total, g.finished_at from public.games g where g.player = p.id and g.mode = p_mode and g.total > 0
+          and case when p_mode = 'gunluk' then g.day = p_start - 1 else g.finished_at >= since - interval '7 days' and g.finished_at < since end
+        order by g.total desc, g.finished_at limit 1) x
+      where p.name is not null order by x.total desc, x.finished_at limit 1) end),
+    coalesce((select array_agg(total order by total) from s), '{}')
+    into b from n, a;
+  insert into private.boards values (b.*) on conflict (mode, start) do update set at = excluded.at, data = excluded.data, totals = excluded.totals;
+  return b;
+end $$;
+
+/* Oyuncunun engellediği kişi ona görünmez */
+create or replace function public.leaders(p_mode text, p_period text default 'hafta') returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare
+  u uuid := auth.uid();
+  my_name text;
+  my_total integer;
+  my_goals integer;
+  my_at timestamptz;
+  b private.boards;
+  first date := case when p_mode = 'gunluk' then private.today() when p_period = 'tum' then '-infinity'
+    else (private.week_start() at time zone 'Europe/Istanbul')::date end;
+begin
+  if p_mode is null or p_mode not in ('sonsuz', 'sure', 'gunluk') then return jsonb_build_object('players', 0, 'unnamed', 0, 'rows', '[]'::jsonb, 'last', null); end if;
+  b := private.board(p_mode, first);
+  select name into my_name from public.players where id = u;
+  if my_name is not null then
+    select total, goals, finished_at into my_total, my_goals, my_at from public.games where player = u and mode = p_mode and total > 0
+      and case when p_mode = 'gunluk' then day = first else finished_at >= first::timestamp at time zone 'Europe/Istanbul' end
+      order by total desc, finished_at limit 1;
+  end if;
+  return (b.data - 'rows') || jsonb_build_object('rows', (
+    with r as (
+      select (x->>'rank')::integer as rank, x->>'name' as name, (x->>'total')::integer as total, (x->>'goals')::integer as goals,
+        (x->>'at')::timestamptz as at, (x->>'player')::uuid is not distinct from u as me, x->'tag' as tag from jsonb_array_elements(b.data->'rows') x
+        where not exists (select from private.blocks where a = u and private.blocks.b = (x->>'player')::uuid)
+    ), a as (
+      select * from r
+      union all
+      select private.rank_in(b, my_total), my_name, my_total, my_goals, my_at, true, null
+        where my_total is not null and not exists (select from r where me and total >= my_total)
+    )
+    select coalesce(jsonb_agg(jsonb_build_object('rank', rank, 'name', case when me then coalesce(my_name, name) else name end,
+      'total', total, 'goals', goals, 'me', me, 'tag', tag) order by total desc, at), '[]') from a));
+end $$;
+
+create or replace function private.duel_board(p_start date) returns jsonb
+language plpgsql volatile set search_path = '' as $$
+declare b private.boards;
+begin
+  select * into b from private.boards where mode = 'duello' and start = p_start;
+  if private.turn('duello' || p_start, b.at, '2 minutes') then
+    with tally as (
+      select g.player, p.name, p.tag, count(*) as played, count(*) filter (where g.result = 1) as won, count(*) filter (where g.result = -1) as lost, max(g.finished_at) as at
+      from public.games g join public.players p on p.id = g.player and not p.guest
+      where g.result is not null and (p_start = '-infinity' or g.finished_at >= p_start::timestamp at time zone 'Europe/Istanbul')
+      group by g.player, p.name, p.tag
+    ), ranked as (
+      select player, jsonb_build_object('rank', rank() over (order by won desc, lost, played desc), 'name', name, 'tag', tag, 'played', played, 'won', won, 'lost', lost) as line,
+        row_number() over (order by won desc, lost, played desc, at) as n from tally
+    )
+    select jsonb_build_object('players', count(*),
+      'rows', coalesce(jsonb_agg(line || jsonb_build_object('player', player) order by n) filter (where n <= 50), '[]'),
+      'rest', coalesce(jsonb_object_agg(player, line) filter (where n > 50), '{}')) into b.data from ranked;
+    insert into private.boards values ('duello', p_start, clock_timestamp(), b.data, '{}') on conflict (mode, start) do update set at = excluded.at, data = excluded.data;
+  end if;
+  return b.data;
+end $$;
+
+create or replace function public.duelists(p_period text default 'tum') returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare
+  u uuid := auth.uid();
+  b jsonb := private.duel_board(case when p_period = 'tum' then '-infinity' else (private.week_start() at time zone 'Europe/Istanbul')::date end);
+  mine jsonb := b->'rest'->u::text;
+begin
+  return jsonb_build_object('players', b->'players', 'rows',
+    (select coalesce(jsonb_agg(x - 'player' || jsonb_build_object('me', (x->>'player')::uuid is not distinct from u) order by n), '[]') from jsonb_array_elements(b->'rows') with ordinality r (x, n)
+      where not exists (select from private.blocks where a = u and private.blocks.b = (x->>'player')::uuid))
+    || case when mine is null then '[]' else jsonb_build_array(mine || '{"me": true}') end);
+end $$;
+
+create or replace function public.players(p_skip integer default 0) returns jsonb
+language sql volatile security definer set search_path = '' as $$
+  with here as materialized (select distinct player as id from private.online where player is not null and seen_at > now() - interval '50 seconds'),
+  bonds as materialized (select case when a = auth.uid() then b else a end as id, private.bond(a, b) = 'arkadas' as friend from private.friends where a = auth.uid() or b = auth.uid()),
+  -- Engelleyen ve engellenen birbirini görmez
+  walls as materialized (select case when a = auth.uid() then b else a end as id from private.blocks where a = auth.uid() or b = auth.uid()),
+  l as materialized (select p.id, p.name, p.seen_at, h.id is not null as here, b.friend from public.players p
+    left join auth.users m on m.id = p.id and not m.is_anonymous left join here h on h.id = p.id left join bonds b on b.id = p.id
+    where not p.guest and p.id not in (select id from walls) and (m.id is not null or p.id = auth.uid() or b.id is not null or private.listed(auth.uid(), p))),
+  near as (select l.*, row_number() over (order by l.id = auth.uid() desc nulls last, nullif(l.friend, false) desc nulls last, private.fold(l.name)) as n from l where l.here and p_skip = 0),
+  far as (select l.* from l where not l.here order by l.seen_at desc, l.id offset greatest(p_skip, 0) limit 50)
   select jsonb_build_object(
-    'players', (select count(*) from ranked),
-    'rows', coalesce((select jsonb_agg(jsonb_build_object('rank', rank, 'name', name, 'played', played, 'won', won, 'lost', lost, 'me', player is not distinct from auth.uid(), 'tag', tag) order by n)
-      from ranked r where (n <= 50 or player = auth.uid()) and not exists (select from private.blocks where a = auth.uid() and b = r.player)), '[]'))
+    'online', private.online_count(),
+    'playing', (select count(distinct coalesce(player, id)) from private.online where play and seen_at > now() - interval '50 seconds'),
+    'named', (select count(*) from l where here),
+    'total', (select count(*) from l),
+    'near', coalesce((select jsonb_agg(private.card(auth.uid(), p) order by x.n) from near x join public.players p on p.id = x.id where x.n <= 100), '[]'),
+    'far', coalesce((select jsonb_agg(private.card(auth.uid(), p) order by x.seen_at desc, x.id) from far x join public.players p on p.id = x.id), '[]'))
 $$;
 
 /* Girilen hesap misafirin oyunlarını, düellolarını, adını, engellerini ve şikâyetlerini devralır; misafir hesabı silinir */

@@ -8,6 +8,7 @@ import { repairLook, unlocksAt } from './core/locker';
 import { BALLS, fillMissions, levelOf, missionOf, trackMissions } from './core/progress';
 import { keyOf, LINES, Spiker, WORN } from './core/spiker';
 import { load, loadAlbum, loadHeard, save, today } from './core/storage';
+import { joinStreak } from './core/streak';
 import { kmh, multFor } from './core/scoring';
 import { bindControls } from './input/controls';
 import { Assets } from './scene/assets';
@@ -17,12 +18,13 @@ import { SHOW_END, SHOW_TAIL, STEPS } from './scene/show';
 import { Stage } from './scene/stage';
 import { World } from './scene/world';
 import { Cloud } from './net/cloud';
-import { move } from './net/move';
+import { HOME, move } from './net/move';
 import { Online } from './net/online';
+import { ShareCard } from './ui/card';
 import { Hud } from './ui/hud';
 import { LockerUi } from './ui/locker';
 import { OnlineUi } from './ui/online';
-import { int } from './ui/text';
+import { fastest, int, MODES, placeOf } from './ui/text';
 
 /** Ses paketinin özeti: yeni sözler gelince telefon eskisini önbellekten çalmasın */
 declare const __SES__: string;
@@ -159,9 +161,11 @@ async function boot(): Promise<void> {
     kick: (n, shot) => net.kicked(n, shot),
     pass: () => hud.passed(game),
     over: () => {
+      // Yarıda bırakılan maç seriye sayılmaz; gece yarısını geçen maç başladığı günündür
+      if (game.mode === 'gunluk') saved.streak = joinStreak(saved.streak, { from: saved.day, last: saved.day });
       const s = settle();
       hud.over(game, s.record, s.best, s.gained, saved);
-      void net.over();
+      void net.over(s.record);
       void cloud.sync();
       world.cheer(s.record ? 0.9 : 0.25);
       spiker.over(s.record, net.tease);
@@ -170,17 +174,18 @@ async function boot(): Promise<void> {
   });
   world.setSetup(game.setup, multFor(1));
 
-  const [pauseBox, helpBox, moreBox, settingsBox] = ['pauseBox', 'helpBox', 'moreBox', 'settingsBox'].map((id) => $<HTMLDialogElement>(id)) as [HTMLDialogElement, HTMLDialogElement, HTMLDialogElement, HTMLDialogElement];
+  const [pauseBox, helpBox, moreBox, settingsBox, shareBox] = ['pauseBox', 'helpBox', 'moreBox', 'settingsBox', 'shareBox'].map((id) => $<HTMLDialogElement>(id)) as [HTMLDialogElement, HTMLDialogElement, HTMLDialogElement, HTMLDialogElement, HTMLDialogElement];
   const open = (d: HTMLDialogElement) => {
     d.showModal();
     // Odak alttaki düğmeye gider ve kısa ekranda pencereyi aşağı kaydırır
     d.scrollTop = 0;
   };
-  const send = async (text: string, url: string) => {
-    const how = await platform.share(text, url);
+  const send = async (text: string, url: string, image: File | null = null) => {
+    const how = await platform.share(text, url, image);
     if (how === 'kopyalandi') hud.toast('Panoya kopyalandı', 'İstediğin yere yapıştır');
     else if (how === 'olmadi') hud.toast('Kopyalanamadı', 'Panoya izin verilmedi');
   };
+  const card = new ShareCard(open, send);
   const online = new Online(import.meta.env.VITE_SUPABASE_URL ?? '', import.meta.env.VITE_SUPABASE_KEY ?? '');
   /** Hesaptan gelen kıyafet oyunun ortasında değil, menüye dönünce giyilir. */
   let arrived = false;
@@ -248,7 +253,7 @@ async function boot(): Promise<void> {
     },
     toast: (a, b) => hud.toast(a, b),
   });
-  const boxes = [pauseBox, helpBox, moreBox, settingsBox, ...net.boxes];
+  const boxes = [pauseBox, helpBox, moreBox, settingsBox, shareBox, ...net.boxes];
   const blocked = () => boxes.some((b) => b.open);
   const controls = bindControls(game, world, { gesture: () => sound.unlock(), blocked, early: () => {
     hud.early();
@@ -313,10 +318,12 @@ async function boot(): Promise<void> {
   click('player', () => locker.open());
   click('share', () => {
     if (game.mode === 'duello') return net.openDuels();
-    const name = { duello: 'Düello', sonsuz: 'Sonsuz', sure: 'Süreye karşı', gunluk: `Günün maçı ${new Date().toLocaleDateString('tr-TR')}` }[game.mode];
     const marks = game.results.slice(-20).map((r) => (r.flight.outcome !== 'goal' ? '❌' : r.topCorner ? '🎯' : '⚽')).join('');
-    const text = `9.15 · ${name}\n${int(game.total)} puan, ${game.goals} gol\n${marks}`;
-    void send(text, platform.home);
+    const text = `9.15 · ${MODES[game.mode]}\n${int(game.total)} puan, ${game.goals} gol\n${marks}\nGeçebilir misin?`;
+    void card.show({
+      name: saved.name, mode: MODES[game.mode], total: int(game.total), foot: placeOf(game.mode, net.rank, 'sıradayım'),
+      stats: [[`${game.goals}/${game.results.length}`, 'gol'], [int(game.topStreak), 'en uzun seri'], [int(fastest(game.results)), 'en sert gol, km/s']],
+    }, text, HOME);
   });
   /** Düello iki kişiliktir, beklemeye alınamaz: pencere açıkken de sürer. */
   const live = () => game.mode === 'duello' && game.phase !== 'menu' && game.phase !== 'over';
@@ -461,7 +468,7 @@ async function boot(): Promise<void> {
     const q = new URLSearchParams(location.search);
     const [duel, code] = [q.get('d'), q.get('code')];
     const gaveUp = q.has('error') || location.hash.includes('error=');
-    if (duel || code || gaveUp) history.replaceState(null, '', location.pathname);
+    if (duel || code || gaveUp || q.has('skor')) history.replaceState(null, '', location.pathname);
     if (code || gaveUp) void net.signedIn(code);
     // Arkadaşın gönderdiği link doğrudan düelloyu açar
     if (duel) void net.showDuel(duel);

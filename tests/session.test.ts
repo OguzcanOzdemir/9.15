@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Shot } from '../src/core/judge';
+import { PART, type Shot } from '../src/core/judge';
 import { Online, type OnlineError } from '../src/net/online';
 
 const seg = (o: object) => btoa(JSON.stringify(o)).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
@@ -14,12 +14,14 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** Telefon: saklı oturumu ve sahte sunucusu. net: bağlantı var; dead: sunucu oturumu tanımıyor; late: sunucu eski anahtarı reddediyor; refuse: oyunu saymama nedeni */
+/** Telefon: saklı oturumu ve sahte sunucusu. net: bağlantı var; dead: sunucu oturumu tanımıyor; late: sunucu eski anahtarı reddediyor; refuse: oyunu saymama nedeni; old: sunucu işlevi parça tanımıyor */
 const phone = async (left: number) => {
   await import('@supabase/supabase-js');
   vi.useFakeTimers();
   vi.spyOn(console, 'error').mockImplementation(() => {});
-  const world = { net: true, dead: false, late: false, refuse: '' };
+  const world = { net: true, dead: false, late: false, refuse: '', old: false };
+  /** Sunucuya varan oyun parçaları */
+  const parts: { shots: Shot[]; at?: string; more?: boolean }[] = [];
   const seen: string[] = [];
   vi.stubGlobal('fetch', async (u: string | URL | Request, o?: RequestInit) => {
     const url = new URL(typeof u === 'string' ? u : u instanceof URL ? u.href : u.url);
@@ -35,7 +37,12 @@ const phone = async (left: number) => {
     if (url.pathname.endsWith('/signup')) return json(session('misafir', true, 3600));
     if (world.late) return json({ code: 'PGRST303', message: 'JWT expired' }, 401);
     if (url.pathname.endsWith('/start_game')) return json('oyun-1');
-    if (url.pathname.endsWith('/finish')) return world.refuse ? json({ error: world.refuse }, 422) : json({ total: 900, rank: 2 });
+    if (url.pathname.endsWith('/finish')) {
+      const part = JSON.parse(o!.body as string);
+      parts.push(part);
+      if (world.refuse) return json({ error: world.refuse }, 422);
+      return part.more && !world.old ? json({ at: `ara-${parts.length}` }) : json({ total: 900, rank: 2 });
+    }
     return json([]);
   });
   const map = new Map([['9.15/oturum', JSON.stringify(session('uye', false, left))]]);
@@ -48,8 +55,36 @@ const phone = async (left: number) => {
     for (let i = 0; i < 400 && !done; i++) await vi.advanceTimersByTimeAsync(250);
     return q;
   };
-  return { online: open(), open, map, world, seen, run, holder: () => (JSON.parse(map.get('9.15/oturum') ?? '{}') as { user?: { id: string } }).user?.id };
+  return { online: open(), open, map, world, seen, parts, run, holder: () => (JSON.parse(map.get('9.15/oturum') ?? '{}') as { user?: { id: string } }).user?.id };
 };
+
+describe('uzun oyun', () => {
+  const long = Array.from({ length: 2 * PART + 5 }, (_, i): Shot => [i / 1000, 1, 0, 0, 0.5, 1]);
+
+  it('parça parça gider, her parça öncekinin ara durumunu taşır', async () => {
+    const { online, parts, map, run } = await phone(3000);
+    online.begin('sonsuz', 5, '');
+    expect(await run(online.finish(long))).toEqual({ total: 900, rank: 2 });
+    expect(parts.map((p) => [p.shots.length, p.at, p.more])).toEqual([[PART, undefined, true], [PART, 'ara-1', true], [5, 'ara-2', false]]);
+    expect(parts.flatMap((p) => p.shots)).toEqual(long);
+    expect(map.has('9.15/bekleyen')).toBe(false);
+  });
+
+  it('parça tanımayan sunucu oyunun başını sayar', async () => {
+    const { online, parts, world, run } = await phone(3000);
+    world.old = true;
+    online.begin('sonsuz', 5, '');
+    expect(await run(online.finish(long))).toEqual({ total: 900, rank: 2 });
+    expect(parts).toHaveLength(1);
+  });
+
+  it('tam parçalık oyun tek istekte biter', async () => {
+    const { online, parts, run } = await phone(3000);
+    online.begin('sonsuz', 5, '');
+    await run(online.finish(long.slice(0, PART)));
+    expect(parts.map((p) => p.more)).toEqual([false]);
+  });
+});
 
 describe('oturum', () => {
   it('bağlantı kopukken anahtarı yenilenemeyen üye yabancı ya da misafir sayılmaz', async () => {

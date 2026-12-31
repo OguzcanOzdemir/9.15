@@ -1929,6 +1929,11 @@ function daySeed(day) {
 /** Golün ve kaçanın, belli olduktan sonra ekrana gelme gecikmesi, s */
 const SHOW_GOAL = .02;
 const SHOW_MISS = .08;
+const kickoff = () => ({
+	tally: fresh(),
+	goals: 0,
+	time: 0
+});
 const LIMITS = [
 	[-9, 9],
 	[0, 6],
@@ -1943,18 +1948,18 @@ const kickOf = (s) => valid(s) ? s : null;
 /**
 * Oyunu atışlardan yeniden oynar. Düelloda null, süresi dolan vuruştur. Kurallara uymayan, eksik ya da süreye sığmayan oyunda null döner.
 * need: oyuncunun atış sayısı; düelloda sunucu verir, vuruş sayısı değişmeden kurulan maç kendi sayısıyla biter
+* at: önceki parçaların bıraktığı yer; bu atışlarla ilerletilir
 */
-function judge(mode, seed, day, shots, need = shotsIn(mode)) {
+function judge(mode, seed, day, shots, need = shotsIn(mode), at = kickoff()) {
 	if (!Array.isArray(shots) || !shots.length || shots.length > 300 || !shots.every((x) => valid(x) || mode === "duello" && x === null)) return null;
 	const from = mode === "gunluk" ? day ? daySeed(day) : null : seed;
 	if (from === null) return null;
-	const s = fresh();
+	const s = at.tally;
+	if (s.index + shots.length > 6e3) return null;
 	const done = () => mode === "sonsuz" ? finished(mode, s) : s.index >= need;
-	let goals = 0;
-	let time = 0;
 	for (const shot of shots) {
 		if (s.index && done()) return null;
-		if (mode === "sure" && time > 120) return null;
+		if (mode === "sure" && at.time > 120) return null;
 		if (!shot) {
 			countPass(s);
 			s.index++;
@@ -1971,14 +1976,14 @@ function judge(mode, seed, day, shots, need = shotsIn(mode)) {
 		count(mode, s, f);
 		s.index++;
 		const goal = f.outcome === "goal";
-		if (goal) goals++;
-		time += RUNUP + f.decided + (goal ? SHOW_GOAL : SHOW_MISS) + SKIP_AFTER;
+		if (goal) at.goals++;
+		at.time += RUNUP + f.decided + (goal ? SHOW_GOAL : SHOW_MISS) + SKIP_AFTER;
 	}
 	if ((mode === "gunluk" || mode === "duello") && !done()) return null;
 	return {
 		total: s.total,
-		goals,
-		time
+		goals: at.goals,
+		time: at.time
 	};
 }
 // server/kimlik.ts
@@ -2048,6 +2053,21 @@ async function rpc(name, args) {
 		data: await r.json().catch(() => null)
 	};
 }
+/** Uzun oyunun ara durumu oyuncuda bekler; imzası tutmayan ya da başka oyunun durumu kabul edilmez */
+const signer = crypto.subtle.importKey("raw", new TextEncoder().encode(KEY), {
+	name: "HMAC",
+	hash: "SHA-256"
+}, false, ["sign", "verify"]);
+const sealed = (game, state) => new TextEncoder().encode(`ara ${game} ${state}`);
+async function seal(game, at) {
+	const state = JSON.stringify(at);
+	return `${btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign("HMAC", await signer, sealed(game, state)))))}.${state}`;
+}
+async function unseal(game, text) {
+	const [, sign, state] = typeof text === "string" && /^([A-Za-z0-9+/]{43}=)\.(.+)$/.exec(text) || [];
+	if (!sign || !state) return null;
+	return await crypto.subtle.verify("HMAC", await signer, Uint8Array.from(atob(sign), (c) => c.charCodeAt(0)), sealed(game, state)) ? JSON.parse(state) : null;
+}
 serve(async (r) => {
 	const text = await r.text();
 	if (text.length > MAX_BODY) return refuse("cok_uzun", 413);
@@ -2085,9 +2105,12 @@ serve(async (r) => {
 		goals: 0,
 		time: 0
 	};
+	const at = body.at === void 0 ? kickoff() : await unseal(body.game, body.at);
+	if (!at) return refuse("gecersiz", 422);
 	if (!g.finished) {
-		const j = judge(g.mode, g.seed, g.day, body.shots);
+		const j = judge(g.mode, g.seed, g.day, body.shots, void 0, at);
 		if (!j) return refuse("gecersiz", 422);
+		if (body.more === true && g.mode === "sonsuz") return reply(200, { at: await seal(body.game, at) });
 		if (g.elapsed < j.time - LATE) return refuse("cok_hizli", 422);
 		v = j;
 	}
@@ -2096,7 +2119,7 @@ serve(async (r) => {
 		p_player: player,
 		p_total: v.total,
 		p_goals: v.goals,
-		p_shots: Array.isArray(body.shots) ? body.shots.length : 0
+		p_shots: at.tally.index
 	});
 	return w.ok ? reply(200, w.data) : refuse("sunucu", 502);
 });

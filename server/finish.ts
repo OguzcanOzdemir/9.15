@@ -2,7 +2,7 @@
  * Sunucu işlevi: biten oyunun atışlarını yeniden hesaplar ve puanı yazar. Tarayıcının söylediği puana bakılmaz.
  * `npm run sunucu` bunu oyunun fiziğiyle birlikte supabase/functions/finish/index.js dosyasına paketler.
  */
-import { ENGINE, judge, kickOf } from '../src/core/judge';
+import { ENGINE, judge, kickoff, kickOf, type Half } from '../src/core/judge';
 import type { Mode } from '../src/core/rules';
 import { KEY, refuse, reply, serve, URL_, whoIs } from './kimlik';
 
@@ -14,6 +14,20 @@ const MAX_BODY = 60_000;
 async function rpc(name: string, args: object): Promise<{ ok: boolean; data: any }> {
   const r = await fetch(`${URL_}/rest/v1/rpc/${name}`, { method: 'POST', headers: { ...SELF, 'Content-Type': 'application/json' }, body: JSON.stringify(args) });
   return { ok: r.ok, data: await r.json().catch(() => null) };
+}
+
+/** Uzun oyunun ara durumu oyuncuda bekler; imzası tutmayan ya da başka oyunun durumu kabul edilmez */
+const signer = crypto.subtle.importKey('raw', new TextEncoder().encode(KEY), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+const sealed = (game: string, state: string) => new TextEncoder().encode(`ara ${game} ${state}`);
+async function seal(game: string, at: Half): Promise<string> {
+  const state = JSON.stringify(at);
+  return `${btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign('HMAC', await signer, sealed(game, state)))))}.${state}`;
+}
+async function unseal(game: string, text: unknown): Promise<Half | null> {
+  const [, sign, state] = (typeof text === 'string' && /^([A-Za-z0-9+/]{43}=)\.(.+)$/.exec(text)) || [];
+  if (!sign || !state) return null;
+  const ok = await crypto.subtle.verify('HMAC', await signer, Uint8Array.from(atob(sign), (c) => c.charCodeAt(0)), sealed(game, state));
+  return ok ? JSON.parse(state) : null;
 }
 
 serve(async (r) => {
@@ -41,12 +55,15 @@ serve(async (r) => {
   }
   // Bitmiş oyunun puanı değişmez; record_game kayıtlı sonucu geri verir
   let v = { total: g.total ?? 0, goals: 0, time: 0 };
+  const at = body.at === undefined ? kickoff() : await unseal(body.game, body.at);
+  if (!at) return refuse('gecersiz', 422);
   if (!g.finished) {
-    const j = judge(g.mode as Mode, g.seed, g.day, body.shots);
+    const j = judge(g.mode as Mode, g.seed, g.day, body.shots, undefined, at);
     if (!j) return refuse('gecersiz', 422);
+    if (body.more === true && g.mode === 'sonsuz') return reply(200, { at: await seal(body.game, at) });
     if (g.elapsed < j.time - LATE) return refuse('cok_hizli', 422);
     v = j;
   }
-  const w = await rpc('record_game', { p_game: body.game, p_player: player, p_total: v.total, p_goals: v.goals, p_shots: Array.isArray(body.shots) ? body.shots.length : 0 });
+  const w = await rpc('record_game', { p_game: body.game, p_player: player, p_total: v.total, p_goals: v.goals, p_shots: at.tally.index });
   return w.ok ? reply(200, w.data) : refuse('sunucu', 502);
 });

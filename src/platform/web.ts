@@ -21,11 +21,14 @@ export const platform: Platform = {
   buzz(pattern) {
     navigator.vibrate?.(pattern);
   },
-  async share(text, url) {
+  saves: true,
+  async share(text, url, image) {
+    const words = { text, url };
+    const whole = image ? { files: [image], text: `${text}\n${url}` } : words;
     try {
       if (navigator.share) {
         // Pencereyi kapatmak hata sayılmaz
-        await navigator.share({ text, url }).catch(() => {});
+        await navigator.share(!image || navigator.canShare?.(whole) ? whole : words).catch(() => {});
         return 'acildi';
       }
       await navigator.clipboard.writeText(`${text}\n${url}`);

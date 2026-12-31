@@ -100,7 +100,7 @@
       <button class="live" id="live" hidden></button>
       <div class="title">
         <h1><img src="/src/logo.svg" alt="9.15 frikik oyunu" /></h1>
-        <p>Fiskeyi at, doksana as.</p>
+        <p id="motto">Fiskeyi at, doksana as.</p>
       </div>
       <div class="dock">
         <button class="go" id="play"><b>Oyna</b><small>Tek başına, üç can</small></button>
@@ -144,17 +144,30 @@
           <ol class="table" id="overTable"></ol>
           <button class="mode" id="overFriend" hidden><b></b></button>
           <button class="link" id="overReport" hidden>Rakibi şikâyet et ya da engelle</button>
-          <button class="mode" id="overName" hidden><b>Adını yaz, tabloya gir</b></button>
+          <button class="mode" id="overName" hidden><b></b><small></small></button>
         </div>
       </div>
       <div class="dock">
         <button class="go" id="again"><b>Yeniden oyna</b></button>
+        <button class="go vs" id="dare" hidden><b>Meydan oku</b><small>Arkadaşınla düello</small></button>
         <div class="pair">
-          <button class="mode" id="share"><b>Paylaş</b></button>
+          <button class="mode" id="share"><b>Skoru paylaş</b></button>
           <button class="mode" id="home"><b>Ana menü</b></button>
         </div>
       </div>
     </section>
+
+    <dialog id="shareBox">
+      <h2>Skorunu paylaş</h2>
+      <img id="shareCard" width="1080" height="1920" alt="" />
+      <div class="stack">
+        <button class="go" id="shareSend"><b>Paylaş</b></button>
+        <div class="pair">
+          <a class="mode" id="shareSave" download="915-skorum.jpg"><b>Resmi indir</b></a>
+          <button class="mode" id="shareClose"><b>Kapat</b></button>
+        </div>
+      </div>
+    </dialog>
 
     <dialog id="pauseBox">
       <h2 id="pauseTitle">Duraklatıldı</h2>
@@ -245,7 +258,7 @@
       <h2>Modlar</h2>
       <div class="stack">
         <button class="mode" id="playSure"><b>Süreye karşı</b><small>2 dakikada toplayabildiğin kadar puan</small><small class="best" id="bestSure"></small></button>
-        <button class="mode" id="playDay"><b>Günün maçı</b><small>Bugün herkese aynı 10 frikik</small><small class="best" id="bestDay"></small></button>
+        <button class="mode" id="playDay"><b>Günün maçı</b><small>Bugün herkese aynı 10 frikik</small><small class="best" id="streak"></small><small class="best" id="bestDay"></small></button>
       </div>
       <h3>Görevler</h3>
       <ul class="missions" data-missions aria-label="Görevler"></ul>
@@ -268,6 +281,7 @@
     <dialog id="loginBox">
       <h2 id="loginTitle"></h2>
       <p id="loginText"></p>
+      <ul class="perks" id="loginPerks"></ul>
       <div class="stack" data-logins></div>
       <p class="bad" data-login-bad role="alert"></p>
       <button class="mode" id="loginClose"><b></b></button>

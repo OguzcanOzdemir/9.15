@@ -1,5 +1,6 @@
 import { App } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
+import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 import { Share } from '@capacitor/share';
 import { HOME } from '../net/move';
@@ -12,6 +13,14 @@ async function arrive(url: string): Promise<void> {
   const query = search || hash.slice(1);
   if (query) location.search = query;
 }
+
+const base64 = (file: Blob): Promise<string> =>
+  new Promise((done, fail) => {
+    const r = new FileReader();
+    r.onload = () => done((r.result as string).split(',')[1]!);
+    r.onerror = () => fail(r.error);
+    r.readAsDataURL(file);
+  });
 
 /** iOS ve Android uygulamalarının ortak işleri */
 export const app: Omit<Platform, 'update' | 'logins'> = {
@@ -35,9 +44,12 @@ export const app: Omit<Platform, 'update' | 'logins'> = {
     if (Array.isArray(pattern)) void Haptics.notification({ type: NotificationType.Success });
     else if (pattern) void Haptics.impact({ style: pattern < 22 ? ImpactStyle.Light : pattern < 34 ? ImpactStyle.Medium : ImpactStyle.Heavy });
   },
-  async share(text, url) {
+  saves: false,
+  async share(text, url, image) {
+    // Telefonun paylaşım penceresi resmi dosya olarak ister; aynı ada yazılır, birikmez
+    const file = image && (await base64(image).then((data) => Filesystem.writeFile({ path: image.name, data, directory: Directory.Cache })).catch(() => null));
     // Pencereyi kapatmak da hata olarak döner
-    await Share.share({ text, url }).catch(() => {});
+    await Share.share(file ? { text: `${text}\n${url}`, files: [file.uri] } : { text, url }).catch(() => {});
     return 'acildi';
   },
   visit(url) {
