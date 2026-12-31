@@ -7,7 +7,7 @@ import { today, type Saved } from '../core/storage';
 import { streakDays } from '../core/streak';
 import { shotsIn, KICKS, TURN_TIME } from '../core/rules';
 import type { Setup } from '../physics/setup';
-import { advice, BONUS, dec, int, missCall, motto, streakCall, twistBadge } from './text';
+import { advice, BONUS, dared, dec, fastest, int, missCall, motto, streakCall, twistBadge } from './text';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const all = (q: string) => document.querySelectorAll<HTMLElement>(q);
@@ -23,7 +23,8 @@ function el(tag: string, text = '', cls = ''): HTMLElement {
 
 /** HTML arayüzü. Oyunun durumunu yalnızca okur. */
 export class Hud {
-  constructor() {
+  /** link: sayfanın adresindeki sorgu; skor linkiyle gelene o skor hatırlatılır */
+  constructor(private readonly link = '') {
     // Tablo sonradan dolar: sözün yeri yeniden bulunur
     const o = new ResizeObserver(() => this.seat());
     for (const e of document.querySelectorAll('#over :is(.title, .dock)')) o.observe(e);
@@ -93,7 +94,7 @@ export class Hud {
     $('bestDay').textContent = best(s.best.gunluk);
     const days = streakDays(s.streak, today());
     $('streak').textContent = days ? `${days} gün üst üste` : '';
-    $('motto').textContent = motto(days, s.streak.last === today());
+    $('motto').textContent = dared(this.link) || motto(days, s.streak.last === today());
     this.progress(s);
   }
 
@@ -273,7 +274,7 @@ export class Hud {
       d.append(el('dt', a), el('dd', b));
       return d;
     };
-    const fast = Math.max(0, ...game.results.filter((r) => r.flight.outcome === 'goal').map((r) => kmh(r.flight)));
+    const fast = fastest(game.results);
     $('overStats').replaceChildren(row('gol', `${game.goals}/${game.mode === 'duello' ? game.marks.length : game.results.length}`), row('en uzun seri', int(game.topStreak)), row('en sert gol, km/s', fast ? int(fast) : '-'));
     // Sıradaki ödül, bir oyun daha oynamak için
     const { level } = levelOf(saved.xp);

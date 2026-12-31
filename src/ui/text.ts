@@ -1,4 +1,5 @@
-import { nearMiss, type BonusId } from '../core/scoring';
+import type { Mode, ShotResult } from '../core/game';
+import { kmh, nearMiss, type BonusId } from '../core/scoring';
 import type { Setup } from '../physics/setup';
 import type { Outcome } from '../physics/simulate';
 
@@ -87,3 +88,24 @@ export const perks = (level: number, days: number): string[] => [
   'Düello yapar, arkadaş eklersin',
   'Ücretsiz, Google hesabın yeter',
 ];
+
+export const MODES: Record<Mode, string> = { duello: 'Düello', sonsuz: 'Sonsuz', sure: 'Süreye karşı', gunluk: 'Günün maçı' };
+
+/** "Bu hafta 3. sıradasın"; sıra bilinmiyorsa boş */
+export const placeOf = (mode: Mode, rank: number | undefined, end: 'sıradasın' | 'sıradayım'): string => (rank ? `${mode === 'gunluk' ? 'Bugünün maçında' : 'Bu hafta'} ${int(rank)}. ${end}` : '');
+
+/** En sert golün hızı, km/s; gol yoksa 0 */
+export const fastest = (results: readonly ShotResult[]): number => Math.max(0, ...results.filter((r) => r.flight.outcome === 'goal').map((r) => kmh(r.flight)));
+
+/** Skor linkinin sonundaki parça: açan kişi geçeceği puanı görür */
+export const dareLink = (mode: Mode, total: number): string => `?skor=${total}${mode === 'sonsuz' ? '' : `&mod=${mode}`}`;
+
+/** Skor linkiyle gelene söylenen söz; link skor taşımıyorsa boş */
+export function dared(search: string): string {
+  const q = new URLSearchParams(search);
+  const total = Number(q.get('skor'));
+  if (!Number.isInteger(total) || total <= 0 || total > 1e8) return '';
+  const mode = q.get('mod');
+  const where = mode === 'sure' ? 'süreye karşı ' : mode === 'gunluk' ? 'günün maçında ' : '';
+  return `Arkadaşın ${where}${int(total)} puan yaptı. Geçebilir misin?`;
+}

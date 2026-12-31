@@ -9,7 +9,7 @@ import { streakDays } from '../core/streak';
 import { OnlineError, type Board, type Duel, type DuelEntry, type Duelist, type Finish, type Hello, type Live, type Online, type Period, type Person, type Provider, type Rival, type Room, type Row } from '../net/online';
 import { FriendsUi } from './friends';
 import type { Hud } from './hud';
-import { int, perks, trouble } from './text';
+import { int, perks, placeOf, trouble } from './text';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const reason = (e: unknown): string => {
@@ -118,6 +118,8 @@ export class OnlineUi {
   private seeking = false;
   /** Ad kaydedilince oyun sonu ekranını yeniler */
   private overDone: (() => void) | null = null;
+  /** Biten oyunun tablodaki sırası; bilinmiyorsa boş */
+  rank?: number;
   /** Çevrim içi kişi sayısı, oyuncunun kendisi dahil */
   private people = 1;
   /** Takma ad kaydedilince sürdürülecek iş */
@@ -1012,6 +1014,7 @@ export class OnlineUi {
     this.turn++;
     this.ended++;
     this.posted = null;
+    this.rank = undefined;
     if (this.online.enabled && this.game.mode !== 'duello') this.online.begin(this.game.mode, this.game.seed, day);
   }
 
@@ -1030,7 +1033,7 @@ export class OnlineUi {
     const duel = game.mode === 'duello';
     const line = $('overRank');
     $('again').firstElementChild!.textContent = duel ? 'Rövanş' : 'Yeniden oyna';
-    $('share').firstElementChild!.textContent = duel ? 'Yeni düello' : 'Paylaş';
+    $('share').firstElementChild!.textContent = duel ? 'Yeni düello' : 'Skoru paylaş';
     $('overTable').replaceChildren();
     $('overName').hidden = $('overFriend').hidden = true;
     this.overDone = null;
@@ -1062,7 +1065,8 @@ export class OnlineUi {
 
   /** Sunucunun saydığı oyunun sırasını sonuç ekranına yazar. "Bu hafta 3. sıradasın" ya da boş döner. */
   private placed(f: Finish): string {
-    const place = f.rank ? `${this.game.mode === 'gunluk' ? 'Bugünün maçında' : 'Bu hafta'} ${f.rank}. sıradasın` : '';
+    this.rank = f.rank;
+    const place = placeOf(this.game.mode, f.rank, 'sıradasın');
     const tell = () => {
       const { name } = this.saved;
       $('overRank').textContent = !place || name ? place : `${place} ama adın tabloda yok`;
