@@ -30,11 +30,18 @@ function token() {
 }
 
 async function api(method, path, data) {
-  const res = await fetch(`${API}/v1/${path}`, {
+  const send = () => fetch(`${API}/v1/${path}`, {
     method,
     headers: { authorization: `Bearer ${token()}`, 'content-type': 'application/json' },
     body: data && JSON.stringify({ data }),
   });
+  // Dakikalar süren yüklemede Apple açık bağlantıyı kapatır, ilk istek boşa düşer. Kayıt açan POST yinelenmez
+  const again = async (left) => send().catch(async (e) => {
+    if (method === 'POST' || !left) throw e;
+    await new Promise((done) => setTimeout(done, 3000));
+    return again(left - 1);
+  });
+  const res = await again(4);
   const text = await res.text();
   if (!res.ok) throw new Error(`${method} ${path}: ${res.status} ${text}`);
   return text ? JSON.parse(text).data : null;
