@@ -189,12 +189,13 @@ export class OnlineUi {
       e.preventDefault();
       void this.saveName();
     });
-    this.press('accountMore', () => this.on.open(this.accountBox));
+    this.press('accountMore', () => this.showSettings());
     this.press('accountClose', () => this.accountBox.close());
     this.press('forgetAsk', () => {
       $('forgetText').textContent = `${this.member ? 'Takma adın, puanların, arkadaşların ve düelloların' : 'Puanların'} silinir. Geri alınamaz.`;
       $('forgetBad').textContent = '';
       this.on.open(this.forgetBox);
+      this.guard(this.forgetBox);
     });
     this.press('forgetClose', () => this.forgetBox.close());
     this.press('forget', () => void this.forget());
@@ -282,7 +283,7 @@ export class OnlineUi {
         this.saved.name = '';
         this.on.save();
         this.label();
-        this.hud.toast('Adın kaldırıldı', e.code === 'ad_uygunsuz' ? 'Kurallara uymuyordu, Hesabım\'dan başka bir ad yaz' : reason(e));
+        this.hud.toast('Adın kaldırıldı', e.code === 'ad_uygunsuz' ? 'Kurallara uymuyordu, Hesap ayarlarından başka bir ad yaz' : reason(e));
       });
     }
   }
@@ -448,7 +449,13 @@ export class OnlineUi {
 
   private openAccount(): void {
     if (this.canLogin) this.askLogin();
-    else this.askName();
+    else this.showAccount();
+  }
+
+  /** Yeni açılan pencerenin düğmeleri, üst üste gelen dokunuşla basılmasın diye kısa süre kapalıdır. */
+  private guard(box: HTMLDialogElement): void {
+    box.inert = true;
+    setTimeout(() => (box.inert = false), GUARD);
   }
 
   /** Üyelik penceresi. back: dönüşte sürdürülecek iş; nudge: oyuncu istemeden, oyun sonunda açıldı */
@@ -462,9 +469,7 @@ export class OnlineUi {
     $('loginClose').firstElementChild!.textContent = nudge ? 'Şimdi değil' : 'Misafir olarak devam et';
     $('loginOnly').textContent = ONLY;
     this.on.open(this.loginBox);
-    if (!nudge) return;
-    this.loginBox.inert = true;
-    setTimeout(() => (this.loginBox.inert = false), GUARD);
+    if (nudge) this.guard(this.loginBox);
   }
 
   /** Oyun bitti: adsız misafire spiker de laf atsın mı */
@@ -490,24 +495,36 @@ export class OnlineUi {
     this.askName();
   }
 
-  /** Takma ad ve hesap penceresi; ad kaydedilince then çalışır. fresh: ilk girişten hemen sonra */
-  private askName(then: (() => void) | null = null, fresh = false): void {
+  /** Hesap penceresi: üyede çıkış, misafirde üyelik yolları */
+  private showAccount(): void {
     const { member } = this;
-    $('nameTitle').textContent = fresh ? 'Hoş geldin!' : member ? 'Hesabım' : 'Misafir hesabın';
-    $('nameText').textContent = fresh ? 'Son bir şey: Rakiplerin seni hangi adla görsün?' : 'Takma adın';
-    $('nameForm').hidden = !member;
-    $('nameOnly').textContent = ONLY;
-    $('nameOnly').hidden = !!member;
-    $('nameClose').firstElementChild!.textContent = fresh ? 'Sonra' : 'Kapat';
+    $('accountTitle').textContent = member ? 'Hesabım' : 'Misafir hesabın';
     $('signedWith').textContent = member ? `${LOGIN[member]} ile giriş yaptın` : '';
-    $('signedWith').hidden = !member || fresh;
+    $('signedWith').hidden = !member;
+    $('accountOnly').textContent = ONLY;
+    $('accountOnly').hidden = !!member;
+    $('accountLogin').hidden = !this.canLogin;
     $('signOut').hidden = !member;
-    $('nameLogin').hidden = !this.canLogin;
-    $('accountMore').hidden = fresh;
+    this.back = this.boardBox.open ? 'tablo' : this.friends.box.open ? 'arkadas' : '';
+    this.on.open(this.accountBox);
+  }
+
+  /** Takma ad penceresi; ad kaydedilince then çalışır. Misafir ad veremez, ona hesabı açılır. fresh: ilk girişten hemen sonra */
+  private askName(then: (() => void) | null = null, fresh = false): void {
+    if (this.member || fresh) this.showSettings(then, fresh);
+    else this.showAccount();
+  }
+
+  /** Hesap ayarları: takma ad, engellenenler ve hesabı silme */
+  private showSettings(then: (() => void) | null = null, fresh = false): void {
+    $('nameTitle').textContent = fresh ? 'Hoş geldin!' : 'Hesap ayarları';
+    $('nameText').textContent = fresh ? 'Son bir şey: Rakiplerin seni hangi adla görsün?' : 'Takma adın';
+    $('nameForm').hidden = !this.member && !fresh;
+    $('nameClose').firstElementChild!.textContent = fresh ? 'Sonra' : 'Kapat';
+    $('forgetAsk').hidden = fresh;
     $<HTMLInputElement>('nameField').value = this.saved.name;
     $('nameBad').textContent = '';
     void this.player.load();
-    this.back = this.boardBox.open ? 'tablo' : this.friends.box.open ? 'arkadas' : '';
     this.on.open(this.nameBox);
     this.after = then;
   }
@@ -614,7 +631,7 @@ export class OnlineUi {
     this.saved.name = this.saved.duelSeen = '';
     this.on.save();
     this.on.changed();
-    for (const b of [this.forgetBox, this.accountBox, this.nameBox]) b.close();
+    for (const b of [this.forgetBox, this.nameBox, this.accountBox]) b.close();
     void this.who();
     this.news();
   }
@@ -654,10 +671,9 @@ export class OnlineUi {
         const clean = await this.unlink();
         await this.online.deleteAccount();
         this.saved.link = { ...NO_LINK };
-        const f = this.after;
         this.left();
         this.hud.toast('Hesabın silindi', clean ? 'Ad, puan ve düelloların kaldırıldı' : 'Apple iznini Ayarlar, adın, Apple ile Giriş\'ten kaldırabilirsin');
-        if (this.boardBox.open) f?.();
+        if (this.boardBox.open) void this.fillBoard();
       } catch (e) {
         $('forgetBad').textContent = reason(e);
       }

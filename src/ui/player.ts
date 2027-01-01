@@ -40,7 +40,7 @@ export class PlayerUi {
       })] : []),
       this.careful('Engelle', async () => {
         await this.online.block(p.tag);
-        this.done('Engellendi. Artık birbirinizi görmez, eşleşmezsiniz. Hesabım\'dan geri alabilirsin.', true);
+        this.done('Engellendi. Artık birbirinizi görmez, eşleşmezsiniz. Hesap ayarlarından geri alabilirsin.', true);
         gone();
       }, 'no'),
     );
