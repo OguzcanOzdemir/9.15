@@ -287,24 +287,39 @@
       <p class="fine">E-posta adresin ve adın hesabını tanımak için saklanır, oyunda kimseye gösterilmez. <a href="./gizlilik.html" target="_blank" rel="noopener">Gizlilik</a></p>
     </dialog>
 
+    <dialog id="accountBox">
+      <h2 id="accountTitle"></h2>
+      <p class="signed" id="signedWith" hidden></p>
+      <p class="only" id="accountOnly" hidden></p>
+      <div class="stack or" id="accountLogin" hidden>
+        <p>Üye ol, adını yaz. Seviyen ve puanların da kaybolmasın.</p>
+        <div class="stack" data-logins></div>
+        <p class="bad" data-login-bad role="alert"></p>
+      </div>
+      <button class="mode" id="accountMore"><b>Hesap ayarları</b></button>
+      <button class="mode" id="signOut" hidden><b>Çıkış yap</b></button>
+      <button class="go" id="accountClose"><b>Kapat</b></button>
+    </dialog>
+
     <dialog id="nameBox">
       <h2 id="nameTitle"></h2>
-      <p class="signed" id="signedWith" hidden></p>
-      <p class="only" id="nameOnly" hidden></p>
       <form id="nameForm" method="dialog">
         <label for="nameField" id="nameText"></label>
         <input id="nameField" maxlength="16" placeholder="Takma adın" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="done" />
         <p class="bad" id="nameBad" role="alert"></p>
         <button class="go" id="nameSave"><b>Kaydet</b></button>
       </form>
-      <div class="stack or" id="nameLogin" hidden>
-        <p>Üye ol, adını yaz. Seviyen ve puanların da kaybolmasın.</p>
-        <div class="stack" data-logins></div>
-        <p class="bad" data-login-bad role="alert"></p>
-      </div>
-      <button class="mode" id="signOut" hidden><b>Çıkış yap</b></button>
       <button class="mode" id="nameClose"><b></b></button>
-      <button class="link" id="forget">Hesabımı ve puanlarımı sil</button>
+      <button class="link" id="forgetAsk">Hesabımı sil</button>
+    </dialog>
+
+    <dialog id="forgetBox">
+      <h2>Hesabın silinsin mi?</h2>
+      <p id="forgetText"></p>
+      <p class="bad" id="forgetBad" role="alert"></p>
+      <!-- Vazgeç altta: "Hesabımı sil"e üst üste basan parmak ona gelir -->
+      <button class="mode no" id="forget"><b>Evet, hesabımı sil</b></button>
+      <button class="go" id="forgetClose"><b>Vazgeç</b></button>
     </dialog>
 
     <template id="logins">
