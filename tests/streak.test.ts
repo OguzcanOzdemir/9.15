@@ -4,7 +4,7 @@ import { repair, today } from '../src/core/storage';
 import { joinStreak, NO_STREAK, repairStreak, streakDays, type Streak } from '../src/core/streak';
 import { motto, streakCall } from '../src/ui/text';
 
-/** Günün maçını verilen günlerde oynar */
+/** Verilen günlerde oynar */
 const play = (...days: string[]): Streak => days.reduce<Streak>((s, d) => joinStreak(s, { from: d, last: d }), { ...NO_STREAK });
 const ago = (n: number) => today(new Date(Date.now() - n * 864e5));
 
@@ -49,7 +49,7 @@ describe('gün serisi', () => {
     expect(streakDays(s.streak, today())).toBe(5);
   });
   it('menü ve sonuç ekranı ne yapılacağını söyler', () => {
-    expect([motto(0, false), motto(1, true), motto(3, false), motto(3, true)]).toEqual(['Fiskeyi at, doksana as.', 'Fiskeyi at, doksana as.', 'Günün maçıyla serini 4 güne çıkar.', '3 gün üst üste oynadın.']);
+    expect([motto(0, false), motto(1, true), motto(1, false), motto(3, false), motto(3, true)]).toEqual(['Fiskeyi at, doksana as.', 'Seri başladı, yarın da oyna.', 'Bir oyunla serini 2 güne çıkar.', 'Bir oyunla serini 4 güne çıkar.', '3 gün üst üste oynadın.']);
     expect([streakCall(1), streakCall(2)]).toEqual(['Seri başladı! Yarın da oyna, 2 gün olsun.', '2 gün üst üste! Yarın da oyna, 3 gün olsun.']);
   });
 });

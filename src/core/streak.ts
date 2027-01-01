@@ -1,4 +1,4 @@
-/** Günün maçının ara vermeden oynandığı günler; ikisi de YYYY-AA-GG, hiç oynanmadıysa boş */
+/** Ara vermeden oynanan günler, hangi mod olursa olsun; ikisi de YYYY-AA-GG, hiç oynanmadıysa boş */
 export interface Streak {
   from: string;
   last: string;

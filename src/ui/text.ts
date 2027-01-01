@@ -76,9 +76,9 @@ export function trouble(code: string): string {
 
 /** Menüdeki söz: süren gün serisini hatırlatır. played: bugünün maçı oynandı */
 export const motto = (days: number, played: boolean): string =>
-  days && !played ? `Günün maçıyla serini ${days + 1} güne çıkar.` : days > 1 ? `${days} gün üst üste oynadın.` : 'Fiskeyi at, doksana as.';
+  !days ? 'Fiskeyi at, doksana as.' : !played ? `Bir oyunla serini ${days + 1} güne çıkar.` : days > 1 ? `${days} gün üst üste oynadın.` : 'Seri başladı, yarın da oyna.';
 
-/** Günün maçı bitince gün serisi; gece yarısından sonra biten maçta da sürer */
+/** Günün ilk oyunu bitince gün serisi; gece yarısından sonra biten oyunda da sürer */
 export const streakCall = (days: number): string => `${days > 1 ? `${days} gün üst üste!` : 'Seri başladı!'} Yarın da oyna, ${days + 1} gün olsun.`;
 
 /** Üyeliğin oyuncuya ne kazandırdığı; elindekini adıyla söyler */
