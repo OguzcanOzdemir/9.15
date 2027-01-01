@@ -179,7 +179,7 @@ describe.skipIf(!url)('sunucu', () => {
       expect((await foe.o.live(foe.r.game, n)).shots).toEqual([shot]);
     }
     const l = await q.o.live(q.r.game, 0);
-    expect(l).toMatchObject({ over: true, left: null, next: null, kick: KICKS, shots: sent });
+    expect(l).toMatchObject({ over: true, left: null, wants: false, kick: KICKS, shots: sent });
     const side = (first: boolean) => sent.filter((_, n) => firstKicks(n) === first);
     // İki sonuç birden yazılır; ikisi aynı anda bitirse de
     const [fp, fq] = await Promise.all([p.o.finishDuel(p.r.game), q.o.finishDuel(q.r.game)]);
@@ -191,7 +191,8 @@ describe.skipIf(!url)('sunucu', () => {
     expect(await why(p.o.joinDuel(code))).toBe('duello_dolu');
 
     const again = await a.rematch(code);
-    expect((await b.live(rb.game, KICKS)).next).toBe(again);
+    expect((await b.live(rb.game, KICKS)).wants).toBe(true);
+    expect((await a.live(ra.game, KICKS)).wants).toBe(false);
     expect(await b.rematch(code)).toBe(again);
     await a.room(again);
     expect((await b.room(again)).in).toBeGreaterThan(1);
