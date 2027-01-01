@@ -53,6 +53,8 @@ export class FriendsUi {
   private turn = 0;
   /** Bildirilmiş istek sayısı */
   private told = 0;
+  /** Çevrim içi arkadaşı var, çağrı gelebilir */
+  near = false;
   private typing = 0;
   /** Seçenekleri açılmış oyuncu */
   private picked = '';
@@ -120,6 +122,7 @@ export class FriendsUi {
 
   /** Sunucudan düzenli gelen haber */
   hello(h: Hello): void {
+    this.near = h.near;
     $('friendNews').textContent = h.requests ? String(h.requests) : '';
     if (this.on.member() && h.requests > this.told && !this.box.open) this.on.toast('Arkadaşlık isteği', 'Arkadaşlar\'dan yanıtlayabilirsin');
     this.told = h.requests;
@@ -139,7 +142,7 @@ export class FriendsUi {
     const { query } = this;
     try {
       if (this.tab === 'arkadas') {
-        const all = this.bonds.fix(await this.online.friends(), asked);
+        const all = this.bonds.fix(await this.mine(), asked);
         if (turn !== this.turn) return;
         const of = (f: (p: Person) => boolean) => all.filter(f);
         this.draw([
@@ -325,9 +328,15 @@ export class FriendsUi {
     else this.on.askName(() => void go());
   }
 
+  private async mine(): Promise<Person[]> {
+    const all = await this.online.friends();
+    this.near = all.some((p) => p.bond === 'arkadas' && p.on);
+    return all;
+  }
+
   /** Şu an çevrim içi olan ve çağrılabilecek arkadaşlar */
   async around(): Promise<Person[]> {
     if (!this.on.member()) return [];
-    return (await this.online.friends().catch(() => [])).filter((p) => p.bond === 'arkadas' && p.on && !p.guest);
+    return (await this.mine().catch(() => [])).filter((p) => p.bond === 'arkadas' && p.on && !p.guest);
   }
 }

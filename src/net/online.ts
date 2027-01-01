@@ -99,8 +99,8 @@ export interface Live {
   over: boolean;
   /** Maçı yarıda bırakan */
   left: 'ben' | 'o' | null;
-  /** Rövanş isteyen varsa yeni düellonun kodu */
-  next: string | null;
+  /** Rakip şu an rövanş için bekliyor */
+  wants: boolean;
   rival: Rival | null;
 }
 export type Provider = 'google' | 'apple';
@@ -135,6 +135,11 @@ export interface Players {
   /** Çevrim dışı olanların bir sayfası */
   far: Person[];
 }
+/** Bekleme odasından çağıran arkadaş */
+export interface Invite {
+  code: string;
+  name: string;
+}
 export interface Hello {
   online: number;
   /** Sunucunun bu telefonu tanıdığı hesap: üye mi, adı ne. Sunucu güncellenmemişse (standings) bu ikisi gelmez. */
@@ -142,8 +147,9 @@ export interface Hello {
   name?: string | null;
   /** Bekleyen arkadaşlık isteği */
   requests: number;
-  /** Bekleme odasından çağıran arkadaş */
-  invite: { code: string; name: string } | null;
+  /** Çevrim içi arkadaşı var, çağrı gelebilir */
+  near: boolean;
+  invite: Invite | null;
 }
 
 /** code: sunucunun verdiği kısa neden ('ad_uygunsuz' gibi); bağlantı yoksa 'baglanti' */
@@ -424,6 +430,11 @@ export class Online implements CloudServer {
   /** Sayfanın açık olduğunu bildirir; çevrim içi kişi sayısını, bekleyen istekleri ve çağrıyı alır. play: oyunun içinde */
   hello(play = false): Promise<Hello> {
     return this.call('hello', { p_id: this.tab, p_play: play }, false);
+  }
+
+  /** Şu an çağıran arkadaş; iki hello arasında sorulur */
+  myCall(): Promise<Invite | null> {
+    return this.call('my_call');
   }
 
   // Arkadaşlar
