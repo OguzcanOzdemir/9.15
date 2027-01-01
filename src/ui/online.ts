@@ -73,11 +73,13 @@ const shotsOf = (game: Game) => game.results.slice(0, MAX_SHOTS).map((r) => pack
 
 /** Lider tablosu, takma ad ve düello pencereleri */
 export class OnlineUi {
-  readonly boxes = ['boardBox', 'duelBox', 'nameBox', 'loginBox'].map((id) => $<HTMLDialogElement>(id));
+  readonly boxes = ['boardBox', 'duelBox', 'nameBox', 'loginBox', 'accountBox', 'forgetBox'].map((id) => $<HTMLDialogElement>(id));
   private readonly boardBox = this.boxes[0]!;
   private readonly duelBox = this.boxes[1]!;
   private readonly nameBox = this.boxes[2]!;
   private readonly loginBox = this.boxes[3]!;
+  private readonly accountBox = this.boxes[4]!;
+  private readonly forgetBox = this.boxes[5]!;
   /** Giriş yapılan yer; null: misafir */
   private member: Provider | null = null;
   /** Giriş düğmesi gösterilebilir: oyuncu misafir ve en az bir giriş yolu açık */
@@ -187,6 +189,14 @@ export class OnlineUi {
       e.preventDefault();
       void this.saveName();
     });
+    this.press('accountMore', () => this.on.open(this.accountBox));
+    this.press('accountClose', () => this.accountBox.close());
+    this.press('forgetAsk', () => {
+      $('forgetText').textContent = `${this.member ? 'Takma adın, puanların, arkadaşların ve düelloların' : 'Puanların'} silinir. Geri alınamaz.`;
+      $('forgetBad').textContent = '';
+      this.on.open(this.forgetBox);
+    });
+    this.press('forgetClose', () => this.forgetBox.close());
     this.press('forget', () => void this.forget());
     for (const box of document.querySelectorAll('[data-logins]')) {
       box.append($<HTMLTemplateElement>('logins').content.cloneNode(true));
@@ -491,10 +501,9 @@ export class OnlineUi {
     $('nameClose').firstElementChild!.textContent = fresh ? 'Sonra' : 'Kapat';
     $('signedWith').textContent = member ? `${LOGIN[member]} ile giriş yaptın` : '';
     $('signedWith').hidden = !member || fresh;
-    $('signOut').hidden = !member || fresh;
+    $('signOut').hidden = !member;
     $('nameLogin').hidden = !this.canLogin;
-    $('forget').hidden = fresh;
-    $('forget').textContent = 'Hesabımı ve puanlarımı sil';
+    $('accountMore').hidden = fresh;
     $<HTMLInputElement>('nameField').value = this.saved.name;
     $('nameBad').textContent = '';
     void this.player.load();
@@ -605,7 +614,7 @@ export class OnlineUi {
     this.saved.name = this.saved.duelSeen = '';
     this.on.save();
     this.on.changed();
-    this.nameBox.close();
+    for (const b of [this.forgetBox, this.accountBox, this.nameBox]) b.close();
     void this.who();
     this.news();
   }
@@ -640,12 +649,6 @@ export class OnlineUi {
   }
 
   private async forget(): Promise<void> {
-    // Geri alınamaz: ikinci dokunuş onaydır
-    const sure = 'Emin misin? Geri alınamaz, silmek için yine dokun';
-    if ($('forget').textContent !== sure) {
-      $('forget').textContent = sure;
-      return;
-    }
     await this.once('forget', async () => {
       try {
         const clean = await this.unlink();
@@ -656,7 +659,7 @@ export class OnlineUi {
         this.hud.toast('Hesabın silindi', clean ? 'Ad, puan ve düelloların kaldırıldı' : 'Apple iznini Ayarlar, adın, Apple ile Giriş\'ten kaldırabilirsin');
         if (this.boardBox.open) f?.();
       } catch (e) {
-        $('nameBad').textContent = reason(e);
+        $('forgetBad').textContent = reason(e);
       }
     });
   }

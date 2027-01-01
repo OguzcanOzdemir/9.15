@@ -33,7 +33,7 @@ Kurallara 1 Ocak 2027'de bakıldı (kuralların son güncellemesi 16 Ekim 2026).
 >
 > ACCOUNT: No login is needed to play. To review member features, tap "Üye ol" (top right) and use Sign in with Apple. An account is created at once, so no demo account is required.
 >
-> ACCOUNT DELETION: Ayarlar (sliders icon, top right) > Hesap > "Hesabımı ve puanlarımı sil", then tap again to confirm. Deletion is immediate and the Sign in with Apple token is revoked.
+> ACCOUNT DELETION: Ayarlar (sliders icon, top right) > Hesap > Hesap ayarları > "Hesabımı sil", then confirm with "Evet, hesabımı sil". Deletion is immediate and the Sign in with Apple token is revoked.
 >
 > USER-GENERATED CONTENT: Nicknames are the only text players can enter. There is no chat, voice, image upload or profile text, so players matched in a duel can only see each other's nickname and shots. Nicknames pass a server-side filter. To report or block a player, tap a name in "Liderler" (leaderboard), or the "⋯" button in the player list ("... kişi çevrim içi"). Names reported by several members are removed automatically and we review all other reports.
 >

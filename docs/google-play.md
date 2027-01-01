@@ -33,7 +33,7 @@ Uygulama kapalı teste girmeden önce sunucuda `20270114090000_name_filter.sql` 
 >
 > Member features (nickname on the leaderboard, friends, live duels) need Google sign-in: tap "Üye ol" (top right). Any Google account works and the account is created at once. There is no password, approval or payment.
 >
-> Account deletion: Ayarlar (sliders icon, top right) > Hesap > "Hesabımı ve puanlarımı sil", then tap again to confirm.
+> Account deletion: Ayarlar (sliders icon, top right) > Hesap > Hesap ayarları > "Hesabımı sil", then confirm with "Evet, hesabımı sil".
 >
 > Report or block a player: tap a name in "Liderler" (leaderboard), or the "⋯" button in the player list. Nicknames are the only text players can enter; there is no chat.
 >

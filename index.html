@@ -305,10 +305,24 @@
         <div class="stack" data-logins></div>
         <p class="bad" data-login-bad role="alert"></p>
       </div>
-      <button class="mode" id="signOut" hidden><b>Çıkış yap</b></button>
-      <button class="mode" id="blocks" hidden><b>Engellediklerim</b></button>
       <button class="mode" id="nameClose"><b></b></button>
-      <button class="link" id="forget">Hesabımı ve puanlarımı sil</button>
+      <button class="link" id="accountMore">Hesap ayarları</button>
+    </dialog>
+
+    <dialog id="accountBox">
+      <h2>Hesap ayarları</h2>
+      <button class="mode" id="blocks" hidden><b>Engellediklerim</b></button>
+      <button class="mode" id="signOut"><b>Çıkış yap</b></button>
+      <button class="mode" id="forgetAsk"><b>Hesabımı sil</b></button>
+      <button class="go" id="accountClose"><b>Kapat</b></button>
+    </dialog>
+
+    <dialog id="forgetBox">
+      <h2>Hesabın silinsin mi?</h2>
+      <p id="forgetText"></p>
+      <p class="bad" id="forgetBad" role="alert"></p>
+      <button class="go" id="forgetClose"><b>Vazgeç</b></button>
+      <button class="mode no" id="forget"><b>Evet, hesabımı sil</b></button>
     </dialog>
 
     <dialog id="playerBox">

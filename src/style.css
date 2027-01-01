@@ -398,10 +398,10 @@ dialog > .signed { margin: -8px 0 16px; color: var(--volt); font-weight: 650; }
 @media (max-width: 480px) { #friendList .asks { flex-wrap: wrap; padding: 10px 0; } #friendList .asks span { flex-basis: calc(100% - 24px); } #friendList .asks .yes { margin-left: 22px; } }
 #friendList .dots { min-width: 44px; padding: 0; background: none; font-size: 22px; }
 dialog .people .note { margin: 14px 0; color: #c4cee0; }
-#playerBox .no { background: #ff4d3d; color: #fff; }
+:is(#playerBox, #forgetBox) .no { background: #ff4d3d; color: #fff; }
 #playerName { overflow-wrap: anywhere; }
 #playerNote:empty, h3:has(+ #playerWhy:empty) { display: none; }
-#playerBox .go { margin-top: 18px; }
+:is(#playerBox, #accountBox, #forgetBox) .go { margin-top: 18px; }
 #blockedList li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; }
 #blockedList .mode { flex: none; width: auto; min-height: 44px; padding: 0 14px; }
 #findForm { margin: 10px 0 0; }
