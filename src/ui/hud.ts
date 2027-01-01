@@ -92,8 +92,8 @@ export class Hud {
     $('bestSure').textContent = best(s.best.sure);
     $('bestDay').textContent = best(s.best.gunluk);
     const days = streakDays(s.streak, today());
-    $('streak').textContent = days ? `${days} gün üst üste` : '';
     $('motto').textContent = motto(days, s.streak.last === today());
+    $('motto').classList.toggle('streak', days > 0);
     this.progress(s);
   }
 
@@ -264,7 +264,8 @@ export class Hud {
     return rows.length;
   }
 
-  over(game: Game, record: boolean, best: number, gained: number, saved: Saved): void {
+  /** first: günün ilk oyunu, seriyi uzattı */
+  over(game: Game, record: boolean, best: number, gained: number, saved: Saved, first: boolean): void {
     $('overTag').textContent = game.mode === 'duello' ? '' : record ? 'Yeni rekor!' : best > game.total ? `Rekoruna ${int(best - game.total)} puan kaldı` : '';
     $('overTotal').textContent = int(game.total);
     $('overXp').textContent = gained ? `+${int(gained)} XP` : '';
@@ -278,7 +279,7 @@ export class Hud {
     // Sıradaki ödül, bir oyun daha oynamak için
     const { level } = levelOf(saved.xp);
     const next = [level + 1, level + 2, level + 3, level + 4].find((l) => unlocksAt(l).length);
-    $('overNext').textContent = game.mode === 'gunluk' ? streakCall(streakDays(saved.streak, today())) : next ? `Seviye ${next}: ${unlocksAt(next).join(', ')}` : '';
+    $('overNext').textContent = first ? streakCall(streakDays(saved.streak, today())) : next ? `Seviye ${next}: ${unlocksAt(next).join(', ')}` : '';
     this.progress(saved);
   }
 

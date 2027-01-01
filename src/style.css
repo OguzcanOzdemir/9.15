@@ -164,6 +164,7 @@ body[data-phase='over'] .booth { bottom: calc(var(--dock, 30vh) + 12px); left: v
 .title h1 { margin: 10px 0 16px -4px; line-height: 0; }
 .title h1 img { height: clamp(118px, 36vmin, 260px); max-width: 100%; filter: drop-shadow(0 4px 22px #0009); }
 .title :is(h1, h1 + p) { pointer-events: none; }
+.title h1 + .streak::before { content: ''; display: inline-block; width: .82em; height: 1em; margin-right: .28em; vertical-align: -.1em; background: var(--volt); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='3 1 18 22'%3E%3Cpath d='M13 1c1 4-1 6-3 8-1-1-1.500-2-1.500-3.500C5.500 8 3.500 11.500 3.500 14.500a8.500 8.500 0 0 0 17 0C20.500 9 16 6.500 13 1zM12 21a4 4 0 0 1-4-4c0-2.500 2.500-3.500 3.500-6 2 1.500 4.500 3.500 4.500 6a4 4 0 0 1-4 4z' fill-rule='evenodd'/%3E%3C/svg%3E") center / contain no-repeat; }
 .title h1 + p { font: 750 clamp(25px, 6.4vmin, 40px)/1.05 var(--tall); }
 .dock { grid-area: 4 / 1 / 5 / -1; display: grid; gap: 10px; width: 100%; max-width: 440px; }
 .go, .mode { min-height: 58px; padding: 10px 20px; border-radius: 14px; display: flex; align-items: baseline; justify-content: space-between; gap: 14px; text-align: left; transition: transform .12s, background .15s; }

@@ -85,6 +85,16 @@ async function boot(): Promise<void> {
     sound.fanfare();
   };
   /** Oyunu deftere geçirir: rekor ve deneyim */
+  /** Bu oyun günün ilk oyunu */
+  let firstToday = false;
+  /** Hangi modda olursa olsun oyuna girmek günü seriye ekler */
+  const attend = (): void => {
+    const day = today();
+    firstToday = saved.streak.last !== day;
+    if (!firstToday) return;
+    saved.streak = joinStreak(saved.streak, { from: day, last: day });
+    save(saved);
+  };
   const settle = (): { record: boolean; best: number; gained: number } => {
     const duel = game.mode === 'duello';
     const best = saved.best[game.mode];
@@ -161,10 +171,8 @@ async function boot(): Promise<void> {
     kick: (n, shot) => net.kicked(n, shot),
     pass: () => hud.passed(game),
     over: () => {
-      // Yarıda bırakılan maç seriye sayılmaz; gece yarısını geçen maç başladığı günündür
-      if (game.mode === 'gunluk') saved.streak = joinStreak(saved.streak, { from: saved.day, last: saved.day });
       const s = settle();
-      hud.over(game, s.record, s.best, s.gained, saved);
+      hud.over(game, s.record, s.best, s.gained, saved, firstToday);
       void net.over(s.record);
       void cloud.sync();
       world.cheer(s.record ? 0.9 : 0.25);
@@ -227,6 +235,7 @@ async function boot(): Promise<void> {
       renew();
       bonusXp = 0;
       sound.unlock();
+      attend();
       hud.begin(0, rival);
       game.start('duello', r.seed, r.first);
       net.begin(today());
@@ -291,6 +300,7 @@ async function boot(): Promise<void> {
       saved.day = today();
       saved.best.gunluk = 0;
     }
+    attend();
     world.dismiss();
     hud.begin(saved.best[mode]);
     game.start(mode, mode === 'gunluk' ? daySeed(today()) : undefined);
