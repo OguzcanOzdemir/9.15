@@ -3,7 +3,9 @@
  *   node tools/ios_yukle.mjs <App.xcarchive> <yapı numarası>
  * Xcode'un kendi imzası kullanılmaz: takım adında ASCII dışı harf olunca imza kendi koşulunu sağlamaz ve Apple
  * geri çevirir (90035, developer.apple.com/forums/thread/843700). Sertifika ve profil her yükleme için yeniden
- * alınır, Apple yapıyı işleyince geri verilir; hiçbir anahtar saklanmaz.
+ * alınır, hiçbir anahtar saklanmaz. Sertifikası iptal edilen yapıyı Apple geçersiz sayabildiği için
+ * (developer.apple.com/support/certificates) son yüklemeninki yerinde kalır, yalnızca öncekiler geri verilir:
+ * uygulama incelemedeyken yeni yükleme yapılmaz.
  */
 import { execFileSync } from 'node:child_process';
 import { randomUUID, sign } from 'node:crypto';
@@ -15,6 +17,8 @@ const APP = 'com.gol915.frikik';
 const API = process.env.ASC_API ?? 'https://api.appstoreconnect.apple.com';
 /** Apple'ın yapıyı işlemesi için beklenen en uzun süre, dakika */
 const WAIT = 25;
+/** Bu aracın aldığı profiller adlarından tanınır */
+const NAME = '9.15 Frikik ';
 
 const [archive, build] = process.argv.slice(2);
 const { APPLE_TEAM_ID: team, ASC_KEY_ID: keyId, ASC_ISSUER_ID: issuer, ASC_KEY: key } = process.env;
@@ -96,7 +100,15 @@ async function processed() {
   throw new Error(`Apple yapıyı ${WAIT} dakikada işlemedi`);
 }
 
-const issued = [];
+/** Önceki yüklemelerin profilleri ve sertifikaları */
+async function older(profileId) {
+  const mine = (await api('GET', 'profiles?limit=200')).filter((p) => p.attributes.name.startsWith(NAME) && p.id !== profileId);
+  const held = await Promise.all(mine.map((p) => api('GET', `profiles/${p.id}/certificates`)));
+  return [...mine.map((p) => `profiles/${p.id}`), ...new Set(held.flat().map((c) => `certificates/${c.id}`))];
+}
+
+/** Geri verilecekler: yükleme yarıda kalırsa yeni alınanlar, biterse öncekiler */
+let issued = [];
 try {
   run('/usr/bin/openssl', 'req', '-new', '-newkey', 'rsa:2048', '-nodes', '-keyout', file('anahtar.pem'), '-out', file('istek.csr'), '-subj', '/CN=9.15 Frikik');
   const csrContent = run('cat', file('istek.csr'));
@@ -106,7 +118,7 @@ try {
   const bundle = (await api('GET', `bundleIds?filter[identifier]=${APP}`)).find((b) => b.attributes.identifier === APP);
   const profile = await api('POST', 'profiles', {
     type: 'profiles',
-    attributes: { name: `9.15 Frikik ${build} ${Date.now()}`, profileType: 'IOS_APP_STORE' },
+    attributes: { name: `${NAME}${build} ${Date.now()}`, profileType: 'IOS_APP_STORE' },
     relationships: {
       bundleId: { data: { type: 'bundleIds', id: bundle.id } },
       certificates: { data: [{ type: 'certificates', id: certificate.id }] },
@@ -127,6 +139,8 @@ try {
     stdio: 'inherit',
   });
   await processed();
+  issued = [];
+  issued = await older(profile.id);
   console.log(`Yüklendi: ${team} takımı, yapı ${build}`);
 } finally {
   for (const path of issued) await api('DELETE', path).then(() => console.log(`Geri verildi: ${path}`), (e) => console.error(e.message));

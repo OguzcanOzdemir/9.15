@@ -24,6 +24,7 @@ Kurallara 1 Ocak 2027'de bakıldı (kuralların son güncellemesi 16 Ekim 2026).
 3. Uygulama gerçek iPhone'da bir kez baştan sona denenmeli: oyun, Apple ve Google girişi, düello, hesap silme, uçak kipi.
 4. İnceleme süresince sunucuda bakım yapılmaz, sunucu boyu küçültülmez.
 5. Bekleyen şikâyetlere bakılır: `select * from private.open_reports;`
+6. 1.0 (8) ya da sonrası seçilir: daha eski yapıların sertifikası geri verildi. Uygulama incelemedeyken yeni yükleme yapılmaz.
 
 ## İnceleme notu (App Review, Notes)
 
