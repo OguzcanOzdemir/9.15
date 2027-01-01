@@ -51,6 +51,42 @@ Düello videosu App Review Information altındaki **Attachment** alanına ekleni
 - **Ekran görüntüleri:** Oyunun içinden olmalı; yalnızca açılış ya da giriş ekranı reddedilir. Fiyat, başka marka ve başka telefon görünmemeli. Liderler tablosu çekilecekse gerçek oyuncuların adları kullanılmaz.
 - **Açıklama:** Tarayıcı sürümünden, Android'den ve gerçek kulüplerden söz edilmez.
 
+**Tanıtım yazısı** (Promotional Text, en çok 170 harf; yeni sürüm göndermeden değiştirilebilir):
+
+> Topa bas, kaleye savur, doksana as. Barajı aş, kaleciyi avla, arkadaşınla canlı düelloya çık. Her gole ayrı sevinç, her vuruşa laf yetiştiren Türkçe spiker.
+
+**Anahtar kelimeler** (en çok 100 bayt, Türkçe harf iki bayt sayılır; ad ve alt başlıktaki kelimeler yinelenmez, virgülden sonra boşluk bırakılmaz):
+
+```
+futbol,maç,kaleci,düello,şut,gol,baraj,falso,top,spiker,stadyum,taraftar,vuruş,3d,çevrimdışı
+```
+
+**Açıklama** (en çok 4000 harf):
+
+```
+Baraj 9.15 metrede, top önünde, tribün ayakta. Parmağını savur, topu barajın üstünden kıvır, doksana as.
+
+Öğrenmesi bir saniye: Topa bas, kaleye doğru savur ve bırak. Hızlı savurursan top sert gider, kavis çizersen falso alır. Kaleci uçar, baraj sıçrar, rüzgâr eser; gerisi senin parmağında.
+
+MODLAR
+• Oyna: Üç canın var. Işıklı hedefi vurdukça çarpanın büyür, üst üste gollerde top alev alır.
+• Süreye karşı: İki dakikada toplayabildiğin kadar puan topla.
+• Günün maçı: O gün herkes aynı on frikiği atar.
+• Düello: Arkadaşınla ya da o an oynayan biriyle canlı, bire bir. Yedi frikik, sırayla.
+
+SAHADA
+• 3D stadyum, kıpır kıpır tribün, ağır çekim goller
+• UFO'dan halaya, birbirinden farklı gol sevinçleri
+• Her vuruşa laf yetiştiren Türkçe spiker
+• Seviye atladıkça açılan formalar, kramponlar ve toplar
+• Sırt adını, numaranı, saçını seç; sahaya kendi oyuncunla çık
+• Günlük seri, görevler ve liderler tablosu
+
+İnternetin yokken de oynarsın. Üye olmadan başlayabilirsin; düello yapmak, arkadaş eklemek ve adını liderler tablosuna yazdırmak için üye olman yeter.
+
+Top sende. Doksana as!
+```
+
 ## Gizlilik soruları (App Privacy)
 
 İzleme (tracking): **hayır**. Toplananların hepsi **App Functionality** için ve hesaba bağlıdır: Name, Email Address, User ID, Gameplay Content. Paketteki `PrivacyInfo.xcprivacy` ile aynı olmalıdır.

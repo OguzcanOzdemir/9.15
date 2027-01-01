@@ -58,7 +58,7 @@ Uygulama kapalı teste girmeden önce sunucuda `20270114090000_name_filter.sql` 
 > • Sonsuz, süreli ve günün oyunu
 > • Arkadaşınla ya da o an oynayan biriyle canlı düello
 > • Üyelere açık liderler tablosu
-> • Seviye atladıkça açılan saçlar, formalar, kramponlar ve toplar
+> • Seviye atladıkça açılan formalar, kramponlar ve toplar
 > • Her vuruşa laf yetiştiren Türkçe spiker
 > • İnternetsiz de oynanır
 >
