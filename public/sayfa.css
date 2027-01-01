@@ -1,0 +1,8 @@
+/* Gizlilik, koşullar ve destek sayfalarının ortak biçemi */
+body { margin: 0; background: #060b18; color: #e6ecf6; font: 18px/1.6 system-ui, sans-serif; }
+main { max-width: 640px; margin: 0 auto; padding: calc(32px + env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 64px max(20px, env(safe-area-inset-left)); }
+h1 { font-size: 34px; line-height: 1.15; }
+h2 { font-size: 21px; margin: 32px 0 6px; }
+p, ul, ol { margin: 0 0 12px; }
+ul, ol { padding-left: 22px; }
+a { color: #d6ff3d; }
