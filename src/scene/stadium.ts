@@ -610,7 +610,7 @@ function makeBeams(): Group {
     transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending,
     vertexShader: 'varying vec2 vUv; varying vec3 vN, vV; void main(){ vUv = uv; vec4 p = modelViewMatrix * vec4(position, 1.); vN = normalize(normalMatrix * normal); vV = normalize(-p.xyz); gl_Position = projectionMatrix * p; }',
     fragmentShader: /* glsl */ `varying vec2 vUv; varying vec3 vN, vV; uniform float uZ; ${LIT}
-      void main(){ float edge = pow(abs(dot(normalize(vN), normalize(vV))), 2.2); float a = pow(vUv.y, 2.6) * edge * .13 * lit(uZ);
+      void main(){ float edge = pow(abs(dot(normalize(vN), normalize(vV))), 2.2); float a = pow(max(vUv.y, 0.), 2.6) * edge * .13 * lit(uZ);
         gl_FragColor = vec4(vec3(.62, .78, 1.) * a, a); }`,
   });
   const flare = new ShaderMaterial({

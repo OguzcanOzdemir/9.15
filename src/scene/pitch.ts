@@ -205,10 +205,12 @@ function makeBlades(count: number, uniforms: Record<string, { value: unknown }>)
       .replace('#include <common>', `#include <common>\nvarying vec2 vPitch; varying float vTip; varying float vRnd;\n${COMMON}`)
       .replace('#include <map_fragment>', /* glsl */ `
         vec3 turf = mix(vec3(.038, .115, .037), vec3(.066, .180, .052), mow(vPitch));
-        turf *= mix(.45, 1.45, vTip) * (.75 + .5 * vRnd);
+        // Bir pikselden ince yaprakta ara değer 0..1'in çok dışına taşar, renk eksiye düşerdi
+        float tipK = clamp(vTip, 0., 1.);
+        turf *= mix(.45, 1.45, tipK) * (.75 + .5 * vRnd);
         turf = mix(turf, vec3(.12, .14, .04), step(.93, vRnd) * .5);
-        diffuseColor.rgb = mix(turf, vec3(.92, .95, .9), paint(vPitch, .004) * .85 * vTip);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.95), foam(vPitch, .004) * smoothstep(.1, .5, vTip));`);
+        diffuseColor.rgb = mix(turf, vec3(.92, .95, .9), paint(vPitch, .004) * .85 * tipK);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.95), foam(vPitch, .004) * smoothstep(.1, .5, tipK));`);
   };
   const mesh = new Mesh(g, m);
   mesh.frustumCulled = false;
