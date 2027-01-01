@@ -24,6 +24,8 @@ export class LensEffect extends Effect {
           }
           c = s / 6.;
         }
+        // Eksi renk aşağıdaki kontrast eğrisinde küpü alınıp devleşir
+        c = max(c, 0.);
         // Ağır çekimde renkler çekilir, dünya soğuk maviye döner
         float l = dot(c, vec3(.2126, .7152, .0722));
         c = mix(c, mix(vec3(l), c, .45) * vec3(.62, .88, 1.28), uFocus * .85);
@@ -35,7 +37,9 @@ export class LensEffect extends Effect {
         c *= 1. - (.34 + .32 * uFocus) * smoothstep(.35, 1.15, r);
         c += (grain(uv + .5) - .5) * .018 * (.4 + l);
         // Ekran hep opaktır: seyircilerin yarı saydam kenarlarından sayfa sızmaz
-        outputColor = vec4(max(c, 0.), 1.);
+        // Tek bozuk piksel, arkadan gelen ışımayla ekranın yarısını karartır
+        if (any(isnan(c)) || any(isinf(c))) c = vec3(0.);
+        outputColor = vec4(clamp(c, 0., 64.), 1.);
       }`,
       {
         blendFunction: BlendFunction.SRC,

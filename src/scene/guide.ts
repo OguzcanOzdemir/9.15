@@ -20,7 +20,7 @@ export class ShotGuide {
     varying vec2 vUv; uniform vec3 uTint; uniform float uFlow, uHeat;
     void main(){
       float y = abs(vUv.y - .5) * 2.;
-      float core = smoothstep(.4, .0, y); float halo = pow(1. - y, 2.) * (.35 + .4 * uHeat);
+      float core = smoothstep(.4, .0, y); float halo = pow(max(0., 1. - y), 2.) * (.35 + .4 * uHeat);
       float flow = .6 + .4 * smoothstep(.2, .8, fract(vUv.x * 5. - uFlow));
       float a = (core * flow + halo) * smoothstep(0., .05, vUv.x);
       gl_FragColor = vec4(mix(uTint, vec3(1.), core * .35 * uHeat) * (1.1 + core * (1.2 + 1.6 * uHeat)) * a, a);
