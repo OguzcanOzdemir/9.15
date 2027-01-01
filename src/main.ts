@@ -84,7 +84,6 @@ async function boot(): Promise<void> {
     hud.toast(`Seviye ${now}`, won.length ? `Açıldı: ${won.slice(0, 3).join(', ')}` : 'Böyle devam');
     sound.fanfare();
   };
-  /** Oyunu deftere geçirir: rekor ve deneyim */
   /** Bu oyun günün ilk oyunu */
   let firstToday = false;
   /** Hangi modda olursa olsun oyuna girmek günü seriye ekler */
@@ -95,6 +94,7 @@ async function boot(): Promise<void> {
     saved.streak = joinStreak(saved.streak, { from: day, last: day });
     save(saved);
   };
+  /** Oyunu deftere geçirir: rekor ve deneyim */
   const settle = (): { record: boolean; best: number; gained: number } => {
     const duel = game.mode === 'duello';
     const best = saved.best[game.mode];
