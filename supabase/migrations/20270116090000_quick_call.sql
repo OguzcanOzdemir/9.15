@@ -6,7 +6,7 @@ create function private.caller(u uuid) returns jsonb language sql stable set sea
     join public.duels d on d.code = i.code and d.starts_at is null
     join public.games g on g.duel = d.code and g.player = d.owner and g.started_at is null and g.seen_at > now() - interval '8 seconds'
     join public.players p on p.id = d.owner
-    where i.player = u and not i.declined and private.bond(u, d.owner) = 'arkadas' order by i.at desc limit 1
+    where i.player = u and i.at > now() - interval '3 minutes' and not i.declined and private.bond(u, d.owner) = 'arkadas' order by i.at desc limit 1
 $$;
 
 /* Çevrim içi arkadaşı olan üye iki hello arasında birkaç saniyede bir sorar */
