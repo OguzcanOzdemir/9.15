@@ -1,6 +1,6 @@
 # Google Play'e gönderirken
 
-Kurallara Aralık 2026'da bakıldı. İngilizce metinler olduğu gibi yapıştırılabilir. App Store'un karşılığı: [app-store.md](app-store.md)
+Kurallara 1 Ocak 2027'de bakıldı. İngilizce metinler olduğu gibi yapıştırılabilir. App Store'un karşılığı: [app-store.md](app-store.md)
 
 ## Kurallar ve oyundaki karşılığı
 
@@ -19,11 +19,11 @@ Kurallara Aralık 2026'da bakıldı. İngilizce metinler olduğu gibi yapıştı
 
 1. Play Console'da kişisel hesap açılır (bir kez 25 dolar, kimlik doğrulaması, Android telefonla cihaz doğrulaması). Yasal ad, ülke ve geliştirici e-postası mağazada görünür; para kazanılırsa açık adres de görünür.
 2. Uygulama oluşturulur: ad **9.15 Frikik**, dil Türkçe, tür **Oyun**, **Ücretsiz**. Play App Signing açık kalır.
-3. Actions, **Google Play**, Run workflow ile imzalı paket (`.aab`) hazırlanır.
+3. Yükleme anahtarı üretilir ve GitHub sırlarına yazılır ([README](../README.md)). `.github/surum-android` dosyasına sürüm (`1.0`) yazılıp gönderilince imzalı paket (`.aab`) hazırlanır; **Google Play** akışının sayfasından indirilir.
 4. Paket **Closed testing** kanalına yüklenir. En az 12 kişi davet linkinden katılır ve 14 gün boyunca ayrılmaz; birkaç kişi fazlası iyi olur. Oyunu gerçekten oynamaları ve geri bildirim yazmaları istenir.
 5. 14 gün dolunca **Apply for production** ile yayın izni istenir, testte öğrenilenler anlatılır.
 
-Uygulama kapalı teste girmeden önce sunucuda `20270109090000_report_block.sql` geçişi kurulu olmalıdır; yoksa şikâyet ve engelleme çalışmaz.
+Uygulama kapalı teste girmeden önce sunucuda `20270114090000_name_filter.sql` geçişi kurulu olmalıdır; yoksa liderler tablosunda küfürlü adlar görünür.
 
 ## Uygulamaya erişim (App access)
 
@@ -33,7 +33,7 @@ Uygulama kapalı teste girmeden önce sunucuda `20270109090000_report_block.sql`
 >
 > Member features (nickname on the leaderboard, friends, live duels) need Google sign-in: tap "Üye ol" (top right). Any Google account works and the account is created at once. There is no password, approval or payment.
 >
-> Account deletion: Ayarlar (gear icon) > Hesap > "Hesabımı ve puanlarımı sil", then tap again to confirm.
+> Account deletion: Ayarlar (sliders icon, top right) > Hesap > "Hesabımı ve puanlarımı sil", then tap again to confirm.
 >
 > Report or block a player: tap a name in "Liderler" (leaderboard), or the "⋯" button in the player list. Nicknames are the only text players can enter; there is no chat.
 >
@@ -44,7 +44,7 @@ Uygulama kapalı teste girmeden önce sunucuda `20270109090000_report_block.sql`
 - **Ad:** 9.15 Frikik (en çok 30 harf)
 - **Kısa açıklama** (en çok 80 harf): Fiskeyi at, topu doksana as! Rekor kır, arkadaşınla canlı düello yap.
 - **Kategori:** Sports
-- **Gizlilik adresi:** <https://915gol.com/gizlilik.html>
+- **Gizlilik adresi:** <https://915gol.com/gizlilik>
 - **Web sitesi:** <https://915gol.com/>
 - **Simge:** `public/icon-512.png`
 - **Üst görsel** (1024 × 500): `docs/google-play-tanitim.png`
@@ -69,7 +69,7 @@ Ad, açıklama ve görsellerde "en iyi", "1 numara", fiyat, başka marka ve ger�
 ## Veri güvenliği formu (Data safety)
 
 - Veri toplanıyor mu: **evet**. Yolda şifreli mi: **evet**. Silinebiliyor mu: **evet**
-- Hesap açma yolu: **OAuth**. Hesap silme adresi: <https://915gol.com/hesap-silme.html>
+- Hesap açma yolu: **OAuth**. Hesap silme adresi: <https://915gol.com/hesap-silme>
 - Paylaşılan veri: **yok** (Supabase yalnızca oyun adına saklar)
 
 | Veri | Zorunlu mu | Amaç |

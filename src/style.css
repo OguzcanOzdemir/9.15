@@ -18,9 +18,11 @@
   --r: max(18px, env(safe-area-inset-right));
   --t: max(14px, env(safe-area-inset-top));
   --b: max(20px, env(safe-area-inset-bottom));
-  --spring: linear(0, .32 7%, .86 17%, 1.1 25%, 1.13 31%, 1.03 44%, .985 56%, 1.004 78%, 1);
+  --spring: cubic-bezier(.3, 1.5, .5, 1);
   color-scheme: dark;
 }
+/* iOS 17.2'den eskisi linear() bilmez; bilmediği değer canlandırmayı bütünüyle durdurur */
+@supports (transition-timing-function: linear(0, 1)) { :root { --spring: linear(0, .32 7%, .86 17%, 1.1 25%, 1.13 31%, 1.03 44%, .985 56%, 1.004 78%, 1); } }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--night); }
 body { position: fixed; inset: 0; color: var(--ink); font: 500 16px/1.4 var(--text); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
@@ -250,6 +252,7 @@ dialog > p { color: #c4cee0; margin-top: 10px; }
 .how b { display: block; font: 850 25px/1.1 var(--tall); color: var(--volt); }
 .how span { color: #dde5f2; }
 .keys { padding-bottom: 8px; }
+@media (hover: none) { .keys { display: none; } }
 kbd { font: 700 13px var(--text); background: #ffffff1f; border-radius: 5px; padding: 2px 7px; white-space: nowrap; }
 
 .load { position: absolute; z-index: 9; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 12px; padding: 0 var(--r) calc(var(--b) + 26px) max(var(--l), 6vw); overflow: hidden; transition: opacity .6s; }

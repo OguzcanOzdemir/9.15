@@ -3,7 +3,7 @@ name: iOS
 
 on:
   push:
-    paths: [ios/**, src/platform/**, capacitor.config.json, package.json, .github/workflows/ios.yml]
+    paths: [ios/**, src/platform/**, capacitor.config.json, package.json, vite.config.ts, .github/workflows/ios.yml]
   workflow_dispatch:
 
 permissions:

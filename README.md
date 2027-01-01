@@ -64,12 +64,16 @@ Uygulama telefondaki Android System WebView ile çalışır; 111'den eskiyse oyu
 
 #### Google Play'e gönderme
 
-Actions, **Google Play**, Run workflow imzalı paketi (`.aab`) hazırlar; paket Play Console'a elle yüklenir. İlk göndermeden önce bir kez:
+`.github/surum-android` dosyasına sürüm (`1.0`) yazılıp gönderilince `.github/workflows/google-play.yml` imzalı paketi (`.aab`) hazırlar; paket Play Console'a elle yüklenir. İlk göndermeden önce bir kez:
 
 - [ ] Play Console hesabı ve orada `com.gol915.frikik` kimlikli uygulama
 - [ ] Yükleme anahtarı. Repoya konmaz, yedeği saklanır:
-  `keytool -genkeypair -storetype PKCS12 -keystore anahtar.p12 -alias yukleme -keyalg RSA -keysize 4096 -validity 10000`
-- [ ] Repoda Settings, Secrets and variables, Actions: `ANDROID_ANAHTAR` (`base64 -w0 anahtar.p12` çıktısı) ve `ANDROID_ANAHTAR_PAROLASI`
+  ```sh
+  openssl req -x509 -newkey rsa:4096 -nodes -days 10000 -subj '/CN=9.15 Frikik' -keyout anahtar.pem -out belge.pem
+  openssl pkcs12 -export -name yukleme -inkey anahtar.pem -in belge.pem -out anahtar.p12
+  rm anahtar.pem belge.pem
+  ```
+- [ ] Repoda Settings, Secrets and variables, Actions: `ANDROID_ANAHTAR` (`base64 < anahtar.p12 | tr -d '\n'` çıktısı) ve `ANDROID_ANAHTAR_PAROLASI`
 - [ ] Supabase, Authentication, URL Configuration, Redirect URLs listesinde `dokuzonbes://**` (iPhone ile ortak)
 
 Kurallar, mağaza metinleri ve formların yanıtları: [docs/google-play.md](docs/google-play.md)

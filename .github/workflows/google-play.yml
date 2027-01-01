@@ -1,14 +1,12 @@
-# Google Play'e yüklenecek imzalı paketi (.aab) hazırlar. Yalnızca elle başlatılır; paketi Play Console'a yüklemek sende kalır.
+# Google Play'e yüklenecek imzalı paketi (.aab) hazırlar. Sürüm .github/surum-android içindedir: o dosya main dışındaki bir dalda eklenince ya da değişince, ya da elle başlatılır; paketi Play Console'a yüklemek sende kalır.
 # Sırlar: ANDROID_ANAHTAR (yükleme anahtarı dosyasının base64 hali), ANDROID_ANAHTAR_PAROLASI
 name: Google Play
 
 on:
+  push:
+    branches-ignore: [main]
+    paths: [.github/surum-android]
   workflow_dispatch:
-    inputs:
-      surum:
-        description: Uygulamanın sürümü
-        default: '1.0'
-        required: true
 
 permissions:
   contents: read
@@ -36,10 +34,9 @@ jobs:
         env:
           ANDROID_ANAHTAR: ${{ secrets.ANDROID_ANAHTAR }}
           ANAHTAR_PAROLASI: ${{ secrets.ANDROID_ANAHTAR_PAROLASI }}
-          SURUM: ${{ inputs.surum }}
         run: |
           [ -n "$ANDROID_ANAHTAR" ] || { echo '::error::ANDROID_ANAHTAR sırrı yok'; exit 1; }
-          export ANAHTAR_DOSYASI="$RUNNER_TEMP/anahtar.p12" YAPIM="$GITHUB_RUN_NUMBER"
+          export ANAHTAR_DOSYASI="$RUNNER_TEMP/anahtar.p12" YAPIM="$GITHUB_RUN_NUMBER" SURUM="$(cat .github/surum-android)"
           trap 'rm -f "$ANAHTAR_DOSYASI"' EXIT
           (umask 077; base64 -d <<< "$ANDROID_ANAHTAR" > "$ANAHTAR_DOSYASI")
           (cd android && ./gradlew bundleRelease --console=plain -q)

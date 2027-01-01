@@ -3,7 +3,7 @@ name: Android
 
 on:
   push:
-    paths: [android/**, src/platform/**, tools/android_dene.mjs, capacitor.config.json, package.json, .github/workflows/android.yml]
+    paths: [android/**, src/platform/**, tools/android_dene.mjs, capacitor.config.json, package.json, vite.config.ts, .github/workflows/android.yml]
   workflow_dispatch:
 
 permissions:
