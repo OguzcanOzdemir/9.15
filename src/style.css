@@ -168,8 +168,11 @@ body[data-phase='over'] .booth { bottom: calc(var(--dock, 30vh) + 12px); left: v
 .title :is(h1, h1 + p) { pointer-events: none; }
 .title h1 + .streak::before { content: ''; display: inline-block; width: .82em; height: 1em; margin-right: .28em; vertical-align: -.1em; background: var(--volt); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='3 1 18 22'%3E%3Cpath d='M13 1c1 4-1 6-3 8-1-1-1.500-2-1.500-3.500C5.500 8 3.500 11.500 3.500 14.500a8.500 8.500 0 0 0 17 0C20.500 9 16 6.500 13 1zM12 21a4 4 0 0 1-4-4c0-2.500 2.500-3.500 3.500-6 2 1.500 4.500 3.500 4.500 6a4 4 0 0 1-4 4z' fill-rule='evenodd'/%3E%3C/svg%3E") center / contain no-repeat; }
 .title h1 + p { font: 750 clamp(25px, 6.4vmin, 40px)/1.05 var(--tall); }
-.follow { width: fit-content; min-height: 44px; margin-top: 12px; padding: 0 16px 0 13px; display: flex; align-items: center; gap: 7px; border-radius: 22px; background: var(--glass); color: var(--ink); font-size: 16px; text-decoration: none; pointer-events: auto; }
-.follow svg { width: 17px; height: 17px; margin-right: 2px; fill: currentColor; }
+.follow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.follow a { min-height: 44px; padding: 0 15px 0 13px; display: flex; align-items: center; gap: 8px; border-radius: 22px; background: var(--glass); color: var(--ink); font-size: 16px; font-weight: 600; text-decoration: none; pointer-events: auto; }
+.follow svg { width: 17px; height: 17px; fill: currentColor; }
+.stores { padding: 4px 10px 4px 4px; display: flex; align-items: center; gap: 8px; border-radius: 9px; background: #060b18a6; font-size: 15px; font-weight: 600; white-space: nowrap; }
+.stores b { padding: 5px 8px 4px; border-radius: 6px; background: var(--volt); color: #10160a; font: 850 16px/1 var(--tall); }
 .dock { grid-area: 4 / 1 / 5 / -1; display: grid; gap: 10px; width: 100%; max-width: 440px; }
 .go, .mode { min-height: 58px; padding: 10px 20px; border-radius: 14px; display: flex; align-items: baseline; justify-content: space-between; gap: 14px; text-align: left; transition: transform .12s, background .15s; }
 .go { background: var(--volt); color: #10160a; align-items: center; }
@@ -448,10 +451,15 @@ dialog .people .note { margin: 14px 0; color: #c4cee0; }
   .menu { padding-left: max(var(--l), 5vw); padding-right: max(var(--r), 2vw); }
   .title { align-self: center; margin: 0; }
 }
+/* Kısa ekranda Oyna düğmesi aşağı itilmesin */
+@media (max-height: 620px) { .stores { display: none; } }
 @media (max-height: 480px) {
   .title h1 { margin: 4px 0 10px; }
   .title h1 img { height: 92px; }
   .title h1 + p { font-size: 22px; }
+  /* Yan yana sığsın diye yalnızca simgeler kalır; adları aria-label söyler */
+  .follow { margin-top: 8px; }
+  .follow a { width: 44px; padding: 0; justify-content: center; gap: 0; font-size: 0; }
   .menu { grid-template: auto auto 1fr / 1fr minmax(300px, 420px); column-gap: 24px; }
   .menu .live { grid-column: 1; }
   .menu .title { grid-column: 1; align-self: end; }
