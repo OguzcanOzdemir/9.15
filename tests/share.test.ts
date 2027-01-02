@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ShotResult } from '../src/core/game';
-import { duelNews, fastest, placeOf } from '../src/ui/text';
+import { duelNews, fastest, placeOf, playNews } from '../src/ui/text';
 
 const shot = (outcome: string, launchSpeed: number) => ({ flight: { outcome, launchSpeed } }) as unknown as ShotResult;
 
@@ -13,6 +13,14 @@ describe('skor paylaşımı', () => {
   it('en sert gol yalnızca gollerden seçilir', () => {
     expect(fastest([shot('goal', 30), shot('wall', 40), shot('goal', 25)])).toBe(108);
     expect(fastest([shot('wide', 40)])).toBe(0);
+  });
+});
+
+describe('menüdeki Oyna düğmesi', () => {
+  it('şu an üç can oynayanları söyler', () => {
+    expect(playNews(1204)).toBe('Üç can, 1.204 kişi oynuyor');
+    expect(playNews(1)).toBe('Tek başına, üç can');
+    expect(playNews(0)).toBe('Tek başına, üç can');
   });
 });
 

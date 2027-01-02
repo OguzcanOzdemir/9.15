@@ -178,6 +178,9 @@ body[data-phase='over'] .booth { bottom: calc(var(--dock, 30vh) + 12px); left: v
 .go { background: var(--volt); color: #10160a; align-items: center; }
 .go b { font: 900 34px/1 var(--tall); white-space: nowrap; }
 .go small { font-size: 15px; font-weight: 650; }
+#play small { display: grid; line-height: 1.25; text-align: right; }
+#playBest { opacity: .7; }
+#playBest:empty { display: none; }
 .mode { background: #ffffff1c; flex-direction: column; gap: 1px; justify-content: center; font-weight: 700; }
 .mode b { font-size: 18px; font-weight: 750; }
 .mode small { font-size: 14px; color: var(--dim); }

@@ -155,8 +155,9 @@ export interface Invite {
 }
 export interface Hello {
   online: number;
-  /** Şu an düello oynayanlar. Sunucu güncellenmemişse (duel_crowd) gelmez. */
+  /** Şu an düello ve üç can oynayanlar. Sunucu güncellenmemişse (duel_crowd, solo_crowd) gelmez. */
   duels?: number;
+  solo?: number;
   /** Sunucunun bu telefonu tanıdığı hesap: üye mi, adı ne. Sunucu güncellenmemişse (standings) bu ikisi gelmez. */
   member?: boolean;
   name?: string | null;

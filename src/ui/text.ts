@@ -80,10 +80,16 @@ export function trouble(code: string): string {
 export const motto = (days: number, played: boolean): string =>
   !days ? 'Fiskeyi at, doksana as.' : !played ? `Bir oyunla serini ${days + 1} güne çıkar.` : days > 1 ? `${days} gün üst üste oynadın.` : 'Seri başladı, yarın da oyna.';
 
+/** Tek kişi sayılmaz: o da çoğu zaman oyuncunun kendisidir */
+const crowd = (playing: number): string => (playing > 1 ? `${int(playing)} kişi oynuyor` : '');
+
+/** Menüdeki Oyna düğmesinin yanı. playing: şu an üç can oynayanlar */
+export const playNews = (playing: number): string => (playing > 1 ? `Üç can, ${crowd(playing)}` : 'Tek başına, üç can');
+
 /** Menüdeki Düello düğmesinin yanı. unread: görülmemiş sonuç, playing: şu an düello oynayanlar */
 export const duelNews = (member: boolean, unread: number, playing: number): string => {
   if (unread) return unread === 1 ? 'Yeni sonuç var' : `${unread} yeni sonuç var`;
-  const now = playing > 1 ? `${int(playing)} kişi oynuyor` : '';
+  const now = crowd(playing);
   return member ? now || 'Canlı, bire bir' : `Üye ol, ${now || 'bire bir oyna'}`;
 };
 

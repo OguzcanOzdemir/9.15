@@ -88,7 +88,7 @@ export class Hud {
   /** Menüdeki rekorlar, seviye ve görevler */
   menu(s: Saved): void {
     const best = (n: number) => (n ? `Rekorun ${int(n)}` : '');
-    $('play').lastElementChild!.textContent = best(s.best.sonsuz) || 'Tek başına, üç can';
+    $('playBest').textContent = best(s.best.sonsuz);
     $('bestSure').textContent = best(s.best.sure);
     $('bestDay').textContent = best(s.best.gunluk);
     const days = streakDays(s.streak, today());

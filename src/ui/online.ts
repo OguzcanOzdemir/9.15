@@ -11,7 +11,7 @@ import { OnlineError, type Board, type Duel, type DuelEntry, type Duelist, type 
 import { FriendsUi } from './friends';
 import type { Hud } from './hud';
 import { PlayerUi } from './player';
-import { duelNews, int, perks, placeOf, trouble } from './text';
+import { duelNews, int, perks, placeOf, playNews, trouble } from './text';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const reason = (e: unknown): string => {
@@ -245,6 +245,7 @@ export class OnlineUi {
         $('boardDuel').hidden = h.member === undefined;
         this.people = h.online;
         this.dueling = h.duels ?? 0;
+        $('playNews').textContent = playNews(h.solo ?? 0);
         this.duelLine();
         $('live').textContent = `${int(h.online)} kişi çevrim içi`;
         $('live').hidden = false;
