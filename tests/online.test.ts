@@ -278,6 +278,7 @@ describe.skipIf(!url)('sunucu', () => {
     expect((await a.hello(true)).online).toBe(n);
     expect((await a.players()).playing).toBeGreaterThan(0);
     expect((await b.hello()).online).toBeGreaterThan(n - 1);
+    expect((await b.hello()).duels).toBeGreaterThanOrEqual(0);
     a.begin('gunluk', 0, today());
     expect(await why(a.setName('Taşınan'))).toBe('uyelik_gerek');
     await wait(7);

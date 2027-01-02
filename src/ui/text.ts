@@ -78,6 +78,13 @@ export function trouble(code: string): string {
 export const motto = (days: number, played: boolean): string =>
   !days ? 'Fiskeyi at, doksana as.' : !played ? `Bir oyunla serini ${days + 1} güne çıkar.` : days > 1 ? `${days} gün üst üste oynadın.` : 'Seri başladı, yarın da oyna.';
 
+/** Menüdeki Düello düğmesinin yanı. unread: görülmemiş sonuç, playing: şu an düello oynayanlar */
+export const duelNews = (member: boolean, unread: number, playing: number): string => {
+  if (unread) return unread === 1 ? 'Yeni sonuç var' : `${unread} yeni sonuç var`;
+  const now = playing > 1 ? `${int(playing)} kişi oynuyor` : '';
+  return member ? now || 'Canlı, bire bir' : `Üye ol, ${now || 'bire bir oyna'}`;
+};
+
 /** Günün ilk oyunu bitince gün serisi; gece yarısından sonra biten oyunda da sürer */
 export const streakCall = (days: number): string => `${days > 1 ? `${days} gün üst üste!` : 'Seri başladı!'} Yarın da oyna, ${days + 1} gün olsun.`;
 

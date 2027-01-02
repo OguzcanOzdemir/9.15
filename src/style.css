@@ -188,7 +188,8 @@ body[data-phase='over'] .booth { bottom: calc(var(--dock, 30vh) + 12px); left: v
 .trio .mode b { font-size: 14px; font-weight: 700; }
 .trio .mode i { position: absolute; top: -8px; right: -4px; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 12px; background: #ff4d3d; color: #fff; font: 750 14px/24px var(--text); text-align: center; }
 .trio .mode i:empty { display: none; }
-.go.vs { background: var(--ink); color: #0a1020; }
+/* Düello varken asıl düğme odur; çevrim dışıyken yerini Oyna alır */
+.go.vs, #duel:not([hidden]) + #play { background: var(--ink); color: #0a1020; }
 /* Sağ üst: hesap ve ses */
 .corner { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
 .corner .icon { flex: none; }
@@ -205,7 +206,7 @@ body[data-phase='over'] .booth { bottom: calc(var(--dock, 30vh) + 12px); left: v
 .stack .go { min-height: 64px; }
 .mode .best { color: var(--volt); font-weight: 700; }
 .link { min-height: 44px; font-weight: 700; text-decoration: underline 2px #ffffff52; text-underline-offset: 5px; }
-@media (hover: hover) { .go:hover { background: #e6ff7d; } .go.vs:hover, .brand:hover { background: #fff; } .mode:hover { background: #ffffff30; } .link:hover { text-decoration-color: var(--volt); } .icon:hover { background: #1a2747; } }
+@media (hover: hover) { .go:hover { background: #e6ff7d; } .go.vs:hover, #duel:not([hidden]) + #play:hover, .brand:hover { background: #fff; } .mode:hover { background: #ffffff30; } .link:hover { text-decoration-color: var(--volt); } .icon:hover { background: #1a2747; } }
 .go:active, .mode:active { transform: scale(.97); }
 .missions { display: grid; gap: 7px; padding: 4px 0; }
 .missions li { display: grid; grid-template-columns: 1fr auto; gap: 1px 12px; font-size: 15px; font-weight: 600; }

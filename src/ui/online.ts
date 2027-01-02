@@ -9,7 +9,7 @@ import { streakDays } from '../core/streak';
 import { OnlineError, type Board, type Duel, type DuelEntry, type Duelist, type Finish, type Hello, type Invite, type Live, type Online, type Period, type Person, type Provider, type Rival, type Room, type Row } from '../net/online';
 import { FriendsUi } from './friends';
 import type { Hud } from './hud';
-import { int, perks, placeOf, trouble } from './text';
+import { duelNews, int, perks, placeOf, trouble } from './text';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const reason = (e: unknown): string => {
@@ -134,6 +134,10 @@ export class OnlineUi {
   rank?: number;
   /** Çevrim içi kişi sayısı, oyuncunun kendisi dahil */
   private people = 1;
+  /** Şu an düello oynayanlar */
+  private dueling = 0;
+  /** Görülmemiş düello sonucu */
+  private unread = 0;
   /** Takma ad kaydedilince sürdürülecek iş */
   private after: (() => void) | null = null;
   /** Geç gelen yanıt, o sırada açılmış başka ekranı bozmasın diye */
@@ -238,6 +242,8 @@ export class OnlineUi {
         await this.match(h, name);
         $('boardDuel').hidden = h.member === undefined;
         this.people = h.online;
+        this.dueling = h.duels ?? 0;
+        this.duelLine();
         $('live').textContent = `${int(h.online)} kişi çevrim içi`;
         $('live').hidden = false;
         this.friends.hello(h);
@@ -674,15 +680,19 @@ export class OnlineUi {
 
   // Düello -------------------------------------------------------------------------------------------
 
-  /** Menüdeki düğmede bekleyen sonuç varsa söyler. */
+  /** Bekleyen sonuç varsa menüdeki düğme söyler. */
   news(): void {
-    const n = $('duelNews');
-    n.textContent = this.member ? 'Canlı, bire bir' : 'Üye ol, bire bir oyna';
+    this.unread = 0;
+    this.duelLine();
     if (!this.member || !this.saved.duelSeen) return;
     this.online.myDuels().then((list) => {
-      const c = list.filter((d) => this.unseen(d)).length;
-      if (c) n.textContent = c === 1 ? 'Yeni sonuç var' : `${c} yeni sonuç var`;
+      this.unread = list.filter((d) => this.unseen(d)).length;
+      this.duelLine();
     }, () => {});
+  }
+
+  private duelLine(): void {
+    $('duelNews').textContent = duelNews(!!this.member, this.unread, this.dueling);
   }
 
   private unseen(d: DuelEntry): boolean {
@@ -766,7 +776,8 @@ export class OnlineUi {
       $('duelMine').hidden = false;
       const last = list.map((d) => d.fresh ?? '').sort((a, b) => (Date.parse(b) || 0) - (Date.parse(a) || 0))[0];
       if (last) this.seen(last);
-      $('duelNews').textContent = 'Canlı, bire bir';
+      this.unread = 0;
+      this.duelLine();
     }, () => {});
   }
 
